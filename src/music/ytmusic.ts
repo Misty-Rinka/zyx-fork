@@ -630,6 +630,13 @@ function songsFrom(items: any[] | undefined): Song[] {
   return out;
 }
 
+// Every album also has an audio playlist (OLAK5uy_…): read its id from the raw album page
+async function albumPlaylistId(yt: any, id: string): Promise<string | null> {
+  const raw: any = await yt.actions.execute('/browse', { browseId: id, client: 'YTMUSIC' }).catch(() => null);
+  const m = raw ? JSON.stringify(raw.data ?? raw).match(/"playlistId":"(OLAK5uy_[A-Za-z0-9_-]+)"/) : null;
+  return m ? m[1] : null;
+}
+
 // Danh sách bài của một playlist hoặc album trên YouTube Music
 export async function getCollection(kind: 'playlist' | 'album', id: string, maxSongs = 200): Promise<Collection> {
   const yt = await getBrowseSession();
@@ -641,15 +648,27 @@ export async function getCollection(kind: 'playlist' | 'album', id: string, maxS
       // Some albums come back in a layout youtubei.js can't read ("No contents found in the response", log 07/12:
       // GREY D's "ÁNH SÁNG • MÀN ĐÊM"). Every album also has an audio playlist (OLAK5uy_…): find it in the raw
       // album page and open the album as that playlist
-      const raw: any = await yt.actions.execute('/browse', { browseId: id, client: 'YTMUSIC' }).catch(() => null);
-      const m = raw ? JSON.stringify(raw.data ?? raw).match(/"playlistId":"(OLAK5uy_[A-Za-z0-9_-]+)"/) : null;
-      if (!m) throw e;
-      return getCollection('playlist', m[1], maxSongs);
+      const pl = await albumPlaylistId(yt, id);
+      if (!pl) throw e;
+      return getCollection('playlist', pl, maxSongs);
     }
     const h = a.header;
     const thumb = lastThumb(h?.thumbnail);
     // Bài trong album thường không có ảnh riêng: dùng ảnh album
     const songs = songsFrom(a.contents).map((s) => ({ ...s, thumb: s.thumb ?? thumb, album: s.album ?? str(h?.title) }));
+    // 13/12 (user report, 1.4.0: the album "THIRSTY" showed its header and "No songs" on one phone while it listed fine
+    // on another): the album page can come back with no playable rows. Try the album's own audio playlist before
+    // showing an empty page; keep the album's header, which is the better one.
+    if (songs.length === 0) {
+      try {
+        const pl = await albumPlaylistId(yt, id);
+        const viaList = pl ? await getCollection('playlist', pl, maxSongs) : null;
+        if (viaList && viaList.songs.length > 0) {
+          const filled = viaList.songs.map((s) => ({ ...s, thumb: s.thumb ?? thumb, album: s.album ?? str(h?.title) }));
+          return { title: str(h?.title) || viaList.title, subtitle: str(h?.subtitle) || viaList.subtitle, thumb: thumb ?? viaList.thumb, songs: filled, owner: ownerOf(h) ?? viaList.owner };
+        }
+      } catch {}
+    }
     return { title: str(h?.title), subtitle: str(h?.subtitle), thumb, songs, owner: ownerOf(h) };
   }
   const p: any = await yt.music.getPlaylist(id);

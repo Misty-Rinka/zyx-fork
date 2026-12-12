@@ -320,6 +320,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         failedRef.current = true;
         // Not a removed song and not offline: send the log so the cause is known without asking the user for it
         if (!gone && (await isOnline())) {
+          // 13/12 (logs: ~1 phone in 10, any version): YouTube answers but gives no stream to this network, and the same
+          // song plays after a change of network or through a VPN. Say so, "Couldn't play" alone tells the user nothing
+          if (why.includes('Không client nào')) showToast('player.blocked');
           try {
             (require('../data/blackbox') as typeof import('../data/blackbox')).blackBoxSnapshot('playfail', `${t.id} · ${why}`);
           } catch {}

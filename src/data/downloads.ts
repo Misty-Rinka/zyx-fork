@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import type { Track } from './mock';
-import { getDownloads, kvGet, kvSet, setDownload } from './db';
+import { getDownloadedTracks, getDownloads, kvGet, kvSet, setDownload } from './db';
 import { ytmusic } from '../music/lazy';
 import { log } from './applog';
 import { rangeDownload } from './rangeDownload';
@@ -56,6 +56,81 @@ export function localUri(id: string): string | null {
   return null;
 }
 
+// ---------- Covers of downloaded songs (13/12) ----------
+// Report (1.4.0, iPhone 12 Pro Max): with no network the big cover in the players stayed grey. The players ask for a
+// 1200 px picture, the lists for small ones, and only pictures that were already shown online are in the image cache.
+// So a downloaded song now keeps its cover as a file next to the audio, named after the picture's address without its
+// size (songs of one album share one file).
+let covers: Set<string> | null = null;
+const coverKey = (thumb: string) => {
+  const base = thumb.replace(/=(w\d+-h\d+|s\d+).*$/, '');
+  let h = 5381;
+  for (let i = 0; i < base.length; i++) h = ((h << 5) + h + base.charCodeAt(i)) | 0;
+  return `c_${(h >>> 0).toString(36)}_${base.length}.jpg`;
+};
+function knownCovers() {
+  if (!covers) {
+    covers = new Set();
+    try {
+      for (const f of dir().list()) if (f.name.startsWith('c_')) covers.add(f.name);
+    } catch {}
+    // songs downloaded before this existed: fetch their covers quietly, a little after the app has started
+    setTimeout(() => backfillCovers().catch(() => {}), 8000);
+  }
+  return covers;
+}
+// the saved cover of a picture address, or null
+export function localCover(thumb?: string | null): string | null {
+  if (!thumb || Platform.OS === 'web') return null;
+  const name = coverKey(thumb);
+  if (!knownCovers().has(name)) return null;
+  try {
+    return new (fs().File)(dir(), name).uri;
+  } catch {
+    return null;
+  }
+}
+async function saveCover(t: Track): Promise<boolean> {
+  if (!t.thumb || Platform.OS === 'web') return false;
+  const name = coverKey(t.thumb);
+  if (knownCovers().has(name)) return true;
+  const { thumbCandidates } = require('../components/Cover') as typeof import('../components/Cover');
+  const { File } = fs();
+  for (const url of thumbCandidates(t.thumb, 1200)) {
+    const target = new File(dir(), name);
+    try {
+      if (target.exists) target.delete();
+      await File.downloadFileAsync(url, target);
+      if (target.exists && (target.size ?? 0) > 500) {
+        knownCovers().add(name);
+        return true;
+      }
+    } catch {}
+  }
+  return false;
+}
+let backfilling = false;
+async function backfillCovers() {
+  if (backfilling || Platform.OS === 'web') return;
+  backfilling = true;
+  try {
+    const { isOnline } = require('./net') as typeof import('./net');
+    if (!(await isOnline())) return;
+    let saved = 0;
+    for (const t of getDownloadedTracks(500)) {
+      if (!t.thumb || knownCovers().has(coverKey(t.thumb))) continue;
+      if (await saveCover(t)) saved++;
+      if (saved >= 60) break; // the rest on the next start
+    }
+    if (saved) {
+      log('music', `saved ${saved} covers of downloaded songs for offline`);
+      emit();
+    }
+  } finally {
+    backfilling = false;
+  }
+}
+
 export async function download(t: Track): Promise<boolean> {
   if (Platform.OS === 'web' || busy.has(t.id) || known().has(t.id)) return known().has(t.id);
   busy.add(t.id);
@@ -92,6 +167,7 @@ export async function download(t: Track): Promise<boolean> {
     }
     known().set(t.id, name);
     setDownload(t, name);
+    saveCover(t).catch(() => {}); // the cover too, for the players when offline
     log('music', `đã tải xong: ${t.title} (${kind}, ${(bytes / 1e6).toFixed(1)} MB, ${((Date.now() - t0) / 1000).toFixed(1)} giây)`);
     return true;
   } catch (e) {

@@ -5,6 +5,7 @@ import { regionLabel } from '../data/country';
 import { GlassScroll } from '../components/glass/scrollContext';
 import { SplitPane } from '../components/SplitPane';
 import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components/Glass';
+import { dotSunk } from '../components/kit/pill';
 import { Tap } from '../components/Tap';
 import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, loadTrending, once, useRemote } from '../data/homeData';
 import { LoopPost } from '../components/feed/LoopPost';
@@ -263,7 +264,7 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
     <Tap key={key} kind="card" radius={CHIP_R} shadow="fill" onPress={onPress} accessibilityLabel={title} style={[styles.chip, wide && styles.chipWide, glassShadow(0.8, theme.colors.glassTint !== 'dark')]}>
       {(p) => (
         <>
-          <GlassFill radius={CHIP_R} solid={0.5} slab press={p} />
+          <GlassFill radius={CHIP_R} solid={0.5} slab press={p} sunk={dotSunk()} />
           {cover}
           <View style={{ flex: 1, marginHorizontal: 10 }}>
             <Text numberOfLines={1} style={[styles.chipName, { color: theme.colors.text }]}>{title}</Text>

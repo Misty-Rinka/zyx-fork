@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SmartImage } from '../Cover';
 import { Tap } from '../Tap';
 import { useTheme } from '../../theme/ThemeProvider';
-import { coverEdge } from './pill';
+import { coverEdgeSunk, coverWell } from './pill';
 
 const W = 132;
 const H = 150;
@@ -26,7 +26,8 @@ export function RecentCard({ title, subtitle, pill, thumb, icon, iconBg, onPress
   onLongPress?: () => void;
 }) {
   const { theme, landscape } = useTheme();
-  const edge = coverEdge(R);
+  const edge = coverEdgeSunk(R);
+  const well = coverWell(R);
   // sideways the screen is short: a smaller card (10/12, the upright size took a third of the height)
   const w = landscape ? LAND_W : W;
   const h = landscape ? LAND_H : H;
@@ -35,6 +36,7 @@ export function RecentCard({ title, subtitle, pill, thumb, icon, iconBg, onPress
       <View style={[styles.art, { width: w, height: h }, edge]}>
         <View style={[StyleSheet.absoluteFill, { borderRadius: R - (edge.borderWidth ?? 0), overflow: 'hidden', backgroundColor: iconBg ?? theme.colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
           {thumb ? <SmartImage url={thumb} size={Math.round(H * PixelRatio.get())} style={StyleSheet.absoluteFill} /> : <Ionicons name={icon ?? 'musical-notes'} size={40} color={iconBg ? '#FFFFFF' : theme.colors.textSecondary} />}
+          {well && <View pointerEvents="none" style={well} />}
         </View>
       </View>
       <Text numberOfLines={1} style={[styles.title, { color: theme.colors.text }]}>{title}</Text>

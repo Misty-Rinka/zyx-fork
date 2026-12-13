@@ -67,6 +67,9 @@ interface Props<T extends { id: string }> {
   // touch and a slow open (user feedback 30/11). Rows outside the window are not mounted; cheap grey placeholder
   // rows cover a wider band so a fast fling shows "loading" rows instead of empty space.
   windowed?: boolean;
+  // false while the page that holds the list is still sliding in: only the rows that fit under the header are mounted,
+  // the rest follow in two steps once the slide has ended (13/12, see the note at `stage` below). Default true
+  settled?: boolean;
   // How the lifted row looks (10/12, Live room queue): its own fill and edge, and how much it grows. Default = the
   // theme's surface with an accent edge, grown 5%
   // shadow: false drops the drop shadow (a shadow cut off by the scroll area's sides showed as two lines, 10/12)
@@ -175,6 +178,7 @@ export function Reorderable<T extends { id: string }>({
   onReorder,
   estimatedHeight,
   windowed: windowedProp = false,
+  settled = true,
   lift: liftLook,
 }: Props<T>) {
   const { theme } = useTheme();
@@ -376,8 +380,20 @@ export function Reorderable<T extends { id: string }>({
   );
   const rowStep = (lastH.current || estimatedHeight || 1) + gapY;
   const visibleRows = Math.ceil(winHeight / rowStep) + 1;
+  // 13/12 (Tyson: "tap a playlist on Home, it stalls, then the page comes"; log: JS blocked 190–240 ms on every open).
+  // The first window is 8 + a screenful + 24 rows, so a 49-song playlist mounted nearly all its rows before the page
+  // could start to slide. While the page slides in (settled false) only the first 7 rows are real; when the slide
+  // ends a screenful is added, and the full window a moment later, so no single step is heavy
+  const [stage, setStage] = useState(settled ? 2 : 0);
+  useEffect(() => {
+    if (!settled || stage === 2) return;
+    setStage(1);
+    const id = setTimeout(() => setStage(2), 140);
+    return () => clearTimeout(id);
+  }, [settled]); // eslint-disable-line react-hooks/exhaustive-deps
   const from = windowed ? Math.max(0, chunk * WIN_CHUNK - WIN_BEFORE) : 0;
-  const to = windowed ? Math.min(data.length, chunk * WIN_CHUNK + WIN_CHUNK + visibleRows + WIN_AFTER) : data.length;
+  const fullTo = Math.min(data.length, chunk * WIN_CHUNK + WIN_CHUNK + visibleRows + WIN_AFTER);
+  const to = !windowed ? data.length : stage === 0 ? Math.min(fullTo, 7) : stage === 1 ? Math.min(fullTo, visibleRows + WIN_CHUNK) : fullTo;
   const phFrom = windowed ? Math.max(0, from - WIN_PLACEHOLDER) : 0;
   const phTo = windowed ? Math.min(data.length, to + WIN_PLACEHOLDER) : 0;
 

@@ -720,6 +720,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
             gapY={0}
             estimatedHeight={73}
             windowed
+            settled={entered}
             renderItem={(it) => (
               <View style={popMode.on || skinMode.id === 'material' ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: border }}>
                 <SongRow item={it.row} playing={it.row.id === track.id} isLiked={liked.has(it.row.id)} dl={downloadState(it.row.id)} dlProgress={downloadProgress(it.row.id)} showThumb handlers={handlers} colors={theme.colors} shape={theme.buttonShape} longPressMenu={az} />

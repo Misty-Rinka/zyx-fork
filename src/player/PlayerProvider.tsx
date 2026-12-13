@@ -292,13 +292,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const k = q.findIndex((x) => x.qid === t.qid);
         skipStreak.current += 1;
         flog(`bài không còn trên YouTube (đã xoá / riêng tư): ${t.title}`, 'music');
-        if (q.length > 1 && k >= 0 && skipStreak.current < q.length) {
+        // 13/12 (log, a phone in Myanmar on 1.4.0): YouTube answered "UNPLAYABLE · This video is not available" for
+        // one well-known song after another, and the app called each of them "removed" and ran through the whole
+        // queue. Three different songs in a row are not three removed songs: it is this network. Stop and say so.
+        const blocked = skipStreak.current >= 3;
+        if (!blocked && q.length > 1 && k >= 0 && skipStreak.current < q.length) {
           showToast('player.unavailableSkip');
           loadingRef.current = false;
           goToRef.current((k + 1) % q.length);
           return;
         }
-        showToast('player.unavailable');
+        showToast(blocked ? 'player.blocked' : 'player.unavailable');
       }
       // Mất mạng: tự chuyển sang bài kế tiếp ĐÃ TẢI VỀ trong hàng đợi (nếu có), không thì báo cho người dùng biết
       if (id === reqId.current && !(await isOnline()) && id === reqId.current) {

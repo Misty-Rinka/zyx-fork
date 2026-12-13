@@ -249,8 +249,10 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   row: { position: 'absolute', top: 0, bottom: 0, flexDirection: 'row' },
   cell: { height: '100%', alignItems: 'center', justifyContent: 'center' },
-  miniRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 7, paddingRight: 8 },
-  miniArt: { width: 38, height: 38, borderRadius: 9, overflow: 'hidden' },
+  // 13/12 (Tyson): the cover's left side follows the pill's curve (gap (SH 54 - 38) / 2 = 8 all round, so the left
+  // corners are 27 - 8 = 19); the right side keeps its small corners
+  miniRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 8, paddingRight: 8 },
+  miniArt: { width: 38, height: 38, borderRadius: 9, borderTopLeftRadius: 19, borderBottomLeftRadius: 19, overflow: 'hidden' },
   miniBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   searchRow: { height: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14 },
 });

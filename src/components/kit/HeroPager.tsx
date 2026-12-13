@@ -10,7 +10,7 @@ import { SmartImage } from '../Cover';
 import { Tap } from '../Tap';
 import { useTheme } from '../../theme/ThemeProvider';
 import { popMode } from '../../theme/pop';
-import { coverEdge } from './pill';
+import { coverEdgeSunk, coverWell } from './pill';
 
 const H = 300;
 const R = 28;
@@ -24,7 +24,7 @@ export function HeroPager({ pages, playLabel, pad = 16 }: { pages: HeroPage[]; p
   const PW = cw + pad * 2; // one page: the column plus the side padding the row bleeds into
   const W = cw;
   const pop = popMode.on;
-  const edge = coverEdge(R);
+  const edge = coverEdgeSunk(R);
   return (
     <View style={{ minHeight: H }} onLayout={(e) => setCw(Math.round(e.nativeEvent.layout.width))}>
       {cw > 0 && <FlatList
@@ -45,6 +45,7 @@ export function HeroPager({ pages, playLabel, pad = 16 }: { pages: HeroPage[]; p
               <View style={[StyleSheet.absoluteFill, { borderRadius: R - edge.borderWidth, overflow: 'hidden', backgroundColor: theme.colors.surface }]}>
                 {item.thumb ? <SmartImage url={item.thumb} size={Math.round(W * PixelRatio.get())} style={StyleSheet.absoluteFill} /> : null}
                 <LinearGradient colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0.1)', 'rgba(0,0,0,0.55)']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+                {coverWell(R) && <View pointerEvents="none" style={coverWell(R)} />}
                 <View style={styles.top} pointerEvents="none">
                   <Text numberOfLines={2} style={styles.title}>{item.title}</Text>
                   <Text numberOfLines={2} style={styles.line}>{item.line}</Text>

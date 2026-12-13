@@ -12,7 +12,7 @@ import { SmartImage } from '../Cover';
 import { Tap } from '../Tap';
 import { useTheme } from '../../theme/ThemeProvider';
 import { popMode } from '../../theme/pop';
-import { coverEdge } from './pill';
+import { coverEdgeSunk, coverWell } from './pill';
 
 export const ARTIST_W = 262;
 const H = 340;
@@ -33,7 +33,7 @@ export function ArtistCard({ name, sub, thumb, following, followLabel, following
   const { theme } = useTheme();
   const pop = popMode.on;
   const mat = skinMode.id === 'material';
-  const edge = coverEdge(R);
+  const edge = coverEdgeSunk(R);
   const ink = popMode.ink;
   const followStyle = pop
     ? { backgroundColor: following ? '#FFFFFF' : theme.colors.accent, borderWidth: 2.5, borderColor: ink }
@@ -54,6 +54,7 @@ export function ArtistCard({ name, sub, thumb, following, followLabel, following
         )}
         {/* the reference blurs the lower half; a fade costs nothing per frame and keeps the name readable */}
         <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.78)']} locations={[0.35, 0.6, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        {coverWell(R) && <View pointerEvents="none" style={coverWell(R)} />}
         <View style={styles.bottom}>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.name}>{name}</Text>
           <Text numberOfLines={1} style={styles.sub}>{sub}</Text>

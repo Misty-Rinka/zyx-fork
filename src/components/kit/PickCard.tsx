@@ -6,7 +6,7 @@ import { Text } from '../T';
 import { SmartImage } from '../Cover';
 import { Tap } from '../Tap';
 import { useTheme } from '../../theme/ThemeProvider';
-import { coverEdgeSunk, coverWell } from './pill';
+import { TRAY_PAD, coverEdgeSunk, coverTray } from './pill';
 
 export const PICK_W = 170;
 const R = 24;
@@ -14,13 +14,14 @@ const R = 24;
 export function PickCard({ title, subtitle, pill, thumb, onPress, width = PICK_W }: { title: string; subtitle?: string; pill?: string; thumb?: string; onPress: () => void; width?: number }) {
   const { theme } = useTheme();
   const edge = coverEdgeSunk(R);
-  const well = coverWell(R);
+  const tray = coverTray(R);
+  // in a tray the card keeps the width its grid gave it; the cover gets smaller by the tray's padding
+  const art = tray ? width - TRAY_PAD * 2 : width;
   return (
-    <Tap kind="card" radius={R} onPress={onPress} style={{ width }}>
-      <View style={[styles.art, { width, height: width }, edge]}>
+    <Tap kind="card" radius={tray ? R + TRAY_PAD : R} onPress={onPress} style={[{ width }, tray]}>
+      <View style={[styles.art, { width: art, height: art }, edge]}>
         <View style={[StyleSheet.absoluteFill, { borderRadius: R - edge.borderWidth, overflow: 'hidden', backgroundColor: theme.colors.surface }]}>
           {thumb ? <SmartImage url={thumb} size={Math.round(width * PixelRatio.get())} style={StyleSheet.absoluteFill} /> : null}
-          {well && <View pointerEvents="none" style={well} />}
         </View>
       </View>
       <Text numberOfLines={1} style={[styles.title, { color: theme.colors.text }]}>{title}</Text>

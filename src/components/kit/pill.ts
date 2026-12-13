@@ -30,6 +30,15 @@ export function coverWell(radius: number) {
   return { position: 'absolute' as const, left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius, boxShadow };
 }
 
+// Dot (13/12, Tyson after the trial): a card whose title sits UNDER its cover is one tray pressed into the page that
+// holds the cover, the title and the label together; the cover lies flat inside it. A card whose title sits ON the
+// picture keeps coverWell(): the picture itself is pressed in.
+export const TRAY_PAD = 8;
+export function coverTray(radius: number) {
+  if (!dotSunk()) return null;
+  return { padding: TRAY_PAD, paddingBottom: TRAY_PAD + 3, borderRadius: radius + TRAY_PAD, borderCurve: 'circular' as const, backgroundColor: skinMode.look.dn, boxShadow: skinMode.look.dnShadow };
+}
+
 // Cards built on a cover image: Pop gets the outline + hard shadow, glass themes a soft drop shadow
 export function coverEdge(radius: number) {
   if (popMode.on) {

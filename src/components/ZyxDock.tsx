@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
   // 13/12 (Tyson): the cover's left side follows the pill's curve (gap (SH 54 - 38) / 2 = 8 all round, so the left
   // corners are 27 - 8 = 19); the right side keeps its small corners
   miniRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 8, paddingRight: 8 },
-  miniArt: { width: 38, height: 38, borderRadius: 9, borderTopLeftRadius: 19, borderBottomLeftRadius: 19, overflow: 'hidden' },
+  miniArt: { width: 51, height: 38, borderRadius: 9, borderTopLeftRadius: 19, borderBottomLeftRadius: 19, overflow: 'hidden' }, // 13/12: right edge a third longer (38 → 51)
   miniBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   searchRow: { height: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14 },
 });

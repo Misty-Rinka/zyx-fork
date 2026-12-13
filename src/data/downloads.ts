@@ -62,11 +62,21 @@ export function localUri(id: string): string | null {
 // So a downloaded song now keeps its cover as a file next to the audio, named after the picture's address without its
 // size (songs of one album share one file).
 let covers: Set<string> | null = null;
+// Every picture on screen asks for its cover on every draw, so both answers are remembered: a playlist of 49
+// downloaded songs was hashing 49 addresses and asking the file system 49 times each time it was drawn, and opening
+// it from Home stalled ~200 ms (Tyson's log, 13/12 15:15)
+const keyOf = new Map<string, string>();
+const uriOf = new Map<string, string>();
 const coverKey = (thumb: string) => {
+  const hit = keyOf.get(thumb);
+  if (hit) return hit;
   const base = thumb.replace(/=(w\d+-h\d+|s\d+).*$/, '');
   let h = 5381;
   for (let i = 0; i < base.length; i++) h = ((h << 5) + h + base.charCodeAt(i)) | 0;
-  return `c_${(h >>> 0).toString(36)}_${base.length}.jpg`;
+  const name = `c_${(h >>> 0).toString(36)}_${base.length}.jpg`;
+  if (keyOf.size > 4000) keyOf.clear();
+  keyOf.set(thumb, name);
+  return name;
 };
 function knownCovers() {
   if (!covers) {
@@ -84,8 +94,12 @@ export function localCover(thumb?: string | null): string | null {
   if (!thumb || Platform.OS === 'web') return null;
   const name = coverKey(thumb);
   if (!knownCovers().has(name)) return null;
+  const hit = uriOf.get(name);
+  if (hit) return hit;
   try {
-    return new (fs().File)(dir(), name).uri;
+    const uri = new (fs().File)(dir(), name).uri;
+    uriOf.set(name, uri);
+    return uri;
   } catch {
     return null;
   }

@@ -4,6 +4,7 @@
 // Pop: a white pill with the ink outline, like every other Pop control.
 import { StyleSheet } from 'react-native';
 import { popMode } from '../../theme/pop';
+import { skinMode } from '../../theme/skin';
 
 export function onImagePill() {
   if (popMode.on) return { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: popMode.ink };
@@ -12,6 +13,21 @@ export function onImagePill() {
 
 export function onImageText() {
   return popMode.on ? popMode.ink : '#FFFFFF';
+}
+
+// Trial (13/12, branch dot-sunken): in Dot a cover card is pressed INTO the page like the Song / Feed switch, where it
+// used to be lifted by a drop shadow. coverEdgeSunk() drops the outer shadow; coverWell() is the inner shadow, drawn
+// by one extra view on top of the picture (null in every other style)
+export const dotSunk = () => skinMode.id === 'dot';
+export function coverEdgeSunk(radius: number) {
+  return dotSunk() ? { borderWidth: 0, borderRadius: radius, boxShadow: undefined } : coverEdge(radius);
+}
+export function coverWell(radius: number) {
+  if (!dotSunk()) return null;
+  const boxShadow = skinMode.dark
+    ? 'inset 0px 3px 8px rgba(0,0,0,0.85), inset 0px -1px 0px rgba(255,255,255,0.10)'
+    : 'inset 0px 3px 7px rgba(0,0,0,0.38), inset 0px -1px 0px rgba(255,255,255,0.6)';
+  return { position: 'absolute' as const, left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius, boxShadow };
 }
 
 // Cards built on a cover image: Pop gets the outline + hard shadow, glass themes a soft drop shadow

@@ -722,12 +722,14 @@ export interface WrapData {
   daysFlown: number; // days with a play
   byWeekday: number[]; // 7 slots, Monday first: seconds by day of the week
   topSongSpan?: { first: number; last: number; seconds: number }; // the first song: first and latest play, time on it
-  topSongs: { track: Track; plays: number }[]; // top 3
+  topSongs: { track: Track; plays: number; seconds: number; first: number; last: number }[]; // top 3, with the time on each and its first and latest play
   topSongHours: number[]; // 24 slots: plays of the first song by hour of day
   topSongLists: { title: string; thumb?: string }[]; // my playlists that hold the first song (up to 3)
   byHour: number[]; // 24 slots: seconds by hour of day
   streak: number; // longest run of days with a play
   playlist?: { title: string; thumb?: string; plays: number; liked?: boolean }; // the playlist played most
+  playlists: { title: string; thumb?: string; plays: number; seconds: number; liked?: boolean }[]; // the three played most
+  playlistShare: number; // part of all plays that came from those three (0..1)
   bag: string[]; // covers of the most played songs (up to 6)
 }
 const yearSpan = (year: number): [number, number] => [new Date(year, 0, 1).getTime(), new Date(year + 1, 0, 1).getTime()];
@@ -790,7 +792,7 @@ export function getWrapData(year: number): WrapData | null {
     const artists = new Map<string, Agg>();
     const songs = new Map<string, { plays: number; s: number; hours: number[]; first: number; last: number }>();
     const byWeekday = new Array(7).fill(0);
-    const lists = new Map<string, { title: string; thumb?: string; plays: number; liked?: boolean }>();
+    const lists = new Map<string, { title: string; thumb?: string; plays: number; seconds: number; liked?: boolean; local?: string }>();
     const byHour = new Array(24).fill(0);
     const days = new Set<number>();
     let seconds = 0;
@@ -826,9 +828,10 @@ export function getWrapData(year: number): WrapData | null {
           const l = lists.get(k);
           if (l) {
             l.plays++;
+            l.seconds += r.s;
             if (r.ct) l.title = r.ct; // the name it has now
             if (r.cth) l.thumb = r.cth;
-          } else lists.set(k, { title: r.ct, thumb: r.cth ?? undefined, plays: 1, liked: r.ck === 'liked' });
+          } else lists.set(k, { title: r.ct, thumb: r.cth ?? undefined, plays: 1, seconds: r.s, liked: r.ck === 'liked', local: r.ck === 'local' ? r.ci : undefined });
         }
       }
     }
@@ -869,8 +872,8 @@ export function getWrapData(year: number): WrapData | null {
     }
     const topSongs = order
       .slice(0, 3)
-      .map(([id, v]) => ({ track: byId.get(id), plays: v.plays }))
-      .filter((x): x is { track: Track; plays: number } => !!x.track);
+      .map(([id, v]) => ({ track: byId.get(id), plays: v.plays, seconds: v.s, first: v.first, last: v.last }))
+      .filter((x): x is WrapData['topSongs'][number] => !!x.track);
     const firstId = topSongs[0]?.track.id;
     const topSongLists = firstId
       ? d
@@ -891,10 +894,18 @@ export function getWrapData(year: number): WrapData | null {
       if (run > streak) streak = run;
       prev = day;
     });
-    let playlist: WrapData['playlist'];
-    lists.forEach((l) => {
-      if (l.title && (!playlist || l.plays > playlist.plays)) playlist = l;
-    });
+    const topLists = [...lists.values()].filter((l) => l.title).sort((a, b) => b.plays - a.plays || b.seconds - a.seconds).slice(0, 3);
+    // one of my own playlists played before covers were kept with the history: take the cover it has now
+    for (const l of topLists) {
+      if (l.thumb || !l.local) continue;
+      const c = d.getFirstSync<{ cover: string | null; thumb: string | null }>(
+        `SELECT p.cover, (SELECT t.thumb FROM playlist_tracks x JOIN tracks t ON t.id = x.track_id WHERE x.playlist_id = p.id ORDER BY x.position LIMIT 1) AS thumb
+         FROM playlists p WHERE p.id = ?`,
+        [l.local]
+      );
+      l.thumb = c?.cover ?? c?.thumb ?? undefined;
+    }
+    const playlist: WrapData['playlist'] = topLists[0];
     const shareS = topArtists.reduce((n, a) => n + a.s, 0);
     return {
       year,
@@ -918,6 +929,8 @@ export function getWrapData(year: number): WrapData | null {
       byHour,
       streak,
       playlist,
+      playlists: topLists.map((l) => ({ title: l.title, thumb: l.thumb, plays: l.plays, seconds: l.seconds, liked: l.liked })),
+      playlistShare: plays > 0 ? topLists.reduce((n, l) => n + l.plays, 0) / plays : 0,
       bag: ids.map((id) => byId.get(id)?.thumb).filter((u): u is string => !!u),
     };
   });

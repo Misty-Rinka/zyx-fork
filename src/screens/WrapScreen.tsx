@@ -1,11 +1,11 @@
-// Wrap (15/12): the year in listening, told as a flight in six story screens. Always drawn in Dot, whatever style
+// Wrap (15/12): the year in listening, told as a flight in seven story screens. Always drawn in Dot, whatever style
 // the app is in; opened from the foil bar on Home (components/WrapPill.tsx), which floods the screen with its own
 // foil before the first screen shows. Numbers come from the play history on this phone (data/db.ts getWrapData).
-//   1 Boarding pass   2 Your route   3 Top destinations   4 Most flown route   5 Window seat   6 Landed
+//   1 Boarding pass   2 Your route   3 Top destinations   4 Most flown route   5 Window seat   6 Baggage claim   7 Landed
 // Tap the right side for the next screen, the left third to go back. Screens 1–4 move on by themselves.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BackHandler, Image, Pressable, StatusBar, StyleSheet, Text as RNText, View, useWindowDimensions, type TextStyle, type ViewStyle } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, SlideInDown, SlideInUp, SlideOutDown, SlideOutUp, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -209,6 +209,14 @@ const durWords = (s: number) => (s >= 3600 ? `${Math.round(s / 3600)} hours` : `
 const peakOf = (hours: number[]) => hours.indexOf(Math.max(...hours));
 const partOfDay = (h: number) => (h >= 22 || h < 5 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening');
 const classOf = (h: number) => ({ night: 'Night owl class', morning: 'Early bird class', afternoon: 'Daylight class', evening: 'Sunset class' })[partOfDay(h)];
+
+// ---------- a screen that takes the page turns itself ----------
+// The window seat holds three songs: a tap on the right shows the next one before the story moves on, a tap on the
+// left the one before. The screen puts its handler in `step`; it returns true when it used the tap.
+// after: what comes after this screen, for its hint line. back: the screen is being reached by going back, so it
+// opens on its last song
+type Turns = { step: { current: ((dir: 1 | -1) => boolean) | null }; back: { current: boolean }; after: 'bags' | 'land' };
+const TurnCtx = createContext<Turns>({ step: { current: null }, back: { current: false }, after: 'land' });
 
 // ---------- portrait and landscape ----------
 // Upright, a screen is one column. Sideways there is half the height and twice the width, so every screen splits
@@ -823,7 +831,8 @@ function WindowSeat({ d }: { d: WrapData }) {
   const p = usePal();
   const reduced = useReducedMotion();
   const songs = d.topSongs;
-  const [k, setK] = useState(0);
+  const turns = useContext(TurnCtx);
+  const [k, setK] = useState(() => (turns.back.current ? Math.max(0, songs.length - 1) : 0));
   const [hint, setHint] = useState(true);
   const land = useLand();
   const roomy = useRoomy();
@@ -849,6 +858,36 @@ function WindowSeat({ d }: { d: WrapData }) {
     setK((x) => (x + 1) % Math.max(1, songs.length));
   }, [songs.length]);
   const touched = useCallback(() => setHint(false), []);
+  // a tap on the page's right or left side: the next or the previous of the three, behind the shade like a pull.
+  // At the last one (or the first, going back) the tap is not used and the story turns the page
+  const kRef = useRef(0);
+  kRef.current = k;
+  const showSong = useCallback((n: number) => {
+    hapticSnap();
+    setK(n);
+  }, []);
+  useEffect(() => {
+    turns.step.current = (dir) => {
+      const n = songs.length;
+      const to = (kRef.current % Math.max(1, n)) + dir;
+      if (to < 0 || to > n - 1) return false;
+      setHint(false);
+      if (busy.value) return true;
+      busy.value = true;
+      pos.value = withTiming(0, { duration: 260, easing: Easing.in(Easing.quad) }, (done) => {
+        if (!done) {
+          busy.value = false;
+          return;
+        }
+        scheduleOnRN(showSong, to);
+        pos.value = withDelay(220, withTiming(SHADE_OPEN, { duration: 520, easing: EASE }, () => (busy.value = false)));
+      });
+      return true;
+    };
+    return () => {
+      turns.step.current = null;
+    };
+  }, [turns, songs.length, busy, pos, showSong]);
   // close the shade, change the view behind it, open again
   const cycle = () => {
     'worklet';
@@ -940,29 +979,15 @@ function WindowSeat({ d }: { d: WrapData }) {
       <Lab>{`${(k % songs.length) + 1}/${songs.length}`}</Lab>
     </View>
   );
-  const tip = songs.length > 1 ? 'Pull the shade down for the next one · tap right to land' : 'Tap right to land';
-  // the three views side by side: the one in the window is ringed, a tap on another puts it in the window
-  const picks = roomy && songs.length > 1 && (
-    <View pointerEvents="box-none" style={{ flexDirection: 'row', gap: 10, paddingLeft: 24 }}>
-      {songs.map((sg, i) => {
-        const on = i === k % songs.length;
-        return (
-          <Pressable
-            key={sg.track.id}
-            accessibilityRole="button"
-            accessibilityLabel={sg.track.title}
-            hitSlop={4}
-            onPress={() => {
-              hapticTick();
-              setHint(false);
-              setK(i);
-            }}
-            style={{ padding: 3, borderRadius: 14, borderWidth: 3, borderColor: on ? p.red : 'transparent' }}
-          >
-            <Pic url={sg.track.thumb} name={sg.track.title} size={44} r={9} />
-          </Pressable>
-        );
-      })}
+  const lastOne = k % songs.length === songs.length - 1;
+  const tip = !lastOne ? 'Tap right for the next view' : turns.after === 'bags' ? 'Tap right for baggage claim' : 'Tap right to land';
+  // the log of the song in the window: its place in the year, the time on it, its latest play. It changes with the view
+  const at = k % songs.length;
+  const picks = roomy && (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Field label="Rank" value={`#${at + 1}`} />
+      <Field label="In the air" value={`${num(Math.max(1, song.seconds / 60))} min`} />
+      <Field label="Latest" value={shortDate(song.last)} />
     </View>
   );
   if (land)
@@ -975,7 +1000,7 @@ function WindowSeat({ d }: { d: WrapData }) {
               {caption}
             </In>
             {picks && (
-              <In i={4} touch style={{ marginTop: 8 }}>
+              <In i={4} style={{ marginTop: 10 }}>
                 {picks}
               </In>
             )}
@@ -1002,7 +1027,7 @@ function WindowSeat({ d }: { d: WrapData }) {
         {caption}
       </In>
       {picks && (
-        <In i={4} touch style={{ marginTop: 10 }}>
+        <In i={4} style={{ marginTop: 12 }}>
           {picks}
         </In>
       )}
@@ -1016,7 +1041,93 @@ function WindowSeat({ d }: { d: WrapData }) {
   );
 }
 
-// ---------- 6 Landed ----------
+// ---------- 6 Baggage claim ----------
+// The three playlists played most, as luggage tags: a raised card with a punched hole, a little askew, a big number.
+// Comes up from below when the window seat is left (Story), so it reads as the floor under the cabin
+function Baggage({ d }: { d: WrapData }) {
+  const p = usePal();
+  const land = useLand();
+  const bags = d.playlists;
+  const tilt = [-2, 1.5, -1];
+  const pic = land ? 50 : 72;
+  const head = (
+    <>
+      <In>
+        <Lab>Baggage claim</Lab>
+      </In>
+      <In i={1} style={{ marginTop: 4 }}>
+        <D b size={50} style={{ lineHeight: 44 }}>
+          {'What you\ncarried'}
+        </D>
+      </In>
+    </>
+  );
+  const tags = (
+    <View pointerEvents="none">
+      {bags.map((b, i) => (
+        <In key={i} i={2 + i} style={{ marginTop: i ? (land ? 9 : 16) : 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.up, boxShadow: p.raise, borderTopLeftRadius: 60, borderBottomLeftRadius: 60, borderTopRightRadius: 20, borderBottomRightRadius: 20, borderCurve: 'circular', paddingVertical: land ? 8 : 13, paddingLeft: 16, paddingRight: 18, transform: [{ rotate: `${tilt[i] ?? 0}deg` }] }}>
+            <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: p.bg, boxShadow: p.well }} />
+            <Pic url={b.thumb} icon={b.liked ? 'heart' : 'musical-notes'} size={pic} r={14} style={{ backgroundColor: p.dn }} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <D size={16} color={p.t2} lines={1}>{`BAG 0${i + 1} · ZYX AIR`}</D>
+              <D b size={land ? 24 : 28} lines={1} fit minScale={0.7} style={{ lineHeight: land ? 26 : 30 }}>
+                {b.title}
+              </D>
+              <D size={18} color={p.t2} lines={1}>{`${num(b.plays)} ${b.plays === 1 ? 'flight' : 'flights'} · ${durWords(b.seconds)}`}</D>
+            </View>
+            <D b size={land ? 50 : 68} color={i === 0 ? p.red : p.ink} style={{ lineHeight: land ? 48 : 64 }}>
+              {String(i + 1)}
+            </D>
+          </View>
+        </In>
+      ))}
+    </View>
+  );
+  // the belt the bags come out on
+  const belt = (
+    <Well r={13} style={{ height: 26, justifyContent: 'center', paddingHorizontal: 12 }}>
+      <DotLine size={6} gap={10} color={p.bg} />
+    </Well>
+  );
+  const foot = <Lab lines={2}>{`${['One bag', 'Two bags', 'Three bags'][bags.length - 1] ?? 'Your bags'}, ${Math.round(d.playlistShare * 100)}% of your flights`}</Lab>;
+  if (land)
+    return (
+      <Split
+        ratio={0.75}
+        left={
+          <>
+            {head}
+            <Gap />
+            <In i={5}>{belt}</In>
+            <In i={6} style={{ marginTop: 8 }}>
+              {foot}
+            </In>
+          </>
+        }
+        right={
+          <View pointerEvents="none" style={{ flex: 1, justifyContent: 'center' }}>
+            {tags}
+          </View>
+        }
+      />
+    );
+  return (
+    <>
+      {head}
+      <View pointerEvents="none" style={{ marginTop: 18 }}>
+        {tags}
+      </View>
+      <In i={5} style={{ marginTop: 22 }}>
+        {belt}
+      </In>
+      <Gap />
+      <In i={6}>{foot}</In>
+    </>
+  );
+}
+
+// ---------- 7 Landed ----------
 function Landed({ d }: { d: WrapData }) {
   const p = usePal();
   const land = useLand();
@@ -1170,41 +1281,62 @@ function Landed({ d }: { d: WrapData }) {
 }
 
 // ---------- the story ----------
-const SCREENS = [Boarding, Route, Destinations, MostFlown, WindowSeat, Landed];
+type ScreenC = (props: { d: WrapData }) => React.ReactNode;
 const AUTO_MS = 8000;
-const AUTO = [true, true, true, true, false, false];
+// screens that wait for a tap; the others move on by themselves
+const MANUAL = new Set<ScreenC>([WindowSeat, Landed]);
 
 function Story({ d, onClose }: { d: WrapData; onClose: () => void }) {
   const p = usePal();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
+  // the baggage claim needs a playlist that was played
+  const SCREENS = useMemo<ScreenC[]>(() => [Boarding, Route, Destinations, MostFlown, WindowSeat, ...(d.playlists.length ? [Baggage] : []), Landed], [d]);
   const [i, setI] = useState(0);
+  // how the screen changes: 'up' = the old one leaves upward and the new one rises from below (window seat to
+  // baggage claim), 'down' the way back; null = the plain change
+  const [via, setVia] = useState<'up' | 'down' | null>(null);
   const win = useWindowDimensions();
   const land = win.width > win.height;
   const [w, setW] = useState(win.width);
   const prog = useSharedValue(0);
+  const step = useRef<((dir: 1 | -1) => boolean) | null>(null);
+  const back = useRef(false);
+  const turns = useMemo<Turns>(() => ({ step, back, after: d.playlists.length ? 'bags' : 'land' }), [d]);
   const go = useCallback(
-    (to: number) => {
-      if (to < 0) to = 0;
+    (dir: 1 | -1) => {
+      if (step.current?.(dir)) return; // the screen used the tap itself
+      const to = Math.max(0, i + dir);
+      if (to === i) return;
       if (to > SCREENS.length - 1) return onClose();
       hapticTick();
-      setI(to);
+      const slide = SCREENS[i] === WindowSeat && SCREENS[to] === Baggage ? 'up' : SCREENS[i] === Baggage && SCREENS[to] === WindowSeat ? 'down' : null;
+      back.current = dir < 0;
+      // the leaving screen has to be drawn once with its way out before it goes
+      setVia(slide);
+      requestAnimationFrame(() => setI(to));
     },
-    [onClose]
+    [i, SCREENS, onClose]
   );
-  const auto = useCallback(() => setI((x) => Math.min(SCREENS.length - 1, x + 1)), []);
+  const auto = useCallback(() => {
+    back.current = false;
+    setVia(null);
+    requestAnimationFrame(() => setI((x) => Math.min(SCREENS.length - 1, x + 1)));
+  }, [SCREENS]);
   useEffect(() => {
     cancelAnimation(prog);
     prog.value = 0;
-    if (AUTO[i] && !reduced) {
+    if (!MANUAL.has(SCREENS[i]) && !reduced) {
       prog.value = withTiming(1, { duration: AUTO_MS, easing: Easing.linear }, (done) => {
         if (done) scheduleOnRN(auto);
       });
     } else prog.value = 1;
     return () => cancelAnimation(prog);
-  }, [i, reduced, prog, auto]);
+  }, [i, reduced, prog, auto, SCREENS]);
   const fill = useAnimatedStyle(() => ({ width: `${prog.value * 100}%` }));
   const Screen = SCREENS[i];
+  const padL = Math.max(insets.left, 18);
+  const padR = Math.max(insets.right, 18);
   const bars = (
     <View style={{ flexDirection: 'row', gap: 5 }}>
       {SCREENS.map((_, j) => (
@@ -1217,9 +1349,9 @@ function Story({ d, onClose }: { d: WrapData; onClose: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {/* under everything: tap the left third to go back, anywhere else to go on */}
-      <Pressable accessibilityRole="button" accessibilityLabel="Next" style={StyleSheet.absoluteFill} onPress={(e) => go(e.nativeEvent.pageX < w * 0.3 ? i - 1 : i + 1)} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Next" style={StyleSheet.absoluteFill} onPress={(e) => go(e.nativeEvent.pageX < w * 0.3 ? -1 : 1)} />
       {/* sideways: the notch and the home bar are on the sides and the bottom; the six bars and the title share one row */}
-      <View pointerEvents="box-none" style={{ flex: 1, paddingTop: insets.top + (land ? 6 : 8), paddingBottom: Math.max(insets.bottom, land ? 10 : 14) + (land ? 2 : 6), paddingLeft: Math.max(insets.left, 18), paddingRight: Math.max(insets.right, 18) }}>
+      <View pointerEvents="box-none" style={{ flex: 1, paddingTop: insets.top + (land ? 6 : 8), paddingBottom: Math.max(insets.bottom, land ? 10 : 14) + (land ? 2 : 6), paddingLeft: padL, paddingRight: padR }}>
         {!land && <View pointerEvents="none">{bars}</View>}
         <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', marginTop: land ? 0 : 8, height: 36, gap: land ? 14 : 0 }}>
           <View pointerEvents="none" style={land ? undefined : { flex: 1 }}>
@@ -1238,9 +1370,21 @@ function Story({ d, onClose }: { d: WrapData; onClose: () => void }) {
           </Pressable>
         </View>
         <LandCtx.Provider value={land}>
-          <View key={`${i}${land ? 'l' : 'p'}`} pointerEvents="box-none" style={{ flex: 1, marginTop: land ? 6 : 10 }}>
-            <Screen d={d} />
-          </View>
+          <TurnCtx.Provider value={turns}>
+            {/* clipped, so a screen that slides away does not pass over the bars above. The clip reaches the edges
+                of the display, so shadows and tilted cards are not cut at the page margin */}
+            <View pointerEvents="box-none" style={{ flex: 1, marginTop: land ? 6 : 10, marginLeft: -padL, marginRight: -padR, paddingLeft: padL, paddingRight: padR, overflow: 'hidden' }}>
+              <Animated.View
+                key={`${i}${land ? 'l' : 'p'}`}
+                pointerEvents="box-none"
+                entering={via === 'up' ? SlideInDown.duration(480).easing(EASE) : via === 'down' ? SlideInUp.duration(480).easing(EASE) : undefined}
+                exiting={via === 'up' ? SlideOutUp.duration(420).easing(EASE) : via === 'down' ? SlideOutDown.duration(420).easing(EASE) : undefined}
+                style={{ flex: 1 }}
+              >
+                <Screen d={d} />
+              </Animated.View>
+            </View>
+          </TurnCtx.Provider>
         </LandCtx.Provider>
       </View>
     </View>

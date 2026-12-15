@@ -655,7 +655,10 @@ export async function getCollection(kind: 'playlist' | 'album', id: string, maxS
     const h = a.header;
     const thumb = lastThumb(h?.thumbnail);
     // Bài trong album thường không có ảnh riêng: dùng ảnh album
-    const songs = songsFrom(a.contents).map((s) => ({ ...s, thumb: s.thumb ?? thumb, album: s.album ?? str(h?.title) }));
+    // 15/12 (user report, 1.4.0: a song played from an album page showed no artist): an album row only names its
+    // artists when they differ from the album's; the usual row leaves that column empty. Use the album's own artist
+    const by = ownerOf(h)?.name ?? '';
+    const songs = songsFrom(a.contents).map((s) => ({ ...s, artist: s.artist || by, thumb: s.thumb ?? thumb, album: s.album ?? str(h?.title) }));
     // 13/12 (user report, 1.4.0: the album "THIRSTY" showed its header and "No songs" on one phone while it listed fine
     // on another): the album page can come back with no playable rows. Try the album's own audio playlist before
     // showing an empty page; keep the album's header, which is the better one.
@@ -664,7 +667,7 @@ export async function getCollection(kind: 'playlist' | 'album', id: string, maxS
         const pl = await albumPlaylistId(yt, id);
         const viaList = pl ? await getCollection('playlist', pl, maxSongs) : null;
         if (viaList && viaList.songs.length > 0) {
-          const filled = viaList.songs.map((s) => ({ ...s, thumb: s.thumb ?? thumb, album: s.album ?? str(h?.title) }));
+          const filled = viaList.songs.map((s) => ({ ...s, artist: s.artist || by, thumb: s.thumb ?? thumb, album: s.album ?? str(h?.title) }));
           return { title: str(h?.title) || viaList.title, subtitle: str(h?.subtitle) || viaList.subtitle, thumb: thumb ?? viaList.thumb, songs: filled, owner: ownerOf(h) ?? viaList.owner };
         }
       } catch {}

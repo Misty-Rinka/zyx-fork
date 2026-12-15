@@ -1,0 +1,913 @@
+// Wrap (15/12): the year in listening, told as a flight in six story screens. Always drawn in Dot, whatever style
+// the app is in; opened from the foil bar on Home (components/WrapPill.tsx), which floods the screen with its own
+// foil before the first screen shows. Numbers come from the play history on this phone (data/db.ts getWrapData).
+//   1 Boarding pass   2 Your route   3 Top destinations   4 Most flown route   5 Window seat   6 Landed
+// Tap the right side for the next screen, the left third to go back. Screens 1–4 move on by themselves.
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { BackHandler, Dimensions, Image, Pressable, StatusBar, StyleSheet, Text as RNText, View, type TextStyle, type ViewStyle } from 'react-native';
+import Animated, { Easing, FadeIn, FadeInDown, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import Svg, { Path } from 'react-native-svg';
+import { useTheme } from '../theme/ThemeProvider';
+import { skinPalette } from '../theme/skin';
+import { fontsLoaded } from '../theme/fonts';
+import { SmartImage } from '../components/Cover';
+import { hapticSnap, hapticTick } from '../components/haptics';
+import { getWrapData, type WrapData } from '../data/db';
+import { useProfile } from '../data/profile';
+import { currentAccount } from '../data/auth';
+import { log as appLog } from '../data/applog';
+
+// the foil of the Home bar and of the flood: four colours, repeated, so a slide by two thirds of it has no seam
+export const FOIL = ['#B9C7FF', '#E6B8FF', '#FFD9A8', '#B4F3E6', '#B9C7FF', '#E6B8FF', '#FFD9A8'] as const;
+
+// Which year's Wrap is open for viewing: December shows this year, January last year, other months none
+export function wrapYear(now = new Date()): number | null {
+  const m = now.getMonth();
+  return m === 11 ? now.getFullYear() : m === 0 ? now.getFullYear() - 1 : null;
+}
+
+// ---------- open / close (a tiny store, like the QR sheet) ----------
+type Origin = { x: number; y: number };
+let state: { open: boolean; origin: Origin } = { open: false, origin: { x: 0, y: 0 } };
+const subs = new Set<() => void>();
+const setState = (next: typeof state) => {
+  state = next;
+  subs.forEach((f) => f());
+};
+export const openWrap = (origin: Origin) => setState({ open: true, origin });
+export const closeWrap = () => state.open && setState({ ...state, open: false });
+const useWrapState = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => state);
+
+// ---------- Dot look ----------
+type Pal = { bg: string; ink: string; up: string; dn: string; t2: string; red: string; well?: string; raise?: string; dark: boolean };
+const PalCtx = createContext<Pal>(null as unknown as Pal);
+const usePal = () => useContext(PalCtx);
+function makePal(dark: boolean): Pal {
+  const { colors, look } = skinPalette('dot', dark, '');
+  return { bg: colors.bg, ink: colors.text, up: look.up, dn: look.dn, t2: colors.textSecondary, red: colors.accentText, well: look.dnShadow, raise: look.upShadow, dark };
+}
+const EASE = Easing.bezier(0.23, 1, 0.32, 1);
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const num = (n: number) => Math.round(n).toLocaleString('en-US');
+
+// Dot text: Handjet in its two weights. b = the heavy weight. Sizes are the design's own; the system text size may
+// only grow them a little, because every screen is laid out to fit one phone screen
+function D({ b, size, color, style, lines, fit, children }: { b?: boolean; size: number; color?: string; style?: TextStyle; lines?: number; fit?: boolean; children: React.ReactNode }) {
+  const p = usePal();
+  const custom = fontsLoaded();
+  return (
+    <RNText
+      numberOfLines={lines}
+      adjustsFontSizeToFit={fit}
+      minimumFontScale={fit ? 0.55 : undefined}
+      maxFontSizeMultiplier={1.1}
+      style={[{ color: color ?? p.ink, fontSize: size }, custom ? { fontFamily: b ? 'ZyxDot-Bold' : 'ZyxDot-Regular' } : { fontWeight: b ? '800' : '500' }, style]}
+    >
+      {children}
+    </RNText>
+  );
+}
+const Lab = ({ children, style, lines = 1 }: { children: React.ReactNode; style?: TextStyle; lines?: number }) => {
+  const p = usePal();
+  return (
+    <D b size={19} color={p.t2} lines={lines} style={style}>
+      {children}
+    </D>
+  );
+};
+// a surface pressed into the page
+function Well({ r = 20, style, children }: { r?: number; style?: ViewStyle; children?: React.ReactNode }) {
+  const p = usePal();
+  return <View style={[{ backgroundColor: p.dn, borderRadius: r, borderCurve: 'circular', boxShadow: p.well }, style]}>{children}</View>;
+}
+// one block of a screen, rising in after `i` steps
+const In = ({ i = 0, style, children, touch }: { i?: number; style?: ViewStyle; children: React.ReactNode; touch?: boolean }) => (
+  <Animated.View pointerEvents={touch ? 'box-none' : 'none'} entering={FadeInDown.delay(60 * i).duration(450).easing(EASE)} style={style}>
+    {children}
+  </Animated.View>
+);
+// the stretch between the top and the bottom blocks of a screen. Like every block it takes no touches, so a tap
+// anywhere on a screen reaches the page-turning layer underneath
+const Gap = () => <View pointerEvents="none" style={{ flex: 1, minHeight: 8 }} />;
+// a cover; without a picture, a raised blank tile
+function Pic({ url, size, r, style }: { url?: string; size: number; r: number; style?: ViewStyle }) {
+  const p = usePal();
+  return (
+    <View style={[{ width: size, height: size, borderRadius: r, borderCurve: 'circular', overflow: 'hidden', backgroundColor: p.up }, style]}>
+      {!!url && <SmartImage url={url} size={Math.max(120, size * 2)} style={StyleSheet.absoluteFill} />}
+    </View>
+  );
+}
+function Avatar({ size }: { size: number }) {
+  const p = usePal();
+  const profile = useProfile();
+  return (
+    <View style={{ width: size + 6, height: size + 6, borderRadius: (size + 6) / 2, backgroundColor: p.up, boxShadow: p.raise, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', backgroundColor: profile.avatarColor, alignItems: 'center', justifyContent: 'center' }}>
+        {profile.avatar ? (
+          <Image source={{ uri: profile.avatar }} style={StyleSheet.absoluteFill} />
+        ) : (
+          <RNText style={{ color: '#FFFFFF', fontWeight: '800', fontSize: size * 0.42 }}>{profile.name.slice(0, 1).toUpperCase()}</RNText>
+        )}
+      </View>
+    </View>
+  );
+}
+const handle = () => {
+  const a = currentAccount();
+  return `@${a?.username || 'you'}`;
+};
+// a number that counts up once
+function CountUp({ to, size, style }: { to: number; size: number; style?: TextStyle }) {
+  const reduced = useReducedMotion();
+  const [n, setN] = useState(reduced ? to : 0);
+  useEffect(() => {
+    if (reduced) return setN(to);
+    let raf = 0;
+    const t0 = Date.now();
+    const tick = () => {
+      const k = Math.min(1, (Date.now() - t0) / 1300);
+      setN(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to, reduced]);
+  return (
+    <D b size={size} lines={1} fit style={{ lineHeight: size * 0.92, ...style }}>
+      {num(n)}
+    </D>
+  );
+}
+// barcode: the same bars every time for one seed
+function Bars({ seed, height = 38 }: { seed: number; height?: number }) {
+  const p = usePal();
+  const bars = useMemo(() => {
+    let s = seed * 9301 + 49297;
+    return Array.from({ length: 44 }, () => {
+      s = (s * 9301 + 49297) % 233280;
+      const a = s / 233280;
+      s = (s * 9301 + 49297) % 233280;
+      return { h: 0.35 + 0.65 * a, dim: s / 233280 < 0.22 };
+    });
+  }, [seed]);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height }}>
+      {bars.map((b, i) => (
+        <View key={i} style={{ flex: 1, height: `${Math.round(b.h * 100)}%`, borderRadius: 1, backgroundColor: p.ink, opacity: b.dim ? 0.35 : 1 }} />
+      ))}
+    </View>
+  );
+}
+// a row of round dots across the width (the dotted flight line, the ticket's perforation)
+function DotLine({ size, gap, color, style }: { size: number; gap: number; color: string; style?: ViewStyle }) {
+  const [w, setW] = useState(0);
+  const n = w ? Math.max(1, Math.floor((w + gap) / (size + gap))) : 0;
+  return (
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: size }, style]}>
+      {Array.from({ length: n }, (_, i) => (
+        <View key={i} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
+      ))}
+    </View>
+  );
+}
+// three letters for an artist, like an airport code
+export function artistCode(name: string): string {
+  const plain = name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd');
+  const words = plain.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (!words.length) return [...name.replace(/\s+/g, '')].slice(0, 2).join('').toUpperCase();
+  let code: string;
+  if (words.length >= 3) code = words.slice(0, 3).map((w) => w[0]).join('');
+  else if (words.length === 2) {
+    const a = words[0];
+    const mid = [...a.slice(1)].reverse().find((c) => !/[aeiou]/i.test(c)) ?? a[1] ?? '';
+    code = a[0] + mid + words[1][0];
+  } else {
+    const a = words[0];
+    const cons = [...a.slice(1)].filter((c) => !/[aeiou]/i.test(c));
+    code = (a[0] + (cons.length >= 2 ? cons[0] + cons[cons.length - 1] : a.slice(1, 3))).slice(0, 3);
+  }
+  return code.toUpperCase();
+}
+const dur = (s: number) => (s >= 3600 ? `${Math.round(s / 3600)}H` : `${Math.max(1, Math.round(s / 60))}M`);
+const durWords = (s: number) => (s >= 3600 ? `${Math.round(s / 3600)} hours` : `${Math.max(1, Math.round(s / 60))} minutes`);
+const peakOf = (hours: number[]) => hours.indexOf(Math.max(...hours));
+const partOfDay = (h: number) => (h >= 22 || h < 5 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening');
+const classOf = (h: number) => ({ night: 'Night owl class', morning: 'Early bird class', afternoon: 'Daylight class', evening: 'Sunset class' })[partOfDay(h)];
+
+// ---------- 1 Boarding pass ----------
+function Boarding({ d }: { d: WrapData }) {
+  const p = usePal();
+  const reduced = useReducedMotion();
+  const first = d.months[0].month;
+  const last = d.months[d.months.length - 1].month;
+  const [lineW, setLineW] = useState(0);
+  const fly = useSharedValue(0);
+  useEffect(() => {
+    if (!lineW) return;
+    fly.value = reduced ? 1 : withTiming(1, { duration: 4600, easing: Easing.bezier(0.77, 0, 0.175, 1) });
+  }, [lineW, reduced, fly]);
+  const plane = useAnimatedStyle(() => ({ transform: [{ translateX: (lineW - 14) * fly.value }] }));
+  return (
+    <>
+      <In>
+        <Lab>Boarding pass</Lab>
+      </In>
+      <In i={1} style={{ marginTop: 8 }}>
+        <Well r={22} style={{ paddingTop: 16, paddingBottom: 14, overflow: 'hidden' }}>
+          <View style={{ paddingHorizontal: 16 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <D b size={54} style={{ lineHeight: 52 }}>
+                {MONTHS[first]}
+              </D>
+              <View style={{ flex: 1, height: 14, justifyContent: 'center' }} onLayout={(e) => setLineW(e.nativeEvent.layout.width)}>
+                <DotLine size={4} gap={8} color={p.ink} />
+                <Animated.View style={[{ position: 'absolute', left: 0, width: 14, height: 14, borderRadius: 7, backgroundColor: p.red }, plane]} />
+              </View>
+              <D b size={54} style={{ lineHeight: 52 }}>
+                {MONTHS[last]}
+              </D>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
+              <Avatar size={52} />
+              <View style={{ flex: 1.3, minWidth: 0 }}>
+                <D size={17} color={p.t2} lines={1}>
+                  Passenger
+                </D>
+                <D b size={22} lines={1} fit>
+                  {handle()}
+                </D>
+              </View>
+              <View style={{ width: 44 }}>
+                <D size={17} color={p.t2} lines={1}>
+                  Seat
+                </D>
+                <D b size={22} lines={1}>
+                  1A
+                </D>
+              </View>
+              <View style={{ flex: 1.5, minWidth: 0 }}>
+                <D size={17} color={p.t2} lines={1}>
+                  Top artist
+                </D>
+                <D b size={22} lines={1} fit>
+                  {d.artists[0]?.artist ?? '—'}
+                </D>
+              </View>
+            </View>
+          </View>
+          <DotLine size={6} gap={8} color={p.bg} style={{ marginVertical: 12, marginHorizontal: -3 }} />
+          <View style={{ paddingHorizontal: 16 }}>
+            <Lab>Time in the air</Lab>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 2 }}>
+              <CountUp to={d.seconds / 60} size={92} style={{ flexShrink: 1 }} />
+              <D b size={19} color={p.t2} style={{ marginBottom: 10 }}>
+                MIN
+              </D>
+            </View>
+          </View>
+        </Well>
+      </In>
+      <Gap />
+      <In i={3}>
+        <Well style={{ padding: 12, paddingHorizontal: 14 }}>
+          <Lab>{`In your bag · ${num(d.songs)} songs`}</Lab>
+          {d.bag.length > 0 && (
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+              {d.bag.map((u, i) => (
+                <View key={i} style={{ flex: 1, maxWidth: 64, aspectRatio: 1 }}>
+                  <View style={[StyleSheet.absoluteFill, { borderRadius: 12, overflow: 'hidden', backgroundColor: p.up }]}>
+                    <SmartImage url={u} size={160} style={StyleSheet.absoluteFill} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+          <View style={{ marginTop: 12 }}>
+            <Bars seed={11} />
+          </View>
+        </Well>
+      </In>
+    </>
+  );
+}
+
+// ---------- 2 Your route ----------
+function Route({ d }: { d: WrapData }) {
+  const p = usePal();
+  const n = d.months.length;
+  const first = d.months[0].month;
+  const max = Math.max(1, ...d.months.map((m) => m.seconds));
+  const busy = d.busiest >= 0 ? d.months[d.busiest] : null;
+  const title = n === 12 ? '12 legs,\none year' : n === 1 ? `One leg,\n${MONTH_NAMES[first]}` : `${n} legs since\n${MONTH_NAMES[first]}`;
+  return (
+    <>
+      <In>
+        <Lab>Your route</Lab>
+      </In>
+      <In i={1} style={{ marginTop: 4 }}>
+        <D b size={50} style={{ lineHeight: 44 }} lines={2} fit>
+          {title}
+        </D>
+      </In>
+      <In i={2} style={{ marginTop: 12 }}>
+        <Well style={{ paddingVertical: 10, paddingHorizontal: 14 }}>
+          {d.months.map((m, i) => (
+            <Animated.View key={m.month} entering={FadeInDown.delay(260 + 70 * i).duration(250)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 26 }}>
+              <D b size={20} style={{ width: 44 }}>
+                {MONTHS[m.month]}
+              </D>
+              {m.seconds > 0 ? <Pic url={m.thumb} size={22} r={6} /> : <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: p.t2, borderStyle: 'dotted' }} />}
+              <D size={20} lines={1} color={m.seconds > 0 ? p.ink : p.t2} style={{ flex: 1 }}>
+                {m.seconds > 0 ? (m.artist ?? '—').toUpperCase() : 'LAYOVER'}
+              </D>
+              {i === d.busiest && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.red }} />}
+              <D b size={20} color={m.seconds > 0 ? p.ink : p.t2}>
+                {m.seconds > 0 ? dur(m.seconds) : '—'}
+              </D>
+            </Animated.View>
+          ))}
+        </Well>
+      </In>
+      <In i={3} style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: n > 1 ? 'space-between' : 'flex-start', height: 34 }}>
+        {d.months.map((m, i) => {
+          const s = m.seconds > 0 ? 8 + 18 * (m.seconds / max) : 5;
+          return <View key={m.month} style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: i === d.busiest ? p.red : m.seconds > 0 ? p.ink : p.t2 }} />;
+        })}
+      </In>
+      <Gap />
+      {busy && n > 1 && (
+        <In i={4}>
+          <Lab>{`Busiest leg: ${MONTH_NAMES[busy.month]}, ${durWords(busy.seconds)}`}</Lab>
+        </In>
+      )}
+    </>
+  );
+}
+
+// ---------- 3 Top destinations ----------
+function Destinations({ d }: { d: WrapData }) {
+  const p = usePal();
+  const top = d.artists[0]?.seconds || 1;
+  const words = ['One artist', 'Two artists', 'Three artists', 'Four artists', 'Five artists'];
+  return (
+    <>
+      <In>
+        <Lab>Top destinations</Lab>
+      </In>
+      <In i={1} style={{ marginTop: 4 }}>
+        <D b size={50} style={{ lineHeight: 44 }}>
+          {'Where you kept\nlanding'}
+        </D>
+      </In>
+      <View pointerEvents="none" style={{ marginTop: 5 }}>
+        {d.artists.map((a, i) => {
+          const f = Math.max(1, Math.round((a.seconds / top) * 18));
+          return (
+            <In key={a.artist} i={2 + i} style={{ marginTop: 9 }}>
+              <Well r={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 12 }}>
+                <Pic url={a.thumb} size={50} r={25} />
+                <D b size={32} style={{ width: 58, lineHeight: 32 }} lines={1} fit>
+                  {artistCode(a.artist)}
+                </D>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                    <D b size={22} lines={1} fit style={{ flex: 1, lineHeight: 24 }}>
+                      {a.artist}
+                    </D>
+                    <D size={19} color={p.t2} style={{ lineHeight: 24 }}>{`${num(a.seconds / 60)} min`}</D>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 3, marginTop: 6 }}>
+                    {Array.from({ length: 18 }, (_, j) => (
+                      <View key={j} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: j < f ? (i === 0 ? p.red : p.ink) : p.up }} />
+                    ))}
+                  </View>
+                </View>
+              </Well>
+            </In>
+          );
+        })}
+      </View>
+      <Gap />
+      <In i={8}>
+        <Lab>{`${words[d.artists.length - 1] ?? 'Your artists'}, ${Math.round(d.artistShare * 100)}% of your air time`}</Lab>
+      </In>
+    </>
+  );
+}
+
+// ---------- 4 Most flown route ----------
+function MostFlown({ d }: { d: WrapData }) {
+  const p = usePal();
+  const song = d.topSongs[0];
+  if (!song) return null;
+  const hours = d.topSongHours;
+  const max = Math.max(1, ...hours);
+  const peak = peakOf(hours);
+  const clockRow = (from: number) => (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', height: 24 }}>
+        {hours.slice(from, from + 12).map((h, i) => {
+          const s = 5 + 15 * (h / max);
+          return (
+            <View key={i} style={{ flex: 1, alignItems: 'center' }}>
+              <View style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: from + i === peak && h > 0 ? p.red : p.ink, opacity: h > 0 ? 1 : 0.3 }} />
+            </View>
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        {Array.from({ length: 12 }, (_, i) => (
+          <View key={i} style={{ flex: 1, alignItems: 'center' }}>
+            <D size={14} color={p.t2}>
+              {i % 2 === 0 ? String(from + i).padStart(2, '0') : ' '}
+            </D>
+          </View>
+        ))}
+      </View>
+    </>
+  );
+  const lists = d.topSongLists;
+  const count = ['', 'one', 'two', 'three'][lists.length];
+  return (
+    <>
+      <In>
+        <Lab>Most flown route</Lab>
+      </In>
+      <In i={1} style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ borderRadius: 20, boxShadow: p.raise }}>
+          <Pic url={song.track.thumb} size={96} r={20} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Lab>{song.track.artist}</Lab>
+          <D b size={46} lines={2} fit style={{ lineHeight: 42 }}>
+            {song.track.title}
+          </D>
+        </View>
+      </In>
+      <In i={2} style={{ marginTop: 10, flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+        <CountUp to={song.plays} size={92} />
+        <D b size={19} color={p.t2} style={{ marginBottom: 10 }}>
+          {song.plays === 1 ? 'FLIGHT' : 'FLIGHTS'}
+        </D>
+      </In>
+      {lists.length > 0 && (
+        <In i={3} style={{ marginTop: 8 }}>
+          <Lab>{lists.length === 1 ? 'On board in one of your playlists' : `On board in ${count} of your playlists`}</Lab>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+            {lists.map((l, i) => (
+              <View key={i} style={{ flex: 1, maxWidth: 124 }}>
+                <View style={{ width: '100%', aspectRatio: 1, borderRadius: 14, boxShadow: p.raise }}>
+                  <View style={[StyleSheet.absoluteFill, { borderRadius: 14, overflow: 'hidden', backgroundColor: p.up }]}>{!!l.thumb && <SmartImage url={l.thumb} size={260} style={StyleSheet.absoluteFill} />}</View>
+                </View>
+                <D size={17} lines={1} style={{ marginTop: 5 }}>
+                  {l.title}
+                </D>
+              </View>
+            ))}
+          </View>
+        </In>
+      )}
+      <Gap />
+      <In i={4}>
+        <Well style={{ padding: 12, paddingHorizontal: 14 }}>
+          <Lab>When you played it · 24 hours</Lab>
+          <View style={{ marginTop: 6 }}>{clockRow(0)}</View>
+          <View style={{ marginTop: 4 }}>{clockRow(12)}</View>
+          <D b size={22} style={{ marginTop: 8 }} lines={2}>
+            {`Mostly ${partOfDay(peak) === 'night' ? 'a night' : partOfDay(peak) === 'morning' ? 'a morning' : partOfDay(peak) === 'afternoon' ? 'an afternoon' : 'an evening'} flight: peak at ${String(peak).padStart(2, '0')}:00`}
+          </D>
+        </Well>
+      </In>
+    </>
+  );
+}
+
+// ---------- 5 Window seat ----------
+// The hint next to the window: an arrow that taps three frames (rest, pressed, pressed with sparks). Gone after the
+// first touch on the window
+function TapHint({ color }: { color: string }) {
+  const reduced = useReducedMotion();
+  const [f, setF] = useState(0);
+  useEffect(() => {
+    if (reduced) return;
+    const wait = [680, 250, 270, 300];
+    const frame = [0, 1, 2, 0];
+    let i = 0;
+    let t: ReturnType<typeof setTimeout>;
+    const step = () => {
+      i = (i + 1) % 4;
+      setF(frame[i]);
+      t = setTimeout(step, wait[i]);
+    };
+    t = setTimeout(step, wait[0]);
+    return () => clearTimeout(t);
+  }, [reduced]);
+  const spark = (x: number, y: number, w: number, h: number, rot = 0) => <View style={{ position: 'absolute', left: x, top: y, width: w, height: h, backgroundColor: color, transform: [{ rotate: `${rot}deg` }] }} />;
+  return (
+    <View pointerEvents="none" style={{ width: 44, height: 44, transform: f ? [{ translateX: -6 }, { translateY: -6 }, { scale: 0.86 }] : undefined }}>
+      <Svg width={44} height={44} viewBox="0 0 24 24">
+        <Path d="M5 5 L21 11 L13 14 L10 21.5 Z" fill={color} stroke={color} strokeWidth={3} strokeLinejoin="round" />
+      </Svg>
+      {f === 2 && (
+        <>
+          {spark(-8, 6, 9, 3, 28)}
+          {spark(5, -8, 3, 9, -28)}
+          {spark(-5, -3, 3, 3)}
+          {spark(-2, -6, 3, 3)}
+          {spark(-8, -6, 3, 3)}
+          {spark(11, -6, 3, 3)}
+          {spark(14, -9, 3, 3)}
+          {spark(-9, 13, 8, 3, -20)}
+          {spark(16, -1, 8, 3, -25)}
+        </>
+      )}
+    </View>
+  );
+}
+const SHADE_OPEN = -0.86; // how far up the shade rests, as a part of the window's height
+function WindowSeat({ d }: { d: WrapData }) {
+  const p = usePal();
+  const reduced = useReducedMotion();
+  const songs = d.topSongs;
+  const [k, setK] = useState(0);
+  const [hint, setHint] = useState(true);
+  const winW = Dimensions.get('window').width;
+  const frameW = Math.min(260, (winW - 36) * 0.62);
+  const innerW = frameW - 26;
+  const innerH = (innerW * 4) / 3;
+  const pos = useSharedValue(0); // 0 = shade closed, SHADE_OPEN = up
+  const start = useSharedValue(0);
+  const busy = useSharedValue(false);
+  const drift = useSharedValue(0);
+  useEffect(() => {
+    pos.value = withDelay(350, withTiming(SHADE_OPEN, { duration: 700, easing: EASE }));
+    if (!reduced) drift.value = withTiming(1, { duration: 14000, easing: Easing.inOut(Easing.ease) });
+    return () => {
+      cancelAnimation(pos);
+      cancelAnimation(drift);
+    };
+  }, [pos, drift, reduced]);
+  const nextSong = useCallback(() => {
+    hapticSnap();
+    setK((x) => (x + 1) % Math.max(1, songs.length));
+  }, [songs.length]);
+  const touched = useCallback(() => setHint(false), []);
+  // close the shade, change the view behind it, open again
+  const cycle = () => {
+    'worklet';
+    if (busy.value) return;
+    busy.value = true;
+    pos.value = withTiming(0, { duration: 260, easing: Easing.in(Easing.quad) }, (done) => {
+      if (!done) {
+        busy.value = false;
+        return;
+      }
+      scheduleOnRN(nextSong);
+      pos.value = withDelay(220, withTiming(SHADE_OPEN, { duration: 520, easing: EASE }, () => (busy.value = false)));
+    });
+  };
+  const gesture = useMemo(() => {
+    const tap = Gesture.Tap().onStart(() => {
+      scheduleOnRN(touched);
+      cycle();
+    });
+    const pan = Gesture.Pan()
+      .activeOffsetY([-8, 8])
+      .onStart(() => {
+        scheduleOnRN(touched);
+        start.value = pos.value;
+      })
+      .onUpdate((e) => {
+        if (busy.value) return;
+        pos.value = Math.min(0, Math.max(SHADE_OPEN, start.value + e.translationY / innerH));
+      })
+      .onEnd((e) => {
+        if (busy.value) return;
+        // pulled most of the way down, or flicked down: the next song
+        if (pos.value > SHADE_OPEN * 0.5 || e.velocityY > 600) cycle();
+        else pos.value = withTiming(SHADE_OPEN, { duration: 260, easing: EASE });
+      });
+    return Gesture.Exclusive(pan, tap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [innerH, touched, nextSong]);
+  const shade = useAnimatedStyle(() => ({ transform: [{ translateY: pos.value * innerH }] }));
+  const view = useAnimatedStyle(() => ({ transform: [{ translateX: innerW * 0.08 * (drift.value - 0.5) }, { translateY: innerH * 0.06 * (drift.value - 0.5) }] }));
+  const song = songs[k % Math.max(1, songs.length)];
+  if (!song) return null;
+  return (
+    <>
+      <In>
+        <Lab>Window seat</Lab>
+      </In>
+      <In i={1} style={{ marginTop: 4 }}>
+        <D b size={50} style={{ lineHeight: 44 }}>
+          {'One last look\noutside'}
+        </D>
+      </In>
+      <In i={2} touch style={{ marginTop: 14, alignItems: 'center' }}>
+        <View style={{ width: frameW }}>
+          <View style={{ width: frameW, padding: 13, borderRadius: 92, borderCurve: 'circular', backgroundColor: p.up, boxShadow: p.raise }}>
+            <GestureDetector gesture={gesture}>
+              <View accessibilityRole="button" accessibilityLabel="Pull the shade for the next song" style={{ width: innerW, height: innerH, borderRadius: 80, borderCurve: 'circular', overflow: 'hidden', backgroundColor: '#222222' }}>
+                <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: '-12%', top: '-12%', width: '124%', height: '124%' }, view]}>
+                  {!!song.track.thumb && <SmartImage url={song.track.thumb} size={600} style={StyleSheet.absoluteFill} />}
+                </Animated.View>
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 80, boxShadow: 'inset 0px 5px 14px rgba(0,0,0,0.5)' }]} />
+                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#E8E8E5', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 12, boxShadow: '0px 8px 16px rgba(0,0,0,0.3)' }, shade]}>
+                  {Array.from({ length: Math.ceil(innerH / 12) }, (_, i) => (
+                    <View key={i} style={{ position: 'absolute', left: 0, right: 0, top: i * 12 + 11, height: 1, backgroundColor: '#D9D9D5' }} />
+                  ))}
+                  <View style={{ width: 62, height: 12, borderRadius: 6, backgroundColor: '#FBFBFA', boxShadow: '0px 1px 2px rgba(0,0,0,0.2)' }} />
+                </Animated.View>
+              </View>
+            </GestureDetector>
+          </View>
+          {hint && (
+            <View pointerEvents="none" style={{ position: 'absolute', left: frameW + 6, bottom: 0 }}>
+              <TapHint color={p.ink} />
+            </View>
+          )}
+        </View>
+      </In>
+      <In i={3} style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: p.red }} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <D b size={42} lines={1} fit style={{ lineHeight: 42 }}>
+            {song.track.title}
+          </D>
+          <Lab>{`${song.track.artist} · ${num(song.plays)} ${song.plays === 1 ? 'flight' : 'flights'}`}</Lab>
+        </View>
+        <Lab>{`${(k % songs.length) + 1}/${songs.length}`}</Lab>
+      </In>
+      <Gap />
+      <In i={4}>
+        <Lab lines={2} style={{ textAlign: 'center' }}>
+          {songs.length > 1 ? 'Pull the shade down for the next one · tap right to land' : 'Tap right to land'}
+        </Lab>
+      </In>
+    </>
+  );
+}
+
+// ---------- 6 Landed ----------
+function Landed({ d }: { d: WrapData }) {
+  const p = usePal();
+  const stat = (label: string, value: string) => (
+    <Well r={18} style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 14 }}>
+      <D size={17} color={p.t2} lines={1}>
+        {label}
+      </D>
+      <D b size={28} lines={1} fit style={{ lineHeight: 30 }}>
+        {value}
+      </D>
+    </Well>
+  );
+  return (
+    <>
+      <In>
+        <Lab>Arrival</Lab>
+      </In>
+      <In i={1}>
+        <D b size={96} lines={1} fit style={{ lineHeight: 84, marginTop: 2 }}>
+          LANDED
+        </D>
+      </In>
+      <In i={2} style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Avatar size={84} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <D b size={30} lines={1} fit>
+            {handle()}
+          </D>
+          <Lab lines={2}>{classOf(peakOf(d.byHour))}</Lab>
+        </View>
+        <Animated.View entering={FadeIn.delay(520).duration(220)} style={{ width: 124, height: 124, borderRadius: 62, borderWidth: 4, borderStyle: 'dotted', borderColor: p.red, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] }}>
+          <D b size={20} color={p.red} style={{ lineHeight: 20 }}>
+            ZYX AIR
+          </D>
+          <D b size={40} color={p.red} style={{ lineHeight: 38 }}>
+            {String(d.year)}
+          </D>
+          <D b size={20} color={p.red} style={{ lineHeight: 20 }}>
+            ARRIVED
+          </D>
+        </Animated.View>
+      </In>
+      <In i={3} style={{ marginTop: 14, flexDirection: 'row', gap: 10 }}>
+        {stat('Minutes', num(d.seconds / 60))}
+        {stat('Songs', num(d.songs))}
+      </In>
+      <In i={4} style={{ marginTop: 10, flexDirection: 'row', gap: 10 }}>
+        {stat('Top artist', d.artists[0]?.artist ?? '—')}
+        {stat('Longest streak', `${d.streak} ${d.streak === 1 ? 'day' : 'days'}`)}
+      </In>
+      {d.playlist && (
+        <In i={5} style={{ marginTop: 10 }}>
+          <Well r={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 12 }}>
+            <Pic url={d.playlist.thumb} size={56} r={12} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <D size={17} color={p.t2} lines={1}>
+                Most played playlist
+              </D>
+              <D b size={26} lines={1} fit>
+                {d.playlist.title}
+              </D>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <D size={17} color={p.t2}>
+                Plays
+              </D>
+              <D b size={26}>{num(d.playlist.plays)}</D>
+            </View>
+          </Well>
+        </In>
+      )}
+      <Gap />
+      <In i={6}>
+        <Well style={{ padding: 12, paddingHorizontal: 14 }}>
+          <Bars seed={23} />
+          <D b size={22} style={{ marginTop: 8 }}>
+            See you on the next flight.
+          </D>
+        </Well>
+      </In>
+    </>
+  );
+}
+
+// ---------- the story ----------
+const SCREENS = [Boarding, Route, Destinations, MostFlown, WindowSeat, Landed];
+const AUTO_MS = 8000;
+const AUTO = [true, true, true, true, false, false];
+
+function Story({ d, onClose }: { d: WrapData; onClose: () => void }) {
+  const p = usePal();
+  const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
+  const [i, setI] = useState(0);
+  const [w, setW] = useState(Dimensions.get('window').width);
+  const prog = useSharedValue(0);
+  const go = useCallback(
+    (to: number) => {
+      if (to < 0) to = 0;
+      if (to > SCREENS.length - 1) return onClose();
+      hapticTick();
+      setI(to);
+    },
+    [onClose]
+  );
+  const auto = useCallback(() => setI((x) => Math.min(SCREENS.length - 1, x + 1)), []);
+  useEffect(() => {
+    cancelAnimation(prog);
+    prog.value = 0;
+    if (AUTO[i] && !reduced) {
+      prog.value = withTiming(1, { duration: AUTO_MS, easing: Easing.linear }, (done) => {
+        if (done) scheduleOnRN(auto);
+      });
+    } else prog.value = 1;
+    return () => cancelAnimation(prog);
+  }, [i, reduced, prog, auto]);
+  const fill = useAnimatedStyle(() => ({ width: `${prog.value * 100}%` }));
+  const Screen = SCREENS[i];
+  return (
+    <View style={{ flex: 1, backgroundColor: p.bg }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {/* under everything: tap the left third to go back, anywhere else to go on */}
+      <Pressable accessibilityRole="button" accessibilityLabel="Next" style={StyleSheet.absoluteFill} onPress={(e) => go(e.nativeEvent.pageX < w * 0.3 ? i - 1 : i + 1)} />
+      <View pointerEvents="box-none" style={{ flex: 1, paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 14) + 6, paddingHorizontal: 18 }}>
+        <View pointerEvents="none" style={{ flexDirection: 'row', gap: 5 }}>
+          {SCREENS.map((_, j) => (
+            <View key={j} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: p.dn, boxShadow: p.well, overflow: 'hidden' }}>
+              {j < i ? <View style={{ flex: 1, backgroundColor: p.ink, borderRadius: 3 }} /> : j === i ? <Animated.View style={[{ height: '100%', backgroundColor: p.ink, borderRadius: 3 }, fill]} /> : null}
+            </View>
+          ))}
+        </View>
+        <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, height: 36 }}>
+          <View pointerEvents="none" style={{ flex: 1 }}>
+            <D b size={19}>ZYX AIR · WRAP</D>
+          </View>
+          <View pointerEvents="none">
+            <Lab>{`FLIGHT ${d.year}`}</Lab>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={onClose} style={{ marginLeft: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: p.dn, boxShadow: p.well, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="close" size={20} color={p.ink} />
+          </Pressable>
+        </View>
+        <View key={i} pointerEvents="box-none" style={{ flex: 1, marginTop: 10 }}>
+          <Screen d={d} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// Sits last in App.tsx, over the docks and the player. Nothing is mounted while the Wrap is closed
+export function WrapHost() {
+  const { open, origin } = useWrapState();
+  const { theme } = useTheme();
+  const reduced = useReducedMotion();
+  const dark = theme.style === 'dot' ? theme.dot.dark : theme.colors.glassTint === 'dark';
+  const pal = useMemo(() => makePal(dark), [dark]);
+  const [data, setData] = useState<WrapData | null>(null);
+  const [shown, setShown] = useState(false); // the story is mounted (under the flood)
+  const flood = useSharedValue(0); // 0..1 the foil circle grows from the bar
+  const veil = useSharedValue(0); // opacity of the flood layer
+  const out = useSharedValue(1); // opacity of the whole Wrap while it closes
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const win = Dimensions.get('window');
+
+  useEffect(() => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    if (!open) return;
+    out.value = 1;
+    setShown(false);
+    if (reduced) {
+      veil.value = 0;
+      flood.value = 1;
+    } else {
+      veil.value = 1;
+      flood.value = 0;
+      flood.value = withTiming(1, { duration: 560, easing: EASE });
+    }
+    // read the year once the flood is on its way (the query runs on the JS thread; the flood does not)
+    timers.current.push(
+      setTimeout(
+        () => {
+          const year = wrapYear() ?? new Date().getFullYear();
+          const d = getWrapData(year);
+          if (!d || !d.topSongs.length || !d.artists.length) {
+            appLog('ui', `wrap ${year}: not enough history to draw`);
+            closeWrap();
+            return;
+          }
+          appLog('ui', `wrap ${year} opened: ${Math.round(d.seconds / 60)} min, ${d.songs} songs, ${d.months.length} months`);
+          setData(d);
+        },
+        reduced ? 0 : 120
+      ),
+      setTimeout(() => setShown(true), reduced ? 0 : 900),
+      setTimeout(() => (veil.value = withTiming(0, { duration: 620, easing: Easing.out(Easing.quad) })), reduced ? 0 : 1000)
+    );
+    return () => timers.current.forEach(clearTimeout);
+  }, [open, reduced, flood, veil, out]);
+
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    if (open) return setMounted(true);
+    if (!mounted) return;
+    const gone = () => {
+      setMounted(false);
+      setData(null);
+      setShown(false);
+    };
+    out.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.quad) }, (done) => {
+      if (done) scheduleOnRN(gone);
+    });
+  }, [open, mounted, out]);
+
+  useEffect(() => {
+    if (!open) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => (closeWrap(), true));
+    return () => sub.remove();
+  }, [open]);
+
+  // a circle big enough to reach the farthest corner from the bar
+  const R = Math.hypot(Math.max(origin.x, win.width - origin.x), Math.max(origin.y, win.height - origin.y)) + 8;
+  const circle = useAnimatedStyle(() => ({ transform: [{ scale: 0.04 + 0.96 * flood.value }] }));
+  const veilStyle = useAnimatedStyle(() => ({ opacity: veil.value }));
+  const outStyle = useAnimatedStyle(() => ({ opacity: out.value }));
+  const mark = useAnimatedStyle(() => ({ opacity: Math.max(0, (flood.value - 0.45) / 0.55), transform: [{ translateY: 10 * (1 - flood.value) }] }));
+
+  if (!mounted) return null;
+  return (
+    <PalCtx.Provider value={pal}>
+      <Animated.View style={[StyleSheet.absoluteFill, { zIndex: 50 }, outStyle]}>
+        {shown && data && (
+          <>
+            <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
+            <Story d={data} onClose={closeWrap} />
+          </>
+        )}
+        <Animated.View pointerEvents={shown ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, veilStyle]}>
+          <Animated.View style={[{ position: 'absolute', left: origin.x - R, top: origin.y - R, width: R * 2, height: R * 2, borderRadius: R, overflow: 'hidden' }, circle]}>
+            <LinearGradient colors={FOIL} start={{ x: 0.1, y: 0.2 }} end={{ x: 0.9, y: 0.8 }} style={StyleSheet.absoluteFill} />
+          </Animated.View>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, mark]}>
+            <D b size={22} color="#16131F">
+              ZYX AIR
+            </D>
+            <D b size={56} color="#16131F" style={{ lineHeight: 54 }}>
+              {`WRAP ${wrapYear() ?? new Date().getFullYear()}`}
+            </D>
+          </Animated.View>
+        </Animated.View>
+      </Animated.View>
+    </PalCtx.Provider>
+  );
+}

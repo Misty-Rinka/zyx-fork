@@ -29,6 +29,7 @@ import { GenreScreen } from './src/screens/GenreScreen';
 import { SectionScreen } from './src/screens/SectionScreen';
 import { AudioModeHost } from './src/components/AudioModeSheet';
 import { QrSheetHost } from './src/components/QrSheet';
+import { WrapHost } from './src/screens/WrapScreen';
 import { AccountDrawer } from './src/components/AccountDrawer';
 import { QrScannerHost } from './src/components/QrScanner';
 import { PresenceReporter } from './src/components/PresenceReporter';
@@ -625,6 +626,8 @@ function Root() {
       </View>
       {/* My QR code: last, so it sits over the docks and the player */}
       <QrSheetHost />
+      {/* Wrap (the year in listening): opened from the foil bar on Home, covers everything */}
+      <WrapHost />
       {/* Lab-only fps meter (Log → fps hunt) */}
       {Platform.OS !== 'web' && <FpsMeter />}
     </View>

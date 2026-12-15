@@ -7,6 +7,7 @@ import { SplitPane } from '../components/SplitPane';
 import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components/Glass';
 import { dotSunk } from '../components/kit/pill';
 import { Tap } from '../components/Tap';
+import { WrapPill } from '../components/WrapPill';
 import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, loadTrending, once, useRemote } from '../data/homeData';
 import { LoopPost } from '../components/feed/LoopPost';
 import { FollowRow } from '../components/feed/FollowRow';
@@ -1141,6 +1142,8 @@ export function HomeScreen() {
           <Downloaded />
         </View>
       )}
+      {/* Wrap (15/12): the foil bar that opens the year's Wrap; draws nothing outside December / January or with too little history */}
+      {!landscape && <WrapPill />}
       <SongSections sections={visibleStable} landscape={landscape} />
     </Animated.View>
     </View>

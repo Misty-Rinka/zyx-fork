@@ -700,6 +700,179 @@ export function getListenStats(since: number, buckets: number, bucketMs: number)
   });
 }
 
+// ---------------- Wrap: the year in listening (screens/WrapScreen.tsx) ----------------
+// Everything comes from the play history kept on this phone, so a phone that got the app in October has a year that
+// starts in October. Months run from the first month with a play to the last one; a month in between with no play
+// is kept (seconds 0) so the route shows it as a layover.
+export interface WrapData {
+  year: number;
+  seconds: number;
+  plays: number; // plays of 30 s or more
+  songs: number; // different songs
+  months: { month: number; seconds: number; artist?: string; thumb?: string }[];
+  busiest: number; // index into months, -1 when empty
+  artists: { artist: string; seconds: number; thumb?: string }[]; // top 5
+  artistShare: number; // part of all listening that the top artists take (0..1)
+  topSongs: { track: Track; plays: number }[]; // top 3
+  topSongHours: number[]; // 24 slots: plays of the first song by hour of day
+  topSongLists: { title: string; thumb?: string }[]; // my playlists that hold the first song (up to 3)
+  byHour: number[]; // 24 slots: seconds by hour of day
+  streak: number; // longest run of days with a play
+  playlist?: { title: string; thumb?: string; plays: number }; // the playlist played most
+  bag: string[]; // covers of the most played songs (up to 6)
+}
+const yearSpan = (year: number): [number, number] => [new Date(year, 0, 1).getTime(), new Date(year + 1, 0, 1).getTime()];
+// Enough listening for a Wrap: an hour and 20 different songs in the year. One small query, safe to run on Home
+export function wrapReady(year: number): boolean {
+  return safe(false, (d) => {
+    const r = d.getFirstSync<{ s: number | null; songs: number }>(
+      `SELECT SUM(${LISTENED}) AS s, COUNT(DISTINCT h.track_id) AS songs FROM play_history h JOIN tracks t ON t.id = h.track_id
+       WHERE h.played_at >= ? AND h.played_at < ?`,
+      yearSpan(year)
+    );
+    return (r?.s ?? 0) >= 3600 && (r?.songs ?? 0) >= 20;
+  });
+}
+export function getWrapData(year: number): WrapData | null {
+  return safe<WrapData | null>(null, (d) => {
+    const rows = d.getAllSync<{
+      id: string; at: number; s: number; artist: string; thumb: string | null;
+      ck: string; ci: string; ct: string; cth: string | null;
+    }>(
+      `SELECT h.track_id AS id, h.played_at AS at, ${LISTENED} AS s, t.artist AS artist, t.thumb AS thumb,
+              h.ctx_kind AS ck, h.ctx_id AS ci, h.ctx_title AS ct, h.ctx_thumb AS cth
+       FROM play_history h JOIN tracks t ON t.id = h.track_id WHERE h.played_at >= ? AND h.played_at < ? ORDER BY h.played_at`,
+      yearSpan(year)
+    );
+    if (!rows.length) return null;
+    // the first artist of a song stands for it ("A, B" counts for A), compared without case
+    const lead = (a: string) => a.split(',')[0].trim();
+    type Agg = { name: string; s: number; thumbs: Map<string, number> };
+    const bump = (m: Map<string, Agg>, name: string, s: number, thumb: string | null) => {
+      const k = name.toLowerCase();
+      let a = m.get(k);
+      if (!a) m.set(k, (a = { name, s: 0, thumbs: new Map() }));
+      a.s += s;
+      if (thumb) a.thumbs.set(thumb, (a.thumbs.get(thumb) ?? 0) + s);
+    };
+    const best = (m: Map<string, number>) => {
+      let top: string | undefined;
+      let n = -1;
+      m.forEach((v, k) => {
+        if (v > n) (n = v), (top = k);
+      });
+      return top;
+    };
+    const first = new Date(rows[0].at).getMonth();
+    const last = new Date(rows[rows.length - 1].at).getMonth();
+    const perMonth: { s: number; artists: Map<string, Agg> }[] = [];
+    for (let m = first; m <= last; m++) perMonth.push({ s: 0, artists: new Map() });
+    const artists = new Map<string, Agg>();
+    const songs = new Map<string, { plays: number; s: number; hours: number[] }>();
+    const lists = new Map<string, { title: string; thumb?: string; plays: number }>();
+    const byHour = new Array(24).fill(0);
+    const days = new Set<number>();
+    let seconds = 0;
+    let plays = 0;
+    for (const r of rows) {
+      const dt = new Date(r.at);
+      const full = r.s >= 30;
+      seconds += r.s;
+      if (full) plays++;
+      byHour[dt.getHours()] += r.s;
+      days.add(Math.floor(new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime() / 86400000 + 0.5));
+      const mo = perMonth[dt.getMonth() - first];
+      mo.s += r.s;
+      const name = lead(r.artist);
+      if (name) {
+        bump(artists, name, r.s, r.thumb);
+        bump(mo.artists, name, r.s, r.thumb);
+      }
+      let sg = songs.get(r.id);
+      if (!sg) songs.set(r.id, (sg = { plays: 0, s: 0, hours: new Array(24).fill(0) }));
+      sg.s += r.s;
+      if (full) {
+        sg.plays++;
+        sg.hours[dt.getHours()]++;
+        if (r.ck === 'local' || r.ck === 'playlist' || r.ck === 'shared' || r.ck === 'liked') {
+          const k = `${r.ck}:${r.ci}`;
+          const l = lists.get(k);
+          if (l) {
+            l.plays++;
+            if (r.ct) l.title = r.ct; // the name it has now
+            if (r.cth) l.thumb = r.cth;
+          } else lists.set(k, { title: r.ct, thumb: r.cth ?? undefined, plays: 1 });
+        }
+      }
+    }
+    const months = perMonth.map((m, i) => {
+      let top: Agg | undefined;
+      m.artists.forEach((a) => {
+        if (!top || a.s > top.s) top = a;
+      });
+      return { month: first + i, seconds: m.s, artist: top?.name, thumb: top ? best(top.thumbs) : undefined };
+    });
+    let busiest = -1;
+    months.forEach((m, i) => {
+      if (m.seconds > 0 && (busiest < 0 || m.seconds > months[busiest].seconds)) busiest = i;
+    });
+    const topArtists = [...artists.values()].sort((a, b) => b.s - a.s).slice(0, 5);
+    const order = [...songs.entries()].sort((a, b) => b[1].plays - a[1].plays || b[1].s - a[1].s);
+    const ids = order.slice(0, 6).map(([id]) => id);
+    const byId = new Map<string, Track>();
+    if (ids.length) {
+      const got = d.getAllSync<TrackRow>(`SELECT * FROM tracks WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
+      for (const r of got) byId.set(r.id, rowToTrack(r));
+    }
+    const topSongs = order
+      .slice(0, 3)
+      .map(([id, v]) => ({ track: byId.get(id), plays: v.plays }))
+      .filter((x): x is { track: Track; plays: number } => !!x.track);
+    const firstId = topSongs[0]?.track.id;
+    const topSongLists = firstId
+      ? d
+          .getAllSync<{ title: string; cover: string | null; thumb: string | null }>(
+            `SELECT p.title, p.cover,
+                    (SELECT t.thumb FROM playlist_tracks x JOIN tracks t ON t.id = x.track_id WHERE x.playlist_id = p.id ORDER BY x.position LIMIT 1) AS thumb
+             FROM playlists p WHERE p.id IN (SELECT playlist_id FROM playlist_tracks WHERE track_id = ?) ORDER BY p.updated_at DESC LIMIT 3`,
+            [firstId]
+          )
+          .map((r) => ({ title: r.title, thumb: r.cover ?? r.thumb ?? undefined }))
+      : [];
+    // longest run of days in a row
+    let streak = 0;
+    let run = 0;
+    let prev = NaN;
+    [...days].sort((a, b) => a - b).forEach((day) => {
+      run = day === prev + 1 ? run + 1 : 1;
+      if (run > streak) streak = run;
+      prev = day;
+    });
+    let playlist: WrapData['playlist'];
+    lists.forEach((l) => {
+      if (l.title && (!playlist || l.plays > playlist.plays)) playlist = l;
+    });
+    const shareS = topArtists.reduce((n, a) => n + a.s, 0);
+    return {
+      year,
+      seconds,
+      plays,
+      songs: songs.size,
+      months,
+      busiest,
+      artists: topArtists.map((a) => ({ artist: a.name, seconds: a.s, thumb: best(a.thumbs) })),
+      artistShare: seconds > 0 ? shareS / seconds : 0,
+      topSongs,
+      topSongHours: firstId ? songs.get(firstId)!.hours : new Array(24).fill(0),
+      topSongLists,
+      byHour,
+      streak,
+      playlist,
+      bag: ids.map((id) => byId.get(id)?.thumb).filter((u): u is string => !!u),
+    };
+  });
+}
+
 // ---------------- Sao lưu / khôi phục thư viện (xem src/data/backup.ts) ----------------
 export interface LibraryDump {
   v: 1;

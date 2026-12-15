@@ -717,6 +717,11 @@ export interface WrapData {
   busiest: number; // index into legs, -1 when empty
   artists: { artist: string; seconds: number; thumb?: string }[]; // top 5
   artistShare: number; // part of all listening that the top artists take (0..1)
+  moreArtists: string[]; // the names ranked 6 to 10
+  artistCount: number; // different artists in the year
+  daysFlown: number; // days with a play
+  byWeekday: number[]; // 7 slots, Monday first: seconds by day of the week
+  topSongSpan?: { first: number; last: number; seconds: number }; // the first song: first and latest play, time on it
   topSongs: { track: Track; plays: number }[]; // top 3
   topSongHours: number[]; // 24 slots: plays of the first song by hour of day
   topSongLists: { title: string; thumb?: string }[]; // my playlists that hold the first song (up to 3)
@@ -783,7 +788,8 @@ export function getWrapData(year: number): WrapData | null {
     const perLeg: { s: number; artists: Map<string, Agg> }[] = Array.from({ length: legCount }, () => ({ s: 0, artists: new Map() }));
     const firstDate = new Date(rows[0].at);
     const artists = new Map<string, Agg>();
-    const songs = new Map<string, { plays: number; s: number; hours: number[] }>();
+    const songs = new Map<string, { plays: number; s: number; hours: number[]; first: number; last: number }>();
+    const byWeekday = new Array(7).fill(0);
     const lists = new Map<string, { title: string; thumb?: string; plays: number; liked?: boolean }>();
     const byHour = new Array(24).fill(0);
     const days = new Set<number>();
@@ -795,6 +801,7 @@ export function getWrapData(year: number): WrapData | null {
       seconds += r.s;
       if (full) plays++;
       byHour[dt.getHours()] += r.s;
+      byWeekday[(dt.getDay() + 6) % 7] += r.s;
       const day = dayOf(r.at);
       days.add(day);
       const mo = perMonth[dt.getMonth() - first];
@@ -808,8 +815,9 @@ export function getWrapData(year: number): WrapData | null {
         if (leg) bump(leg.artists, name, r.s, r.thumb);
       }
       let sg = songs.get(r.id);
-      if (!sg) songs.set(r.id, (sg = { plays: 0, s: 0, hours: new Array(24).fill(0) }));
+      if (!sg) songs.set(r.id, (sg = { plays: 0, s: 0, hours: new Array(24).fill(0), first: r.at, last: r.at }));
       sg.s += r.s;
+      sg.last = r.at;
       if (full) {
         sg.plays++;
         sg.hours[dt.getHours()]++;
@@ -850,7 +858,8 @@ export function getWrapData(year: number): WrapData | null {
     legs.forEach((m, i) => {
       if (m.seconds > 0 && (busiest < 0 || m.seconds > legs[busiest].seconds)) busiest = i;
     });
-    const topArtists = [...artists.values()].sort((a, b) => b.s - a.s).slice(0, 5);
+    const ranked = [...artists.values()].sort((a, b) => b.s - a.s);
+    const topArtists = ranked.slice(0, 5);
     const order = [...songs.entries()].sort((a, b) => b[1].plays - a[1].plays || b[1].s - a[1].s);
     const ids = order.slice(0, 6).map(([id]) => id);
     const byId = new Map<string, Track>();
@@ -898,6 +907,11 @@ export function getWrapData(year: number): WrapData | null {
       busiest,
       artists: topArtists.map((a) => ({ artist: a.name, seconds: a.s, thumb: best(a.thumbs) })),
       artistShare: seconds > 0 ? shareS / seconds : 0,
+      moreArtists: ranked.slice(5, 10).map((a) => a.name),
+      artistCount: artists.size,
+      daysFlown: days.size,
+      byWeekday,
+      topSongSpan: firstId ? { first: songs.get(firstId)!.first, last: songs.get(firstId)!.last, seconds: songs.get(firstId)!.s } : undefined,
       topSongs,
       topSongHours: firstId ? songs.get(firstId)!.hours : new Array(24).fill(0),
       topSongLists,

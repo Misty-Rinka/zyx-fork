@@ -58,14 +58,14 @@ const num = (n: number) => Math.round(n).toLocaleString('en-US');
 
 // Dot text: Handjet in its two weights. b = the heavy weight. Sizes are the design's own; the system text size may
 // only grow them a little, because every screen is laid out to fit one phone screen
-function D({ b, size, color, style, lines, fit, children }: { b?: boolean; size: number; color?: string; style?: TextStyle; lines?: number; fit?: boolean; children: React.ReactNode }) {
+function D({ b, size, color, style, lines, fit, minScale = 0.55, children }: { b?: boolean; size: number; color?: string; style?: TextStyle; lines?: number; fit?: boolean; minScale?: number; children: React.ReactNode }) {
   const p = usePal();
   const custom = fontsLoaded();
   return (
     <RNText
       numberOfLines={lines}
       adjustsFontSizeToFit={fit}
-      minimumFontScale={fit ? 0.55 : undefined}
+      minimumFontScale={fit ? minScale : undefined}
       maxFontSizeMultiplier={1.1}
       style={[{ color: color ?? p.ink, fontSize: size }, custom ? { fontFamily: b ? 'ZyxDot-Bold' : 'ZyxDot-Regular' } : { fontWeight: b ? '800' : '500' }, style]}
     >
@@ -95,22 +95,21 @@ const In = ({ i = 0, style, children, touch }: { i?: number; style?: ViewStyle; 
 // the stretch between the top and the bottom blocks of a screen. Like every block it takes no touches, so a tap
 // anywhere on a screen reaches the page-turning layer underneath
 const Gap = () => <View pointerEvents="none" style={{ flex: 1, minHeight: 8 }} />;
-// a cover. Without a picture (a song saved with no cover, Liked Songs): a plain tile with the name's first letter,
-// or an icon, so it never reads as a picture that failed to load
+// a cover. Under the picture sits the name's first letter (or an icon): a song saved with no cover, a cover that
+// fails to load and Liked Songs all show that instead of a blank tile
 function Pic({ url, size, r, style, name, icon }: { url?: string; size: number; r: number; style?: ViewStyle; name?: string; icon?: React.ComponentProps<typeof Ionicons>['name'] }) {
   const p = usePal();
   const letter = [...(name ?? '').trim()][0]?.toUpperCase();
   return (
     <View style={[{ width: size, height: size, borderRadius: r, borderCurve: 'circular', overflow: 'hidden', backgroundColor: p.up, alignItems: 'center', justifyContent: 'center' }, style]}>
-      {url ? (
-        <SmartImage url={url} size={Math.max(240, size * 3)} style={StyleSheet.absoluteFill} />
-      ) : icon ? (
+      {icon ? (
         <Ionicons name={icon} size={size * 0.46} color={p.t2} />
       ) : letter ? (
         <D b size={size * 0.56} color={p.t2} style={{ lineHeight: size * 0.62 }}>
           {letter}
         </D>
       ) : null}
+      {!!url && <SmartImage url={url} size={Math.max(240, size * 3)} style={StyleSheet.absoluteFill} />}
     </View>
   );
 }
@@ -228,6 +227,29 @@ const Split = ({ left, right, ratio = 1 }: { left: React.ReactNode; right: React
   </View>
 );
 
+// a small field of the ticket: a label over a value
+function Field({ label, value, name }: { label: string; value: string; name?: boolean }) {
+  const p = usePal();
+  return (
+    <Well r={16} style={{ flex: 1, minWidth: 0, paddingVertical: 7, paddingHorizontal: 12 }}>
+      <D size={16} color={p.t2} lines={1}>
+        {label}
+      </D>
+      <D b size={name ? 20 : 24} lines={1} fit={!name} style={{ lineHeight: 26 }}>
+        {value}
+      </D>
+    </Well>
+  );
+}
+// The extras that fill a screen's empty stretch need the height of a tall phone; a short one keeps the plain screen
+const useRoomy = () => {
+  const land = useLand();
+  const { height } = useWindowDimensions();
+  return land || height >= 780;
+};
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const shortDate = (t: number) => `${MONTHS[new Date(t).getMonth()]} ${String(new Date(t).getDate()).padStart(2, '0')}`;
+
 // ---------- 1 Boarding pass ----------
 function Boarding({ d }: { d: WrapData }) {
   const p = usePal();
@@ -321,6 +343,14 @@ function Boarding({ d }: { d: WrapData }) {
       </View>
     </Well>
   );
+  const roomy = useRoomy();
+  const fields = (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Field label="Flights" value={num(d.plays)} />
+      <Field label="Days flown" value={num(d.daysFlown)} />
+      <Field label="Gate" value={`${String(peakOf(d.byHour)).padStart(2, '0')}:00`} />
+    </View>
+  );
   if (land)
     return (
       <Split
@@ -335,6 +365,8 @@ function Boarding({ d }: { d: WrapData }) {
                 {who}
               </Well>
             </In>
+            <Gap />
+            <In i={2}>{fields}</In>
           </>
         }
         right={
@@ -361,6 +393,11 @@ function Boarding({ d }: { d: WrapData }) {
           <View style={{ paddingHorizontal: 16 }}>{time}</View>
         </Well>
       </In>
+      {roomy && (
+        <In i={2} style={{ marginTop: 10 }}>
+          {fields}
+        </In>
+      )}
       <Gap />
       <In i={3}>{bag}</In>
     </>
@@ -424,6 +461,31 @@ function Route({ d }: { d: WrapData }) {
     </View>
   );
   const foot = busy && n > 1 && <Lab lines={2}>{`Busiest leg: ${d.legKind === 'week' ? 'the week of ' : ''}${longDay(busy.start)}, ${durWords(busy.seconds)}`}</Lab>;
+  // which days of the week the flying happens on: shown where a short route leaves the room
+  const roomy = useRoomy();
+  const wMax = Math.max(1, ...d.byWeekday);
+  const wTop = d.byWeekday.indexOf(Math.max(...d.byWeekday));
+  const week = (
+    <Well style={{ paddingVertical: 10, paddingHorizontal: 14 }}>
+      <Lab>Your flying days</Lab>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 46, marginTop: 6 }}>
+        {d.byWeekday.map((v, i) => (
+          <View key={i} style={{ flex: 1, height: Math.max(4, 46 * (v / wMax)), borderRadius: 5, backgroundColor: i === wTop ? p.red : p.ink, opacity: v > 0 ? 1 : 0.3 }} />
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 3 }}>
+        {WEEKDAYS.map((w, i) => (
+          <View key={w} style={{ flex: 1, alignItems: 'center' }}>
+            <D size={15} color={i === wTop ? p.ink : p.t2} b={i === wTop}>
+              {w.slice(0, 2).toUpperCase()}
+            </D>
+          </View>
+        ))}
+      </View>
+      <D b size={20} lines={1} style={{ marginTop: 4 }}>{`Mostly a ${WEEKDAYS[wTop]} flyer`}</D>
+    </Well>
+  );
+  const showWeek = land ? n <= 6 : roomy && n <= 8;
   if (land)
     return (
       <Split
@@ -437,7 +499,17 @@ function Route({ d }: { d: WrapData }) {
             <In i={3}>{foot}</In>
           </>
         }
-        right={<In i={2}>{list}</In>}
+        right={
+          <>
+            <In i={2}>{list}</In>
+            {showWeek && (
+              <>
+                <Gap />
+                <In i={4}>{week}</In>
+              </>
+            )}
+          </>
+        }
       />
     );
   return (
@@ -449,6 +521,11 @@ function Route({ d }: { d: WrapData }) {
       <In i={3} style={{ marginTop: 12 }}>
         {dots}
       </In>
+      {showWeek && (
+        <In i={4} style={{ marginTop: 12 }}>
+          {week}
+        </In>
+      )}
       <Gap />
       <In i={4}>{foot}</In>
     </>
@@ -461,6 +538,8 @@ function Destinations({ d }: { d: WrapData }) {
   const land = useLand();
   const top = d.artists[0]?.seconds || 1;
   const words = ['One artist', 'Two artists', 'Three artists', 'Four artists', 'Five artists'];
+  const DOTS = 12;
+  const roomy = useRoomy();
   const head = (
     <>
       <In>
@@ -478,7 +557,7 @@ function Destinations({ d }: { d: WrapData }) {
   const rows = (
     <View pointerEvents="none" style={{ marginTop: land ? -6 : 5 }}>
       {d.artists.map((a, i) => {
-        const f = Math.max(1, Math.round((a.seconds / top) * 18));
+        const f = Math.max(1, Math.round((a.seconds / top) * DOTS));
         return (
           <In key={a.artist} i={2 + i} style={{ marginTop: land ? 6 : 9 }}>
             <Well r={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: land ? 6 : 9, paddingHorizontal: 12 }}>
@@ -487,16 +566,17 @@ function Destinations({ d }: { d: WrapData }) {
                 {artistCode(a.artist)}
               </D>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                  <D b size={land ? 20 : 22} lines={1} style={{ flex: 1, lineHeight: land ? 22 : 24 }}>
-                    {a.artist}
-                  </D>
-                  <D size={19} color={p.t2} style={{ lineHeight: land ? 22 : 24 }}>{`${num(a.seconds / 60)} min`}</D>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 3, marginTop: land ? 3 : 6 }}>
-                  {Array.from({ length: 18 }, (_, j) => (
-                    <View key={j} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: j < f ? (i === 0 ? p.red : p.ink) : p.up }} />
-                  ))}
+                {/* the name has the whole line (it shrinks a little before it is cut); the minutes sit beside the dots */}
+                <D b size={land ? 20 : 22} lines={1} fit minScale={0.75} style={{ lineHeight: land ? 22 : 24 }}>
+                  {a.artist}
+                </D>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: land ? 1 : 3 }}>
+                  <View style={{ flex: 1, flexDirection: 'row', gap: 3, overflow: 'hidden' }}>
+                    {Array.from({ length: DOTS }, (_, j) => (
+                      <View key={j} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: j < f ? (i === 0 ? p.red : p.ink) : p.up }} />
+                    ))}
+                  </View>
+                  <D size={18} color={p.t2} style={{ lineHeight: 20 }}>{`${num(a.seconds / 60)} min`}</D>
                 </View>
               </View>
             </Well>
@@ -506,6 +586,15 @@ function Destinations({ d }: { d: WrapData }) {
     </View>
   );
   const foot = <Lab lines={2}>{`${words[d.artists.length - 1] ?? 'Your artists'}, ${Math.round(d.artistShare * 100)}% of your air time`}</Lab>;
+  // the artists ranked 6 to 10, and how many there were in all
+  const also = roomy && d.moreArtists.length > 0 && (
+    <Well r={18} style={{ paddingVertical: 9, paddingHorizontal: 14 }}>
+      <Lab>{`Also on the route · ${num(d.artistCount)} artists in all`}</Lab>
+      <D b size={20} lines={2} style={{ lineHeight: 23, marginTop: 2 }}>
+        {d.moreArtists.join('  ·  ')}
+      </D>
+    </Well>
+  );
   if (land)
     return (
       <Split
@@ -514,7 +603,10 @@ function Destinations({ d }: { d: WrapData }) {
           <>
             {head}
             <Gap />
-            <In i={8}>{foot}</In>
+            {also && <In i={7}>{also}</In>}
+            <In i={8} style={{ marginTop: 8 }}>
+              {foot}
+            </In>
           </>
         }
         right={rows}
@@ -524,6 +616,11 @@ function Destinations({ d }: { d: WrapData }) {
     <>
       {head}
       {rows}
+      {also && (
+        <In i={7} style={{ marginTop: 10 }}>
+          {also}
+        </In>
+      )}
       <Gap />
       <In i={8}>{foot}</In>
     </>
@@ -534,6 +631,7 @@ function Destinations({ d }: { d: WrapData }) {
 function MostFlown({ d }: { d: WrapData }) {
   const p = usePal();
   const land = useLand();
+  const roomy = useRoomy();
   const song = d.topSongs[0];
   if (!song) return null;
   const hours = d.topSongHours;
@@ -614,6 +712,14 @@ function MostFlown({ d }: { d: WrapData }) {
       </D>
     </Well>
   );
+  const span = d.topSongSpan;
+  const log = roomy && span && (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Field label="First flight" value={shortDate(span.first)} />
+      <Field label="Latest" value={shortDate(span.last)} />
+      <Field label="In the air" value={`${num(Math.max(1, span.seconds / 60))} min`} />
+    </View>
+  );
   if (land)
     return (
       <Split
@@ -625,6 +731,11 @@ function MostFlown({ d }: { d: WrapData }) {
             <In i={1} style={{ marginTop: 8 }}>
               {songRow}
             </In>
+            {log && (
+              <In i={2} style={{ marginTop: 10 }}>
+                {log}
+              </In>
+            )}
             <Gap />
             <In i={2}>{flights}</In>
           </>
@@ -652,6 +763,11 @@ function MostFlown({ d }: { d: WrapData }) {
       {onBoard && (
         <In i={3} style={{ marginTop: 8 }}>
           {onBoard}
+        </In>
+      )}
+      {log && (
+        <In i={4} style={{ marginTop: 10 }}>
+          {log}
         </In>
       )}
       <Gap />
@@ -710,6 +826,7 @@ function WindowSeat({ d }: { d: WrapData }) {
   const [k, setK] = useState(0);
   const [hint, setHint] = useState(true);
   const land = useLand();
+  const roomy = useRoomy();
   const win = useWindowDimensions();
   // upright the window is 62% of the width; sideways it is as tall as the half-height screen allows
   const frameW = land ? Math.min(230, ((win.height - 110) * 3) / 4 + 26) : Math.min(260, (win.width - 36) * 0.62);
@@ -824,6 +941,30 @@ function WindowSeat({ d }: { d: WrapData }) {
     </View>
   );
   const tip = songs.length > 1 ? 'Pull the shade down for the next one · tap right to land' : 'Tap right to land';
+  // the three views side by side: the one in the window is ringed, a tap on another puts it in the window
+  const picks = roomy && songs.length > 1 && (
+    <View pointerEvents="box-none" style={{ flexDirection: 'row', gap: 10, paddingLeft: 24 }}>
+      {songs.map((sg, i) => {
+        const on = i === k % songs.length;
+        return (
+          <Pressable
+            key={sg.track.id}
+            accessibilityRole="button"
+            accessibilityLabel={sg.track.title}
+            hitSlop={4}
+            onPress={() => {
+              hapticTick();
+              setHint(false);
+              setK(i);
+            }}
+            style={{ padding: 3, borderRadius: 14, borderWidth: 3, borderColor: on ? p.red : 'transparent' }}
+          >
+            <Pic url={sg.track.thumb} name={sg.track.title} size={44} r={9} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
   if (land)
     return (
       <Split
@@ -833,6 +974,11 @@ function WindowSeat({ d }: { d: WrapData }) {
             <In i={3} style={{ marginTop: 16 }}>
               {caption}
             </In>
+            {picks && (
+              <In i={4} touch style={{ marginTop: 8 }}>
+                {picks}
+              </In>
+            )}
             <Gap />
             <In i={4}>
               <Lab lines={2}>{tip}</Lab>
@@ -855,6 +1001,11 @@ function WindowSeat({ d }: { d: WrapData }) {
       <In i={3} style={{ marginTop: 14 }}>
         {caption}
       </In>
+      {picks && (
+        <In i={4} touch style={{ marginTop: 10 }}>
+          {picks}
+        </In>
+      )}
       <Gap />
       <In i={4}>
         <Lab lines={2} style={{ textAlign: 'center' }}>
@@ -869,16 +1020,23 @@ function WindowSeat({ d }: { d: WrapData }) {
 function Landed({ d }: { d: WrapData }) {
   const p = usePal();
   const land = useLand();
-  // numbers shrink to fit their tile; a name keeps its size and is cut with an ellipsis
+  // numbers shrink to fit their tile; a name keeps its size and may take two lines
   const stat = (label: string, value: string, name = false) => (
     <Well r={18} style={{ flex: 1, paddingVertical: land ? 7 : 10, paddingHorizontal: 14 }}>
       <D size={17} color={p.t2} lines={1}>
         {label}
       </D>
-      <D b size={name ? 24 : 28} lines={1} fit={!name} style={{ lineHeight: land ? 28 : 30 }}>
+      <D b size={name ? 21 : 28} lines={name ? 2 : 1} fit={!name} style={{ lineHeight: name ? 22 : land ? 28 : 30 }}>
         {value}
       </D>
     </Well>
+  );
+  const roomy = useRoomy();
+  const more = roomy && (
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      {stat('Top song', d.topSongs[0]?.track.title ?? '—', true)}
+      {stat('Days flown', num(d.daysFlown))}
+    </View>
   );
   const stampSize = land ? 104 : 124;
   const who = (
@@ -960,6 +1118,11 @@ function Landed({ d }: { d: WrapData }) {
               {stat('Top artist', d.artists[0]?.artist ?? '—', true)}
               {stat('Longest streak', `${d.streak} ${d.streak === 1 ? 'day' : 'days'}`)}
             </In>
+            {more && (
+              <In i={5} style={{ marginTop: 10 }}>
+                {more}
+              </In>
+            )}
             {playlist && (
               <In i={5} style={{ marginTop: 10 }}>
                 {playlist}
@@ -990,6 +1153,11 @@ function Landed({ d }: { d: WrapData }) {
         {stat('Top artist', d.artists[0]?.artist ?? '—', true)}
         {stat('Longest streak', `${d.streak} ${d.streak === 1 ? 'day' : 'days'}`)}
       </In>
+      {more && (
+        <In i={5} style={{ marginTop: 10 }}>
+          {more}
+        </In>
+      )}
       {playlist && (
         <In i={5} style={{ marginTop: 10 }}>
           {playlist}

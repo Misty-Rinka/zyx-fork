@@ -710,7 +710,11 @@ export interface WrapData {
   plays: number; // plays of 30 s or more
   songs: number; // different songs
   months: { month: number; seconds: number; artist?: string; thumb?: string }[];
-  busiest: number; // index into months, -1 when empty
+  // The legs of the route (screen 2). A year that is still short is cut finer, so a new user has more than two
+  // lines: by day up to 12 days, by week up to 12 weeks, by month after that. start: when the leg begins
+  legKind: 'day' | 'week' | 'month';
+  legs: { start: number; seconds: number; artist?: string; thumb?: string }[];
+  busiest: number; // index into legs, -1 when empty
   artists: { artist: string; seconds: number; thumb?: string }[]; // top 5
   artistShare: number; // part of all listening that the top artists take (0..1)
   topSongs: { track: Track; plays: number }[]; // top 3
@@ -718,7 +722,7 @@ export interface WrapData {
   topSongLists: { title: string; thumb?: string }[]; // my playlists that hold the first song (up to 3)
   byHour: number[]; // 24 slots: seconds by hour of day
   streak: number; // longest run of days with a play
-  playlist?: { title: string; thumb?: string; plays: number }; // the playlist played most
+  playlist?: { title: string; thumb?: string; plays: number; liked?: boolean }; // the playlist played most
   bag: string[]; // covers of the most played songs (up to 6)
 }
 const yearSpan = (year: number): [number, number] => [new Date(year, 0, 1).getTime(), new Date(year + 1, 0, 1).getTime()];
@@ -767,9 +771,20 @@ export function getWrapData(year: number): WrapData | null {
     const last = new Date(rows[rows.length - 1].at).getMonth();
     const perMonth: { s: number; artists: Map<string, Agg> }[] = [];
     for (let m = first; m <= last; m++) perMonth.push({ s: 0, artists: new Map() });
+    // day number of a moment (local days; half a day of slack for the days a clock change makes 23 or 25 hours long)
+    const dayOf = (at: number) => {
+      const dt = new Date(at);
+      return Math.floor(new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime() / 86400000 + 0.5);
+    };
+    const day0 = dayOf(rows[0].at);
+    const span = dayOf(rows[rows.length - 1].at) - day0 + 1;
+    const legKind: WrapData['legKind'] = span <= 12 ? 'day' : Math.ceil(span / 7) <= 12 ? 'week' : 'month';
+    const legCount = legKind === 'day' ? span : legKind === 'week' ? Math.ceil(span / 7) : perMonth.length;
+    const perLeg: { s: number; artists: Map<string, Agg> }[] = Array.from({ length: legCount }, () => ({ s: 0, artists: new Map() }));
+    const firstDate = new Date(rows[0].at);
     const artists = new Map<string, Agg>();
     const songs = new Map<string, { plays: number; s: number; hours: number[] }>();
-    const lists = new Map<string, { title: string; thumb?: string; plays: number }>();
+    const lists = new Map<string, { title: string; thumb?: string; plays: number; liked?: boolean }>();
     const byHour = new Array(24).fill(0);
     const days = new Set<number>();
     let seconds = 0;
@@ -780,13 +795,17 @@ export function getWrapData(year: number): WrapData | null {
       seconds += r.s;
       if (full) plays++;
       byHour[dt.getHours()] += r.s;
-      days.add(Math.floor(new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime() / 86400000 + 0.5));
+      const day = dayOf(r.at);
+      days.add(day);
       const mo = perMonth[dt.getMonth() - first];
       mo.s += r.s;
+      const leg = legKind === 'month' ? null : perLeg[legKind === 'day' ? day - day0 : Math.floor((day - day0) / 7)];
+      if (leg) leg.s += r.s;
       const name = lead(r.artist);
       if (name) {
         bump(artists, name, r.s, r.thumb);
         bump(mo.artists, name, r.s, r.thumb);
+        if (leg) bump(leg.artists, name, r.s, r.thumb);
       }
       let sg = songs.get(r.id);
       if (!sg) songs.set(r.id, (sg = { plays: 0, s: 0, hours: new Array(24).fill(0) }));
@@ -801,7 +820,7 @@ export function getWrapData(year: number): WrapData | null {
             l.plays++;
             if (r.ct) l.title = r.ct; // the name it has now
             if (r.cth) l.thumb = r.cth;
-          } else lists.set(k, { title: r.ct, thumb: r.cth ?? undefined, plays: 1 });
+          } else lists.set(k, { title: r.ct, thumb: r.cth ?? undefined, plays: 1, liked: r.ck === 'liked' });
         }
       }
     }
@@ -812,9 +831,24 @@ export function getWrapData(year: number): WrapData | null {
       });
       return { month: first + i, seconds: m.s, artist: top?.name, thumb: top ? best(top.thumbs) : undefined };
     });
+    const topOf = (m: { artists: Map<string, Agg> }) => {
+      let top: Agg | undefined;
+      m.artists.forEach((a) => {
+        if (!top || a.s > top.s) top = a;
+      });
+      return { artist: top?.name, thumb: top ? best(top.thumbs) : undefined };
+    };
+    const legs: WrapData['legs'] =
+      legKind === 'month'
+        ? months.map((m) => ({ start: new Date(year, m.month, 1).getTime(), seconds: m.seconds, artist: m.artist, thumb: m.thumb }))
+        : perLeg.map((l, i) => ({
+            start: new Date(firstDate.getFullYear(), firstDate.getMonth(), firstDate.getDate() + i * (legKind === 'week' ? 7 : 1)).getTime(),
+            seconds: l.s,
+            ...topOf(l),
+          }));
     let busiest = -1;
-    months.forEach((m, i) => {
-      if (m.seconds > 0 && (busiest < 0 || m.seconds > months[busiest].seconds)) busiest = i;
+    legs.forEach((m, i) => {
+      if (m.seconds > 0 && (busiest < 0 || m.seconds > legs[busiest].seconds)) busiest = i;
     });
     const topArtists = [...artists.values()].sort((a, b) => b.s - a.s).slice(0, 5);
     const order = [...songs.entries()].sort((a, b) => b[1].plays - a[1].plays || b[1].s - a[1].s);
@@ -859,6 +893,8 @@ export function getWrapData(year: number): WrapData | null {
       plays,
       songs: songs.size,
       months,
+      legKind,
+      legs,
       busiest,
       artists: topArtists.map((a) => ({ artist: a.name, seconds: a.s, thumb: best(a.thumbs) })),
       artistShare: seconds > 0 ? shareS / seconds : 0,

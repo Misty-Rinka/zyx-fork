@@ -95,12 +95,22 @@ const In = ({ i = 0, style, children, touch }: { i?: number; style?: ViewStyle; 
 // the stretch between the top and the bottom blocks of a screen. Like every block it takes no touches, so a tap
 // anywhere on a screen reaches the page-turning layer underneath
 const Gap = () => <View pointerEvents="none" style={{ flex: 1, minHeight: 8 }} />;
-// a cover; without a picture, a raised blank tile
-function Pic({ url, size, r, style }: { url?: string; size: number; r: number; style?: ViewStyle }) {
+// a cover. Without a picture (a song saved with no cover, Liked Songs): a plain tile with the name's first letter,
+// or an icon, so it never reads as a picture that failed to load
+function Pic({ url, size, r, style, name, icon }: { url?: string; size: number; r: number; style?: ViewStyle; name?: string; icon?: React.ComponentProps<typeof Ionicons>['name'] }) {
   const p = usePal();
+  const letter = [...(name ?? '').trim()][0]?.toUpperCase();
   return (
-    <View style={[{ width: size, height: size, borderRadius: r, borderCurve: 'circular', overflow: 'hidden', backgroundColor: p.up }, style]}>
-      {!!url && <SmartImage url={url} size={Math.max(120, size * 2)} style={StyleSheet.absoluteFill} />}
+    <View style={[{ width: size, height: size, borderRadius: r, borderCurve: 'circular', overflow: 'hidden', backgroundColor: p.up, alignItems: 'center', justifyContent: 'center' }, style]}>
+      {url ? (
+        <SmartImage url={url} size={Math.max(240, size * 3)} style={StyleSheet.absoluteFill} />
+      ) : icon ? (
+        <Ionicons name={icon} size={size * 0.46} color={p.t2} />
+      ) : letter ? (
+        <D b size={size * 0.56} color={p.t2} style={{ lineHeight: size * 0.62 }}>
+          {letter}
+        </D>
+      ) : null}
     </View>
   );
 }
@@ -236,29 +246,32 @@ function Boarding({ d }: { d: WrapData }) {
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
               <Avatar size={52} />
-              <View style={{ flex: 1.3, minWidth: 0 }}>
-                <D size={17} color={p.t2} lines={1}>
-                  Passenger
-                </D>
-                <D b size={22} lines={1} fit>
-                  {handle()}
-                </D>
-              </View>
-              <View style={{ width: 44 }}>
-                <D size={17} color={p.t2} lines={1}>
-                  Seat
-                </D>
-                <D b size={22} lines={1}>
-                  1A
-                </D>
-              </View>
-              <View style={{ flex: 1.5, minWidth: 0 }}>
-                <D size={17} color={p.t2} lines={1}>
-                  Top artist
-                </D>
-                <D b size={22} lines={1} fit>
-                  {d.artists[0]?.artist ?? '—'}
-                </D>
+              {/* the three columns hang from one top line, whatever the length of the names */}
+              <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                <View style={{ flex: 1.2, minWidth: 0 }}>
+                  <D size={17} color={p.t2} lines={1}>
+                    Passenger
+                  </D>
+                  <D b size={22} lines={1} style={{ lineHeight: 24 }}>
+                    {handle()}
+                  </D>
+                </View>
+                <View style={{ width: 38 }}>
+                  <D size={17} color={p.t2} lines={1}>
+                    Seat
+                  </D>
+                  <D b size={22} lines={1} style={{ lineHeight: 24 }}>
+                    1A
+                  </D>
+                </View>
+                <View style={{ flex: 1.5, minWidth: 0 }}>
+                  <D size={17} color={p.t2} lines={1}>
+                    Top artist
+                  </D>
+                  <D b size={22} lines={2} style={{ lineHeight: 24 }}>
+                    {d.artists[0]?.artist ?? '—'}
+                  </D>
+                </View>
               </View>
             </View>
           </View>
@@ -299,17 +312,22 @@ function Boarding({ d }: { d: WrapData }) {
 }
 
 // ---------- 2 Your route ----------
+// The legs are months for a long year; a year that began a few weeks ago is told by week, or by day (data/db.ts)
 function Route({ d }: { d: WrapData }) {
   const p = usePal();
-  const n = d.months.length;
-  const first = d.months[0].month;
-  const max = Math.max(1, ...d.months.map((m) => m.seconds));
-  const busy = d.busiest >= 0 ? d.months[d.busiest] : null;
-  const title = n === 12 ? '12 legs,\none year' : n === 1 ? `One leg,\n${MONTH_NAMES[first]}` : `${n} legs since\n${MONTH_NAMES[first]}`;
+  const legs = d.legs;
+  const n = legs.length;
+  const byMonth = d.legKind === 'month';
+  const max = Math.max(1, ...legs.map((m) => m.seconds));
+  const busy = d.busiest >= 0 ? legs[d.busiest] : null;
+  const date = (t: number) => new Date(t);
+  const longDay = (t: number) => (byMonth ? MONTH_NAMES[date(t).getMonth()] : `${MONTH_NAMES[date(t).getMonth()]} ${date(t).getDate()}`);
+  const code = (t: number) => (byMonth ? MONTHS[date(t).getMonth()] : `${MONTHS[date(t).getMonth()]} ${String(date(t).getDate()).padStart(2, '0')}`);
+  const title = byMonth && n === 12 ? '12 legs,\none year' : n === 1 ? `One leg,\n${longDay(legs[0].start)}` : `${n} legs since\n${longDay(legs[0].start)}`;
   return (
     <>
       <In>
-        <Lab>Your route</Lab>
+        <Lab>{byMonth ? 'Your route' : d.legKind === 'week' ? 'Your route · week by week' : 'Your route · day by day'}</Lab>
       </In>
       <In i={1} style={{ marginTop: 4 }}>
         <D b size={50} style={{ lineHeight: 44 }} lines={2} fit>
@@ -318,12 +336,12 @@ function Route({ d }: { d: WrapData }) {
       </In>
       <In i={2} style={{ marginTop: 12 }}>
         <Well style={{ paddingVertical: 10, paddingHorizontal: 14 }}>
-          {d.months.map((m, i) => (
-            <Animated.View key={m.month} entering={FadeInDown.delay(260 + 70 * i).duration(250)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 26 }}>
-              <D b size={20} style={{ width: 44 }}>
-                {MONTHS[m.month]}
+          {legs.map((m, i) => (
+            <Animated.View key={m.start} entering={FadeInDown.delay(260 + 70 * i).duration(250)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 26 }}>
+              <D b size={20} lines={1} style={{ width: byMonth ? 44 : 74 }}>
+                {code(m.start)}
               </D>
-              {m.seconds > 0 ? <Pic url={m.thumb} size={22} r={6} /> : <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: p.t2, borderStyle: 'dotted' }} />}
+              {m.seconds > 0 ? <Pic url={m.thumb} name={m.artist} size={22} r={6} /> : <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: p.t2, borderStyle: 'dotted' }} />}
               <D size={20} lines={1} color={m.seconds > 0 ? p.ink : p.t2} style={{ flex: 1 }}>
                 {m.seconds > 0 ? (m.artist ?? '—').toUpperCase() : 'LAYOVER'}
               </D>
@@ -336,15 +354,15 @@ function Route({ d }: { d: WrapData }) {
         </Well>
       </In>
       <In i={3} style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: n > 1 ? 'space-between' : 'flex-start', height: 34 }}>
-        {d.months.map((m, i) => {
+        {legs.map((m, i) => {
           const s = m.seconds > 0 ? 8 + 18 * (m.seconds / max) : 5;
-          return <View key={m.month} style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: i === d.busiest ? p.red : m.seconds > 0 ? p.ink : p.t2 }} />;
+          return <View key={m.start} style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: i === d.busiest ? p.red : m.seconds > 0 ? p.ink : p.t2 }} />;
         })}
       </In>
       <Gap />
       {busy && n > 1 && (
         <In i={4}>
-          <Lab>{`Busiest leg: ${MONTH_NAMES[busy.month]}, ${durWords(busy.seconds)}`}</Lab>
+          <Lab lines={2}>{`Busiest leg: ${d.legKind === 'week' ? 'the week of ' : ''}${longDay(busy.start)}, ${durWords(busy.seconds)}`}</Lab>
         </In>
       )}
     </>
@@ -372,13 +390,13 @@ function Destinations({ d }: { d: WrapData }) {
           return (
             <In key={a.artist} i={2 + i} style={{ marginTop: 9 }}>
               <Well r={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 12 }}>
-                <Pic url={a.thumb} size={50} r={25} />
+                <Pic url={a.thumb} name={a.artist} size={50} r={25} />
                 <D b size={32} style={{ width: 58, lineHeight: 32 }} lines={1} fit>
                   {artistCode(a.artist)}
                 </D>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                    <D b size={22} lines={1} fit style={{ flex: 1, lineHeight: 24 }}>
+                    <D b size={22} lines={1} style={{ flex: 1, lineHeight: 24 }}>
                       {a.artist}
                     </D>
                     <D size={19} color={p.t2} style={{ lineHeight: 24 }}>{`${num(a.seconds / 60)} min`}</D>
@@ -442,10 +460,10 @@ function MostFlown({ d }: { d: WrapData }) {
       </In>
       <In i={1} style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <View style={{ borderRadius: 20, boxShadow: p.raise }}>
-          <Pic url={song.track.thumb} size={96} r={20} />
+          <Pic url={song.track.thumb} name={song.track.title} size={96} r={20} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Lab>{song.track.artist}</Lab>
+          {!!song.track.artist && <Lab>{song.track.artist}</Lab>}
           <D b size={46} lines={2} fit style={{ lineHeight: 42 }}>
             {song.track.title}
           </D>
@@ -621,7 +639,7 @@ function WindowSeat({ d }: { d: WrapData }) {
                 </Animated.View>
                 <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 80, boxShadow: 'inset 0px 5px 14px rgba(0,0,0,0.5)' }]} />
                 <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#E8E8E5', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 12, boxShadow: '0px 8px 16px rgba(0,0,0,0.3)' }, shade]}>
-                  {Array.from({ length: Math.ceil(innerH / 12) }, (_, i) => (
+                  {Array.from({ length: Math.max(0, Math.floor((innerH - 30) / 12)) }, (_, i) => (
                     <View key={i} style={{ position: 'absolute', left: 0, right: 0, top: i * 12 + 11, height: 1, backgroundColor: '#D9D9D5' }} />
                   ))}
                   <View style={{ width: 62, height: 12, borderRadius: 6, backgroundColor: '#FBFBFA', boxShadow: '0px 1px 2px rgba(0,0,0,0.2)' }} />
@@ -642,7 +660,7 @@ function WindowSeat({ d }: { d: WrapData }) {
           <D b size={42} lines={1} fit style={{ lineHeight: 42 }}>
             {song.track.title}
           </D>
-          <Lab>{`${song.track.artist} · ${num(song.plays)} ${song.plays === 1 ? 'flight' : 'flights'}`}</Lab>
+          <Lab>{[song.track.artist, `${num(song.plays)} ${song.plays === 1 ? 'flight' : 'flights'}`].filter(Boolean).join(' · ')}</Lab>
         </View>
         <Lab>{`${(k % songs.length) + 1}/${songs.length}`}</Lab>
       </In>
@@ -659,12 +677,13 @@ function WindowSeat({ d }: { d: WrapData }) {
 // ---------- 6 Landed ----------
 function Landed({ d }: { d: WrapData }) {
   const p = usePal();
-  const stat = (label: string, value: string) => (
+  // numbers shrink to fit their tile; a name keeps its size and is cut with an ellipsis
+  const stat = (label: string, value: string, name = false) => (
     <Well r={18} style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 14 }}>
       <D size={17} color={p.t2} lines={1}>
         {label}
       </D>
-      <D b size={28} lines={1} fit style={{ lineHeight: 30 }}>
+      <D b size={name ? 24 : 28} lines={1} fit={!name} style={{ lineHeight: 30 }}>
         {value}
       </D>
     </Well>
@@ -704,18 +723,18 @@ function Landed({ d }: { d: WrapData }) {
         {stat('Songs', num(d.songs))}
       </In>
       <In i={4} style={{ marginTop: 10, flexDirection: 'row', gap: 10 }}>
-        {stat('Top artist', d.artists[0]?.artist ?? '—')}
+        {stat('Top artist', d.artists[0]?.artist ?? '—', true)}
         {stat('Longest streak', `${d.streak} ${d.streak === 1 ? 'day' : 'days'}`)}
       </In>
       {d.playlist && (
         <In i={5} style={{ marginTop: 10 }}>
           <Well r={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 12 }}>
-            <Pic url={d.playlist.thumb} size={56} r={12} />
+            <Pic url={d.playlist.thumb} icon={d.playlist.liked ? 'heart' : 'musical-notes'} size={56} r={12} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <D size={17} color={p.t2} lines={1}>
                 Most played playlist
               </D>
-              <D b size={26} lines={1} fit>
+              <D b size={26} lines={1}>
                 {d.playlist.title}
               </D>
             </View>

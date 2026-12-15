@@ -1098,6 +1098,8 @@ export function HomeScreen() {
         left={
           <>
             {header('left')}
+            {/* Wrap sideways: under the Song / Feed bar, above my playlists */}
+            {!community && !rooms && <WrapPill compact />}
             {offline && <Downloaded />}
             {mineShown && <MyPlaylists side />}
           </>

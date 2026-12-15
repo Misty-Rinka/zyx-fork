@@ -30,7 +30,8 @@ function Star({ size, delay, style }: { size: number; delay: number; style?: any
   );
 }
 
-export function WrapPill() {
+// compact: a narrow place (the left column of Home sideways) — the bar keeps its name and drops the second line
+export function WrapPill({ compact }: { compact?: boolean }) {
   const year = wrapYear();
   const v = useDbVersion();
   const [ready, setReady] = useState(false);
@@ -92,9 +93,13 @@ export function WrapPill() {
         <Text numberOfLines={1} style={styles.title}>
           Wrap {year}
         </Text>
-        <Text numberOfLines={1} style={styles.sub}>
-          your year is ready
-        </Text>
+        {compact ? (
+          <View style={{ flex: 1 }} />
+        ) : (
+          <Text numberOfLines={1} style={styles.sub}>
+            your year is ready
+          </Text>
+        )}
         <Ionicons name="chevron-forward" size={18} color={INK} />
       </Pressable>
     </Animated.View>

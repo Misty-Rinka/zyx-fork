@@ -37,15 +37,18 @@ export function FrostFill({ radius, wash: washIn, dark, flat, sunk }: { radius: 
   const light = !dark && isLightBg(theme.colors.bg);
   const canBlur = Platform.OS === 'ios' && !a11y.reduceTransparency && perf.frostBlur && !flat; // perf: Lab fps hunt
   const wash = canBlur ? washIn ?? (light ? 0.34 : 0.16) : flat && !a11y.reduceTransparency ? washIn ?? (light ? 0.6 : 0.4) : light ? 0.9 : 0.8; // no blur: near solid so text stays readable
+  const panelBlur = (washIn ?? 0) >= 0.6;
   const material = theme.glass.material ?? 'glow';
   const look = LENS[isLens(material) ? material : material === 'liquid' ? theme.glass.cardLook ?? 'ios' : 'glow'];
   const rimDark = dark || theme.colors.glassTint === 'dark';
   // the theme's rim, plus a hair line all round so the shape always shows over a black page
   const hair = rimDark ? `inset 0px 0px 0px 1px rgba(255,255,255,${a11y.moreContrast ? 0.4 : 0.14})` : 'inset 0px 0px 0px 1px rgba(0,0,0,0.08)';
-  const rim = [rimShadow(look.rim, rimDark), hair].filter(Boolean).join(', ');
+  const rim = panelBlur ? hair : [rimShadow(look.rim, rimDark), hair].filter(Boolean).join(', ');
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, overflow: 'hidden' }]}>
-      {canBlur && <BlurView intensity={18} tint={light ? 'light' : 'dark'} style={StyleSheet.absoluteFill} />}
+      {/* 16/12 (Tyson, next to Apple's share sheet): a whole panel gets a heavy blur, so what lies behind melts into soft
+          colour instead of showing as recognisable blotches through the light blur */}
+      {canBlur && <BlurView intensity={panelBlur ? 75 : 18} tint={light ? 'light' : 'dark'} style={StyleSheet.absoluteFill} />}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? `rgba(20,20,24,${wash})` : `rgba(${theme.colors.glassRgb},${wash})` }]} />
       <View style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, boxShadow: rim }]} />
     </View>

@@ -11,7 +11,7 @@ import { cacheDel, cacheGet, cacheSet } from './db';
 //  - ui: mở / đóng trang, đổi tab, app vào nền / quay lại
 // Kept per day for 14 days (see Day store below), saved every few seconds and right away on errors / jank / going to the background.
 //  - perf: tóm tắt hiệu năng định kỳ (fps, khung rớt, JS trễ, bộ nhớ) kèm màn đang xem + theme / hiệu ứng / kính
-export type LogTag = 'music' | 'fx' | 'error' | 'jank' | 'swipe' | 'ui' | 'motion' | 'perf';
+export type LogTag = 'music' | 'fx' | 'error' | 'jank' | 'swipe' | 'ui' | 'motion' | 'perf' | 'glass'; // glass: 16/12, one line per page move with refracting glass
 export interface LogLine { t: number; tag: LogTag; msg: string; bg?: boolean }
 
 const KEY = 'applog:v1';

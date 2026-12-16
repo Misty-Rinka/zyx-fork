@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Canvas, Picture, Skia, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { scheduleOnRN } from 'react-native-worklets';
-import { log } from '../../data/applog';
+import { getLogContext, log } from '../../data/applog';
 import { engineName, useGlassEngine } from './engine';
 import Animated, { measure, useAnimatedRef, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { getLensEffect, LENS_PEAK } from './Lens';
@@ -37,15 +37,26 @@ type LayerCtx = {
   dirty: SharedValue<number>;
   wake: SharedValue<number>; // +1 each time the tab / page comes back on screen
 };
-// One line in the app log after every scroll (or other move) of a page with refracting glass, so two engines can be
-// compared on the same phone: how long it moved, frames drawn and dropped, the longest frame, the time spent building
-// the picture, how many glasses were in it.
+// One [glass] line in the app log after every scroll (or other move) of a page with refracting glass (16/12, Tyson:
+// "show which page lags and how"): the page, how long it moved, frames drawn and dropped, the longest frame, the time
+// spent building the glass picture, how many glasses were in it, the engine, and a verdict:
+//   smooth                       at least 90% of the screen's rate
+//   lag · the glass is the cost  the glass picture took 40% or more of a frame: fewer glasses or a cheaper engine helps
+//   lag · not the glass          the picture was cheap, so the frames went to something else on that page
 function report(ms: number, frames: number, base: number, longest: number, rec: number, recMax: number, glasses: number, engine: string) {
   const hz = Math.round(1000 / Math.max(1, base));
+  const fps = Math.round((frames * 1000) / Math.max(1, ms));
   const dropped = Math.max(0, Math.round(ms / Math.max(1, base)) - frames);
+  const avg = rec / Math.max(1, frames);
+  const verdict =
+    fps >= hz * 0.9
+      ? 'smooth'
+      : avg >= base * 0.4 || recMax >= base
+        ? `lag · the glass is the cost (picture ${avg.toFixed(1)}ms of a ${base.toFixed(1)}ms frame)`
+        : `lag · not the glass (picture only ${avg.toFixed(2)}ms of a ${base.toFixed(1)}ms frame, longest frame ${Math.round(longest)}ms)`;
   log(
-    'perf',
-    `glass layer moved ${(ms / 1000).toFixed(1)}s · ${frames} frames (~${Math.round((frames * 1000) / Math.max(1, ms))}/${hz} fps), ${dropped} dropped (${Math.round((dropped * 100) / Math.max(1, frames + dropped))}%), longest ${Math.round(longest)}ms · picture avg ${(rec / Math.max(1, frames)).toFixed(2)}ms, max ${recMax.toFixed(1)}ms · ${glasses} glasses · engine ${engine} · src/components/glass/GlassLayer.tsx (picture, useFrameCallback)`
+    'glass',
+    `${getLogContext() || '?'} · ${verdict} · moved ${(ms / 1000).toFixed(1)}s, ~${fps}/${hz} fps, ${dropped} dropped (${Math.round((dropped * 100) / Math.max(1, frames + dropped))}%), longest ${Math.round(longest)}ms · picture avg ${avg.toFixed(2)}ms, max ${recMax.toFixed(1)}ms · ${glasses} glasses · engine ${engine} · ${Platform.OS} · src/components/glass/GlassLayer.tsx (picture, useFrameCallback)`
   );
 }
 

@@ -286,7 +286,10 @@ export function GlassFill({ sunk,
   // Android keeps the refracted background (its live blur is redrawn every frame).
   // Android 12+, Test glass "see-through dock": floating glass outside the pages blurs what is really behind it
   const androidSee = Platform.OS === 'android' && Number(Platform.Version) >= 31 && engine.dockBlur && !!blurTarget && !insideTarget && (dock || chrome);
-  const seeThrough = (!!look.pillow && (dock || chrome) && ios && real) || androidSee;
+  // 16/12 evening (Tyson): the see-through iOS dock is gone: its live blur smeared the scrolling cards into streaks.
+  // The dock now bends the app background like the Android one, under the same tint. Cards keep their refraction
+  // ("without it the glass looks like plastic"); they are drawn by the page's layer (engine.ts).
+  const seeThrough = androidSee;
   const canLens = real && lens && !noLens && !seeThrough && theme.glass.lens !== false && !!backdrop.image;
   const img = canLens && LensMod?.lensAvailable() ? backdrop.blurred(frost) : null;
   // what the bent edge band reads near the rim: the same background a few points softer (Lens.tsx)

@@ -22,6 +22,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { SMOKE_COLORS, SMOKE_TONES, type SmokeTone } from '../theme/smokeTones';
 import { Group, GROUP_COLORS, PageHeader, Row, Seg, Toggle } from '../components/SettingsUI';
+import { setGlassEngine, useGlassEngine } from '../components/glass/engine';
 import { GlassFill, glassShadow } from '../components/Glass';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_NAMES, POP_THEME_ORDER, POP_THEMES, popSystemTheme, type PopThemeId } from '../theme/pop';
 import { Tap } from '../components/Tap';
@@ -123,6 +124,7 @@ function MediaTile({ kind, selected, size, uri, busy, onPress }: { kind: 'image'
 const NEON_COLORS = ['', '#7EF0FF', '#FF5FD2', '#B78CFF', '#6CFF9E', '#FFD15C', '#FF8A3D', '#FF4D6D'];
 
 export function ThemeStudioScreen() {
+  const glassEngine = useGlassEngine();
   const { theme, setDotDark, setMaterial, setAccent, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setGlassCardLook, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
   const { changePreset } = useThemeTransition();
   const scheme = useColorScheme();
@@ -386,6 +388,13 @@ export function ThemeStudioScreen() {
           {/* 07/12: shown in Liquid (iOS) too (it is the cards' refraction there); Neon has no refraction */}
           {theme.glass.material !== 'neon' && (
             <Row title={t('studio.lens')} hint={t('studio.lens.hint')} right={<Toggle value={theme.glass.lens !== false} onChange={setGlassLens} />} />
+          )}
+          {/* 16/12 test: two cheaper ways to draw the same refraction (glass/engine.ts); each scroll logs a "glass layer moved" line */}
+          {theme.glass.material !== 'neon' && theme.glass.lens !== false && (
+            <>
+              <Row title={t('studio.eng.half')} hint={t('studio.eng.half.hint')} right={<Toggle value={glassEngine.half} onChange={(half) => setGlassEngine({ half })} />} />
+              <Row title={t('studio.eng.band')} hint={t('studio.eng.band.hint')} right={<Toggle value={glassEngine.band} onChange={(band) => setGlassEngine({ band })} />} />
+            </>
           )}
           <Row
             title={t('studio.buttonShape')}

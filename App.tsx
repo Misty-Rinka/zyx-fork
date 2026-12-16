@@ -2,6 +2,7 @@ import React, { startTransition, useCallback, useEffect, useLayoutEffect, useRef
 import { installAppLog, log, previousSession, setLogContext } from './src/data/applog';
 import { reportPreviousRun } from './src/data/blackbox';
 import { beginMotion, endMotion, JankMonitor, setPerfInfo, useRenderProbe, heapMB } from './src/components/JankMonitor';
+import { engineName, useGlassEngine } from './src/components/glass/engine';
 import { updateCoverTint } from './src/theme/coverTint';
 import { HomeEditScreen } from './src/screens/HomeEditScreen';
 import { AppleDock } from './src/components/AppleDock';
@@ -439,12 +440,16 @@ function Root() {
     return () => clearTimeout(id);
   }, [tab]);
   // Thông tin kèm theo mỗi dòng "Hiệu năng" trong Nhật ký: theme, hiệu ứng nền, kính, kiểu player, hướng màn hình
+  const glassEngine = useGlassEngine();
   useEffect(() => {
-    const fx = theme.background.type !== 'preset' ? `nền ${theme.background.type}` : (theme.effects.ambient as Record<string, boolean>)[theme.preset] ? 'hiệu ứng bật' : 'hiệu ứng tắt';
+    const fx = theme.background.type !== 'preset' ? `background ${theme.background.type}` : (theme.effects.ambient as Record<string, boolean>)[theme.preset] ? 'effects on' : 'effects off';
+    // English since 16/12, and the glass part now says what is really drawn: the material, the look on cards when the
+    // material is Liquid, whether refraction is on, and the test engine (glass/engine.ts)
+    const glass = `glass ${theme.glass.material ?? 'liquid'}${(theme.glass.material ?? 'liquid') === 'liquid' ? `/cards ${theme.glass.cardLook ?? 'ios'}` : ''} (refraction ${theme.glass.lens !== false ? 'on' : 'off'}, engine ${engineName(glassEngine)})`;
     setPerfInfo(
-      `theme ${theme.preset}${theme.preset === 'smoke' ? `/${theme.effects.smokeTone}` : ''} (${fx}${ambientOff ? ', đang tạm dừng' : ''}) · kính ${theme.glass.material} · player ${theme.player.look ?? 'classic'} · ${landscape ? 'ngang' : 'dọc'}`
+      `style ${theme.style} · theme ${theme.preset}${theme.preset === 'smoke' ? `/${theme.effects.smokeTone}` : ''} (${fx}${ambientOff ? ', paused' : ''}) · ${glass} · player ${theme.player.look ?? 'classic'} · ${landscape ? 'landscape' : 'portrait'}`
     );
-  }, [theme, ambientOff, landscape]);
+  }, [theme, ambientOff, landscape, glassEngine]);
   const shown = tab === 'player' ? lastTab : tab; // đang mở player thì vẫn vẽ tab phía sau
   // Hàm đóng player cố định (không tạo mới mỗi lần vẽ) để màn player không phải vẽ lại theo khung app
   const lastTabRef = useRef(lastTab);

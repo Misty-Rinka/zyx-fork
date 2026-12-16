@@ -178,11 +178,14 @@ function perfFlush(force = false) {
   log(
     'perf',
     [
-      `${Math.round(ms / 1000)}s ở ${c || '?'}`,
-      `UI ~${fps}/${hz}fps, rớt ${dropped} khung (${pct.toFixed(1)}%), khung dài nhất ${Math.round(worst)}ms`,
-      `JS trễ lâu nhất ${Math.round(js)}ms`,
-      mem && `bộ nhớ JS ${mem}`,
+      // English since 16/12 (was "20s ở … · UI ~x/yfps, rớt n khung (p%), khung dài nhất …ms · JS trễ lâu nhất …"):
+      // anything that reads old logs has to accept both
+      `${Math.round(ms / 1000)}s on ${c || '?'}`,
+      `UI ~${fps}/${hz}fps, ${dropped} frames dropped (${pct.toFixed(1)}%), longest frame ${Math.round(worst)}ms`,
+      `JS longest stall ${Math.round(js)}ms`,
+      mem && `JS heap ${mem}`,
       perfInfo,
+      'src/components/JankMonitor.tsx (perf window)',
     ]
       .filter(Boolean)
       .join(' · ')

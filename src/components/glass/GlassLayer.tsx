@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Canvas, Picture, Skia, type SkPicture, type SkShader } from '@shopify/react-native-skia';
+import { scheduleOnRN } from 'react-native-worklets';
+import { log } from '../../data/applog';
+import { engineName, useGlassEngine } from './engine';
 import Animated, { measure, useAnimatedRef, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { getLensEffect, LENS_PEAK } from './Lens';
 
@@ -16,6 +19,7 @@ export const LAYER_SLOTS = 48; // a glass that finds the layer full draws itself
 export type LayerSlot = {
   child: SkShader;
   soft: SkShader; // the softened background the bent band reads near the rim
+  plain: SkShader; // the background as a plain picture in screen points (a glass's flat middle, engine "band")
   pillow: number; // 1 = the cushion edge (ColorOS 17)
   r: number;
   strength: number;
@@ -33,6 +37,18 @@ type LayerCtx = {
   dirty: SharedValue<number>;
   wake: SharedValue<number>; // +1 each time the tab / page comes back on screen
 };
+// One line in the app log after every scroll (or other move) of a page with refracting glass, so two engines can be
+// compared on the same phone: how long it moved, frames drawn and dropped, the longest frame, the time spent building
+// the picture, how many glasses were in it.
+function report(ms: number, frames: number, base: number, longest: number, rec: number, recMax: number, glasses: number, engine: string) {
+  const hz = Math.round(1000 / Math.max(1, base));
+  const dropped = Math.max(0, Math.round(ms / Math.max(1, base)) - frames);
+  log(
+    'perf',
+    `glass layer moved ${(ms / 1000).toFixed(1)}s · ${frames} frames (~${Math.round((frames * 1000) / Math.max(1, ms))}/${hz} fps), ${dropped} dropped (${Math.round((dropped * 100) / Math.max(1, frames + dropped))}%), longest ${Math.round(longest)}ms · picture avg ${(rec / Math.max(1, frames)).toFixed(2)}ms, max ${recMax.toFixed(1)}ms · ${glasses} glasses · engine ${engine} · src/components/glass/GlassLayer.tsx (picture, useFrameCallback)`
+  );
+}
+
 const Ctx = createContext<LayerCtx | null>(null);
 export const useGlassLayer = () => useContext(Ctx);
 
@@ -51,6 +67,12 @@ export function GlassLayer({
   awake?: boolean;
 }) {
   const fx = getLensEffect();
+  const engine = useGlassEngine();
+  const band = engine.band;
+  const KK = engine.half ? 2 : 1; // the canvas is this many times smaller than the page, and stretched back
+  const ename = engineName(engine);
+  // the move being timed: [ms, frames, shortest frame, longest frame, ms building pictures, longest build, glasses, frames still]
+  const stat = useSharedValue<number[]>([0, 0, 1000, 0, 0, 0, 0, 0]);
   const { width: SW, height: SH } = useWindowDimensions();
   const ref = useAnimatedRef<Animated.View>();
   const pos = useSharedValue<number[]>(new Array(LAYER_SLOTS * 4).fill(0));
@@ -97,12 +119,37 @@ export function GlassLayer({
   );
 
   // one check per frame for the whole page: has the layer moved, or did a glass write a new place?
-  useFrameCallback(() => {
+  useFrameCallback((info) => {
     'worklet';
     const m = measure(ref);
     if (!m || m.width === 0) {
       shown.value = 0; // hidden tab
       return;
+    }
+    // timing of one move (see report): a move ends after half a second with nothing to redraw
+    const st = stat.value;
+    const dt = info.timeSincePreviousFrame ?? 0;
+    if (dirty.value && shown.value) {
+      if (st[1] > 0 && dt > 0 && dt < 1000) {
+        st[0] += dt;
+        if (dt < st[2]) st[2] = dt;
+        if (dt > st[3]) st[3] = dt;
+      }
+      st[1] += 1;
+      st[7] = 0;
+    } else if (st[1] > 0) {
+      st[7] += 1;
+      if (st[7] > 30) {
+        if (st[1] >= 30 && st[0] >= 500) scheduleOnRN(report, st[0], st[1], st[2], st[3], st[4], st[5], st[6], ename);
+        st[0] = 0;
+        st[1] = 0;
+        st[2] = 1000;
+        st[3] = 0;
+        st[4] = 0;
+        st[5] = 0;
+        st[6] = 0;
+        st[7] = 0;
+      }
     }
     // 07/12 fix (glitch when switching Home ⇄ Library with refraction on): coming back from a hidden tab, every glass
     // in it was asleep (it had backed off to one look every 30 frames) and the canvas showed its old picture until they
@@ -125,12 +172,15 @@ export function GlassLayer({
 
   const picture = useDerivedValue<SkPicture>(() => {
     version.value; // the only trigger: pos is written without notifying anyone
+    const t0 = globalThis.performance ? performance.now() : 0;
     const a = pos.value;
     const s = slots.value;
     const [ox, oy] = origin.value;
     const rec = Skia.PictureRecorder();
-    const cv = rec.beginRecording(Skia.XYWHRect(0, 0, SW, SH));
+    const cv = rec.beginRecording(Skia.XYWHRect(0, 0, SW / KK, SH / KK));
+    let drawn = 0;
     if (fx) {
+      if (KK !== 1) cv.scale(1 / KK, 1 / KK);
       for (let i = 0; i < LAYER_SLOTS; i++) {
         const sl = s[i];
         if (!sl) continue;
@@ -140,18 +190,46 @@ export function GlassLayer({
         const h = a[i * 4 + 3];
         if (w < 1 || h < 1) continue;
         if (y + h < -40 || y > SH + 40 || x + w < -40 || x > SW + 40) continue; // off screen
+        drawn += 1;
         const half = Math.min(w, h) / 2;
         const B = Math.max(1, sl.bezel === 'dome' ? half : Math.min(sl.bezel, sl.pillow ? half * 0.7 : half)); // small glass: a narrower cushion (Lens.tsx)
         const r = Math.min(sl.r, half);
-        const paint = Skia.Paint();
-        paint.setShader(fx.makeShaderWithChildren([w, h, r, x, y, B, sl.pillow ? Math.min(sl.strength, B) : sl.strength, sl.chroma, sl.mag, sl.scale, LENS_PEAK, sl.pillow], [sl.child, sl.soft]));
+        const str = sl.pillow ? Math.min(sl.strength, B) : sl.strength;
+        const lens = Skia.Paint();
+        lens.setShader(fx.makeShaderWithChildren([w, h, r, x, y, B, str, sl.chroma, sl.mag, sl.scale, LENS_PEAK, sl.pillow], [sl.child, sl.soft]));
+        // engine "band": inside the bent band the lens shows the background untouched (Lens.tsx, "-d >= bezel"), unless
+        // the look zooms the middle. That middle is drawn as a plain picture, and the lens only on the band. The band
+        // reaches one point into the middle, where both draw the same thing, so no seam shows between them
+        const rr = Math.max(r, Math.min(B, half));
+        const mid = band && sl.mag <= 1 && w - 2 * B >= 4 && h - 2 * B >= 4;
+        if (mid) {
+          const plain = Skia.Paint();
+          plain.setShader(sl.plain);
+          const ri = Math.max(0, rr - B);
+          cv.save();
+          cv.translate(-ox, -oy); // screen points, as the plain picture is laid out
+          cv.drawRRect(Skia.RRectXY(Skia.XYWHRect(x + B, y + B, w - 2 * B, h - 2 * B), ri, ri), plain);
+          cv.restore();
+        }
         cv.save();
         cv.translate(x - ox, y - oy);
-        cv.drawRRect(Skia.RRectXY(Skia.XYWHRect(0, 0, w, h), r, r), paint);
+        const outer = Skia.RRectXY(Skia.XYWHRect(0, 0, w, h), r, r);
+        if (mid) {
+          const ri = Math.max(0, rr - B - 1);
+          cv.drawDRRect(outer, Skia.RRectXY(Skia.XYWHRect(B + 1, B + 1, w - 2 * B - 2, h - 2 * B - 2), ri, ri), lens);
+        } else cv.drawRRect(outer, lens);
         cv.restore();
       }
     }
-    return rec.finishRecordingAsPicture();
+    const out = rec.finishRecordingAsPicture();
+    if (t0) {
+      const st = stat.value;
+      const d = performance.now() - t0;
+      st[4] += d;
+      if (d > st[5]) st[5] = d;
+      if (drawn > st[6]) st[6] = drawn;
+    }
+    return out;
   });
 
   useEffect(() => {
@@ -167,9 +245,18 @@ export function GlassLayer({
   return (
     <Ctx.Provider value={ctx}>
       <Animated.View ref={ref} pointerEvents="none" style={[StyleSheet.absoluteFill, follow]} collapsable={false}>
-        <Canvas style={StyleSheet.absoluteFill}>
-          <Picture picture={picture} />
-        </Canvas>
+        {KK === 1 ? (
+          <Canvas style={StyleSheet.absoluteFill}>
+            <Picture picture={picture} />
+          </Canvas>
+        ) : (
+          // engine "half": a canvas half the page's size, stretched back over it from the top left corner
+          <View style={{ position: 'absolute', left: 0, top: 0, width: SW / KK, height: SH / KK, transformOrigin: 'top left', transform: [{ scale: KK }] }}>
+            <Canvas style={StyleSheet.absoluteFill}>
+              <Picture picture={picture} />
+            </Canvas>
+          </View>
+        )}
       </Animated.View>
       {children}
     </Ctx.Provider>

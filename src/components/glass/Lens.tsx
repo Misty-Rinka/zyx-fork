@@ -187,12 +187,18 @@ export function Lens({ image, soft, scale, radius, look, floating = false }: { i
   });
   const child = useMemo(() => image.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Linear, MipmapMode.None), [image]);
   const softChild = useMemo(() => soft.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Linear, MipmapMode.None), [soft]);
+  // the background as a plain picture in screen points (the layer draws a glass's flat middle with it: engine.ts, "band")
+  const plain = useMemo(() => {
+    const m = Skia.Matrix();
+    m.scale(1 / scale, 1 / scale);
+    return image.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Linear, MipmapMode.None, m);
+  }, [image, scale]);
   const { strength, bezel, chroma, mag } = look;
   const pillow = look.pillow ? 1 : 0;
   // layer mode: tell the layer how to draw this glass, and hand it every new place
   useEffect(() => {
-    layer?.setSlot(slot, { child, soft: softChild, pillow, r: radius, strength, bezel, chroma, mag, scale });
-  }, [layer, slot, child, softChild, pillow, radius, strength, bezel, chroma, mag, scale]);
+    layer?.setSlot(slot, { child, soft: softChild, plain, pillow, r: radius, strength, bezel, chroma, mag, scale });
+  }, [layer, slot, child, softChild, plain, pillow, radius, strength, bezel, chroma, mag, scale]);
   useEffect(() => () => layer?.give(slot), [layer, slot]);
   const lpos = layer?.pos;
   const ldirty = layer?.dirty;

@@ -389,13 +389,6 @@ export function ThemeStudioScreen() {
           {theme.glass.material !== 'neon' && (
             <Row title={t('studio.lens')} hint={t('studio.lens.hint')} right={<Toggle value={theme.glass.lens !== false} onChange={setGlassLens} />} />
           )}
-          {/* 16/12 test: two cheaper ways to draw the same refraction (glass/engine.ts); each scroll logs a "glass layer moved" line */}
-          {theme.glass.material !== 'neon' && theme.glass.lens !== false && (
-            <>
-              <Row title={t('studio.eng.half')} hint={t('studio.eng.half.hint')} right={<Toggle value={glassEngine.half} onChange={(half) => setGlassEngine({ half })} />} />
-              <Row title={t('studio.eng.band')} hint={t('studio.eng.band.hint')} right={<Toggle value={glassEngine.band} onChange={(band) => setGlassEngine({ band })} />} />
-            </>
-          )}
           <Row
             title={t('studio.buttonShape')}
             right={
@@ -442,6 +435,14 @@ export function ThemeStudioScreen() {
             <Slider value={theme.glass.blur / 100} thickness={6} fill={accent} track={border} onChange={blurS.change} onCommit={blurS.commit} />
             <Text style={{ color: textSecondary, fontSize: 12, marginTop: 6 }}>{t('studio.blurHint')}</Text>
           </View>
+        </Group>
+
+        {/* Test glass (16/12, Tyson: "a section of its own in Default, nothing of the old one changes"): two cheaper ways
+            to draw the cards' refraction (glass/engine.ts). Both off = the glass is drawn as before. Every scroll of a
+            page with refracting glass writes a "glass layer moved" line to the log */}
+        <Group label={t('studio.testGlass')} color={GROUP_COLORS.sky}>
+          <Row title={t('studio.eng.half')} hint={t('studio.eng.half.hint')} right={<Toggle value={glassEngine.half} onChange={(half) => setGlassEngine({ half })} />} />
+          <Row title={t('studio.eng.band')} hint={t('studio.eng.band.hint')} right={<Toggle value={glassEngine.band} onChange={(band) => setGlassEngine({ band })} />} />
         </Group>
 
         {/* Background (09/12): choosing a photo / video moved up among the themes; what stays here are its adjustments */}

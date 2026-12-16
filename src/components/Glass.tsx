@@ -1,7 +1,8 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useGlassEngine } from './glass/engine';
+import { log } from '../data/applog';
 import { BlurTargetCtx, InsideBlurTargetCtx } from './glass/blurTarget';
 import { LinearGradient } from 'expo-linear-gradient';
 import RNMaskedView from '@react-native-masked-view/masked-view';
@@ -207,6 +208,13 @@ export function GlassFill({ sunk,
   const material: GlassMaterial = forceMaterial ?? theme.glass.material ?? 'glow';
   const dark = glassTint === 'dark';
   const real = Platform.OS !== 'web';
+  // Which glass the dock really draws, written to the log once per change (16/12: "iOS glass on the dock" was switched
+  // on and the dock looked the same; from a screenshot nobody can tell real iOS glass from the blurred fill)
+  const iosDockOn = engine.iosDock && !!LG && real && dock && !insideTarget && !forceMaterial && material !== 'liquid';
+  const dockPath = !(dock && chrome) ? '' : skinMode.id ? 'flat style fill' : theme.style === 'pop' ? 'pop fill' : a11y.reduceTransparency ? 'solid sheet (Reduce Transparency is on)' : material === 'neon' ? 'neon' : (material === 'liquid' && LG) || iosDockOn ? 'real iOS glass' : 'self-drawn (blur or lens)';
+  useEffect(() => {
+    if (dockPath) log('ui', `dock glass: ${dockPath} · type ${material} · iosDock switch ${engine.iosDock ? 'on' : 'off'} · iOS glass module ${LG ? 'present' : 'missing'} · blur ${Math.round(g.level * 100)} · radius ${Math.round(radius)} · src/components/Glass.tsx (GlassFill)`);
+  }, [dockPath, material, engine.iosDock, g.level, radius]);
   // ---- Dot / Material: one solid surface (kit/SkinFill.tsx). The dock and mini player float, the rest is raised
   if (skinMode.id && !forceMaterial) return <SkinFill radius={radius} kind={sunk ? 'dn' : dock ? 'float' : 'up'} dark={forceDark} />;
   // ---- Pop: a flat card with a thick ink outline (the hard shadow comes from glassShadow on the outer view).
@@ -277,10 +285,14 @@ export function GlassFill({ sunk,
   // Test glass "iOS glass on the dock" (16/12, Tyson: the dock must be see-through AND refract, on any glass type):
   // floating glass outside the pages takes the real iOS glass under the other types too, with its white rim cut off
   // (those types have no hard highlight). Glass Lab's forced materials keep drawing what they compare
-  const iosDock = engine.iosDock && !!LG && real && dock && !insideTarget && !forceMaterial && material !== 'liquid';
+  const iosDock = iosDockOn;
   if ((material === 'liquid' && LG && real && (dock || theme.glass.cardsIos === true)) || (iosDock && LG)) {
-    const crop = theme.glass.rim === false || iosDock ? 4 : 0;
-    const tint = g.level > 0.02 || solid > 0 ? `rgba(${glassRgb},${(0.22 * g.level + solid * 0.08).toFixed(2)})` : undefined;
+    // 16/12 (first try looked "solid, not clearer"): iOS paints even a faint tint colour thickly over its glass, and
+    // the bend of the glass lives in its outer few points. So under the test switch the glass gets no colour for
+    // "solid" (only what the Glass blur slider asks for, none at 0) and keeps its edge unless White rim is off
+    const crop = theme.glass.rim === false ? 4 : 0;
+    const tintA = iosDock ? 0.14 * g.level : 0.22 * g.level + solid * 0.08;
+    const tint = tintA > 0.004 ? `rgba(${glassRgb},${tintA.toFixed(2)})` : undefined;
     // 09/12 ("the dock's rim is jagged"): circular corners here too. On a capsule (dock, mini player) iOS's "continuous"
     // corner is a visibly different curve from the round end the glass draws its bright rim along, so the clip shaved
     // the rim off round both ends: a line along the straight edges that broke up on the curves

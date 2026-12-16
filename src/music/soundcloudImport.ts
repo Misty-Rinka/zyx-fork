@@ -63,8 +63,8 @@ export function toWanted(t: ScTrack): SpotifyTrack | null {
 // ---------------- Matching an upload ----------------
 // A Spotify track has a clean title and artist, and is looked up among YouTube Music's songs. A SoundCloud upload is
 // mostly a remix or a re-upload that lives on YouTube as a video with much the same title line. So: search with the
-// whole line, among songs and music videos first, then on plain YouTube, and keep the result whose title shares the
-// most words with it.
+// whole line among YouTube Music's songs and music videos and on plain YouTube, and keep the result whose title
+// shares the most words with it, as long as it is that same version.
 const plain = (x: string) =>
   x
     .toLowerCase()
@@ -82,25 +82,51 @@ function wordsOf(x: string): string[] {
     .split(' ')
     .filter((w) => w.length > 0 && !FILLER.has(w) && !/^(19|20)\d\d$/.test(w));
 }
+// YouTube and SoundCloud lines often go on after the song: "Title (X Remix) - Artist ♫ a line of the lyrics",
+// "… | Nhạc Hot TikTok". Only the part before that says which song it is
+const headOf = (x: string) => x.split(/[♫♪|｜►▶•]|\/\//)[0].trim() || x;
+// the line in its parts: split at dashes and brackets ("Nợ Nhau Một Lời", "AIR Remix", "Phúc Chinh")
+const partsOf = (x: string) =>
+  x
+    .split(/\s[-–—]\s|[()[\]（）【】]/)
+    .map((part) => wordsOf(part).filter((w) => !CUTS.includes(w)))
+    .filter((part) => part.length > 0);
+// who made the remix, when the line says so in a clear place: "(X Remix)", "[X Remix]" or "- X Remix"
+const REMIX_NOISE = new Set(['official', 'ban', 'chuan', 'hot', 'dj', 'new', 'vip']);
+function remixerOf(x: string): string[] {
+  const m = x.match(/[([（【]\s*([^()[\]（）【】]{1,40}?)\s*remix\s*[)\]）】]/i) ?? x.match(/\s[-–—]\s*([^-–—()[\]|]{1,40}?)\s*remix\b/i);
+  if (!m) return [];
+  const w = wordsOf(m[1]).filter((t) => !REMIX_NOISE.has(t) && !CUTS.includes(t));
+  return w.length <= 3 ? w : [];
+}
 export const UPLOAD_MIN = 0.62;
 export function scoreUpload(want: SpotifyTrack, got: Song): number {
-  const w = wordsOf(want.title);
+  const wLine = headOf(want.title);
+  const gLine = headOf(got.title);
+  const w = wordsOf(wLine);
   const cuts = new Set(w.filter((x) => CUTS.includes(x)));
   const names = w.filter((x) => !CUTS.includes(x));
-  const gTitle = wordsOf(got.title);
+  const gTitle = wordsOf(gLine);
   const gAll = new Set([...gTitle, ...wordsOf(got.artist ?? '')]);
   if (!names.length || !gTitle.length) return 0;
   // how much of the upload's line the result carries (title or channel), and how much of the result's title is in the line
   const hit = names.filter((x) => gAll.has(x)).length;
   const carried = hit / names.length;
-  const wantSet = new Set(w);
+  const wantSet = new Set([...w, ...want.artists.flatMap((a) => wordsOf(a))]);
   const gNames = gTitle.filter((x) => !CUTS.includes(x));
-  const back = gNames.length ? gNames.filter((x) => wantSet.has(x) || want.artists.some((a) => wordsOf(a).includes(x))).length / gNames.length : 0;
+  let back = gNames.length ? gNames.filter((x) => wantSet.has(x)).length / gNames.length : 0;
   // one shared word is not a match, unless the line has only that one
   if (hit < Math.min(2, names.length)) return 0;
+  // A whole part of three words or more that both lines have ("Chấp Niệm Trong Em") is the song's name: the result is
+  // then not marked down for the extra words YouTube puts in a title. The upload's own extra words still have to be
+  // there: they say whose version it is ("H2K cover", "OXI x H2O"), and another version is another recording
+  // (Tyson, 16/12: better a song left out than a different remix)
+  const whole = partsOf(wLine).some((part) => part.length >= 3 && part.every((x) => gAll.has(x))) || partsOf(gLine).some((part) => part.length >= 3 && part.every((x) => wantSet.has(x)));
+  if (whole) back = Math.max(back, 0.6);
   let s = carried * 0.6 + back * 0.25;
-  // length: close is a good sign; several times longer or shorter is another thing (a one hour nonstop, a short clip)
-  if (want.duration && got.duration) {
+  // length: close is a good sign; several times longer or shorter is another thing (a one hour nonstop, a short clip).
+  // A SoundCloud length under a minute and a half is mostly a preview or a cut, and says nothing
+  if (want.duration >= 90 && got.duration) {
     const r = got.duration / want.duration;
     s += r > 0.93 && r < 1.07 ? 0.15 : r > 0.8 && r < 1.25 ? 0.1 : r > 0.5 && r < 2 ? 0.03 : -0.3;
   } else s += 0.05;
@@ -108,10 +134,17 @@ export function scoreUpload(want: SpotifyTrack, got: Song): number {
   const gCuts = new Set(gTitle.filter((x) => CUTS.includes(x)));
   for (const c of CUTS) {
     if (cuts.has(c) === gCuts.has(c)) continue;
-    // the original in place of its remix (or a karaoke, a cover, a live take, an hour of nonstop) is the wrong song
-    if (c === 'remix' || c === 'nonstop' || c === 'karaoke' || c === 'cover' || c === 'live') s = Math.min(s, 0.5) - 0.02;
+    // the original in place of its remix (or a karaoke, a live take, an hour of nonstop) is the wrong song. A result
+    // that says "remix" where the upload does not is marked down only: uploads often name the remixers and leave
+    // the word out ("Chấp Niệm Trong Em - OXI x H2O")
+    if (c === 'remix' && !cuts.has(c)) s -= 0.1;
+    else if (c === 'remix' || c === 'nonstop' || c === 'karaoke' || c === 'live') s = Math.min(s, 0.5) - 0.02;
     else s -= 0.08;
   }
+  // two lines that each name who made the remix have to name the same one ("AIR Remix" is not "DJ ThaoB Remix")
+  const r1 = remixerOf(wLine);
+  const r2 = remixerOf(gLine);
+  if (r1.length && r2.length && !r1.some((x) => r2.includes(x))) s = Math.min(s, 0.5);
   // most of the line's words have to be there: "Em Của Ngày Hôm Qua" is not "Em Của Quá Khứ". A long line (a medley,
   // a line with label and tags) may miss a few more
   if (carried < (names.length >= 8 ? 0.6 : 0.75)) s = Math.min(s, 0.5);
@@ -129,34 +162,40 @@ function best(want: SpotifyTrack, songs: Song[]): { song: Song | null; score: nu
   }
   return { song, score };
 }
+const SURE = 0.9; // a result this close is the upload itself: no need to look further
 export async function matchUpload(want: SpotifyTrack): Promise<Track | null> {
-  // the search line: the upload's line without bracket noise like [FREE DOWNLOAD], cut to a length YouTube takes well
-  const q = want.title
+  // the search line: the upload's line up to where the lyrics or tags start, without bracket noise like
+  // [FREE DOWNLOAD], cut to a length YouTube takes well
+  const q = headOf(want.title)
     .replace(/[\[(（【][^\])）】]*(free|download|buy|out now|click|link)[^\])）】]*[\])）】]/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 110);
+  // the same words without dashes and brackets: YouTube answers the two lines differently
+  const q2 = q.replace(/[-–—()[\]（）【】|]+/g, ' ').replace(/\s+/g, ' ').trim();
   let top: { song: Song | null; score: number } = { song: null, score: -1 };
-  try {
-    // YouTube Music: songs, then its music videos (most remixes are there as videos)
-    const r = await ytmusic().searchMusic(q, 'song');
-    top = best(want, [...r.songs.slice(0, 6), ...r.videos.slice(0, 8)]);
-  } catch (e) {
-    if (!(e as { noResults?: boolean })?.noResults) log('error', `soundcloud import: search failed for "${q}": ${String(e)}`);
-  }
-  if (top.score < UPLOAD_MIN) {
+  const look = async (line: string, kind: 'song' | 'youtube') => {
     try {
-      // plain YouTube: uploads that YouTube Music does not list
-      const r = await ytmusic().searchMusic(q, 'youtube');
-      const more = best(want, r.videos);
-      if (more.score > top.score) top = more;
+      const r = await ytmusic().searchMusic(line, kind);
+      // YouTube Music: its songs and its music videos (most remixes are there as videos). Plain YouTube: videos only
+      const found = best(want, kind === 'song' ? [...r.songs.slice(0, 6), ...r.videos.slice(0, 8)] : r.videos);
+      if (found.score > top.score) top = found;
     } catch (e) {
-      if (!(e as { noResults?: boolean })?.noResults) log('error', `soundcloud import: YouTube search failed for "${q}": ${String(e)}`);
+      if (!(e as { noResults?: boolean })?.noResults) log('error', `soundcloud import: ${kind} search failed for "${line}": ${String(e)}`);
     }
+  };
+  // Both catalogues are asked until one has the upload itself: YouTube Music first, then plain YouTube (uploads that
+  // YouTube Music does not list), then both again with the second line
+  await look(q, 'song');
+  if (top.score < SURE) await look(q, 'youtube');
+  if (top.score < UPLOAD_MIN && q2 && q2 !== q) {
+    await look(q2, 'youtube');
+    if (top.score < UPLOAD_MIN) await look(q2, 'song');
   }
-  if (top.song && top.score >= UPLOAD_MIN) return toTrack(top.song);
+  const found = top as { song: Song | null; score: number };
+  if (found.song && found.score >= UPLOAD_MIN) return toTrack(found.song);
   // what came closest goes to the log, so the bar and the word lists can be tuned on real cases
-  log('music', `soundcloud import: no match for "${want.title}" (${want.duration}s) · closest ${top.song ? `"${top.song.title}" by ${top.song.artist} (${top.song.duration ?? '?'}s) ${top.score.toFixed(2)}` : 'nothing'}`);
+  log('music', `soundcloud import: no match for "${want.title}" (${want.duration}s) · closest ${found.song ? `"${found.song.title}" by ${found.song.artist} (${found.song.duration ?? '?'}s) ${found.score.toFixed(2)}` : 'nothing'}`);
   return null;
 }
 

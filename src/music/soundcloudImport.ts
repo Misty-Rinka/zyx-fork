@@ -74,7 +74,8 @@ const plain = (x: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 // words that say nothing about which song it is
-const FILLER = new Set(['official', 'mv', 'audio', 'video', 'lyrics', 'lyric', 'music', 'nhac', 'hot', 'trend', 'tiktok', 'tik', 'tok', 'full', 'hd', 'ft', 'feat', 'x', 'prod', 'free', 'download', 'dl', 'mp3', 'ver', 'version', 'the', 'a', 'va', 'vs']);
+// ("original mix", "radio edit", "extended mix" are the same recording at another length)
+const FILLER = new Set(['official', 'mv', 'audio', 'video', 'lyrics', 'lyric', 'music', 'nhac', 'hot', 'trend', 'tiktok', 'tik', 'tok', 'full', 'hd', 'ft', 'feat', 'x', 'prod', 'free', 'download', 'dl', 'mp3', 'ver', 'version', 'the', 'a', 'va', 'vs', 'original', 'mix', 'edit', 'radio', 'extended', 'sc', 'com', 'www', 'ep', 'vol']);
 // words that say which cut of the song it is: both sides have to agree on them
 const CUTS = ['remix', 'mashup', 'cover', 'live', 'acoustic', 'instrumental', 'karaoke', 'beat', 'lofi', 'slowed', 'sped', 'nightcore', 'nonstop', 'mixtape'];
 function wordsOf(x: string): string[] {
@@ -85,6 +86,18 @@ function wordsOf(x: string): string[] {
 // YouTube and SoundCloud lines often go on after the song: "Title (X Remix) - Artist ♫ a line of the lyrics",
 // "… | Nhạc Hot TikTok". Only the part before that says which song it is
 const headOf = (x: string) => x.split(/[♫♪|｜►▶•]|\/\//)[0].trim() || x;
+// what an uploader adds to a line to sell it, in brackets or not: [FREE DOWNLOAD], *Free Download*, #FREEDOWNLOAD,
+// (OUT NOW), [NOW ON SPOTIFY], [Buy Download], (Free download after 15 reposts); and a track number in front
+const PROMO = /free\s*(download|dl)|out\s*now|now\s*on\s*\w+|buy|click|reposts?|download/i;
+export function cleanLine(x: string): string {
+  return x
+    .replace(/[([（【][^()[\]（）【】]*[)\]）】]/g, (m) => (PROMO.test(m) ? ' ' : m))
+    .replace(/[*"“”]+[^*"“”]*[*"“”]+/g, (m) => (PROMO.test(m) ? ' ' : m))
+    .replace(/#?\s*free\s*(download|dl)\b|\bout\s*now\b!?|\*+/gi, ' ')
+    .replace(/^\s*\d{1,2}[\s.)-]+(?=\D)/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 // the line in its parts: split at dashes and brackets ("Nợ Nhau Một Lời", "AIR Remix", "Phúc Chinh")
 const partsOf = (x: string) =>
   x
@@ -101,20 +114,28 @@ function remixerOf(x: string): string[] {
 }
 export const UPLOAD_MIN = 0.62;
 export function scoreUpload(want: SpotifyTrack, got: Song): number {
-  const wLine = headOf(want.title);
+  const wLine = cleanLine(headOf(want.title));
   const gLine = headOf(got.title);
   const w = wordsOf(wLine);
   const cuts = new Set(w.filter((x) => CUTS.includes(x)));
   const names = w.filter((x) => !CUTS.includes(x));
-  const gTitle = wordsOf(gLine);
-  const gAll = new Set([...gTitle, ...wordsOf(got.artist ?? '')]);
+  // (a guest named in brackets is not part of the name: "Home in Me (feat. Allanjames)")
+  const gTitle = wordsOf(gLine.replace(/[([（【]\s*(feat|ft|with)\b[^()[\]（）【】]*[)\]）】]/gi, ' '));
+  // everything the result says about itself: its whole title (the tags after a | can name the remixer), its
+  // channel, and the channel's name written as one word ("BuiltByTitan")
+  const gArtist = wordsOf(got.artist ?? '');
+  const gAll = new Set([...wordsOf(got.title), ...gArtist, gArtist.join('')]);
   if (!names.length || !gTitle.length) return 0;
-  // how much of the upload's line the result carries (title or channel), and how much of the result's title is in the line
+  // how much of the upload's line the result carries, and how much of the result's title is in the line
   const hit = names.filter((x) => gAll.has(x)).length;
   const carried = hit / names.length;
   const wantSet = new Set([...w, ...want.artists.flatMap((a) => wordsOf(a))]);
   const gNames = gTitle.filter((x) => !CUTS.includes(x));
-  let back = gNames.length ? gNames.filter((x) => wantSet.has(x)).length / gNames.length : 0;
+  const backRaw = gNames.length ? gNames.filter((x) => wantSet.has(x)).length / gNames.length : 0;
+  let back = backRaw;
+  // the uploader's name on the result's side (its channel or its title): the same people put it up in both places
+  const uploader = want.artists.flatMap((a) => wordsOf(a));
+  const sameHands = uploader.length > 0 && uploader.every((x) => gAll.has(x));
   // one shared word is not a match, unless the line has only that one
   if (hit < Math.min(2, names.length)) return 0;
   // A whole part of three words or more that both lines have ("Chấp Niệm Trong Em") is the song's name: the result is
@@ -126,28 +147,42 @@ export function scoreUpload(want: SpotifyTrack, got: Song): number {
   let s = carried * 0.6 + back * 0.25;
   // length: close is a good sign; several times longer or shorter is another thing (a one hour nonstop, a short clip).
   // A SoundCloud length under a minute and a half is mostly a preview or a cut, and says nothing
-  if (want.duration >= 90 && got.duration) {
-    const r = got.duration / want.duration;
+  const timed = want.duration >= 90 && !!got.duration;
+  if (timed) {
+    const r = (got.duration as number) / want.duration;
     s += r > 0.93 && r < 1.07 ? 0.15 : r > 0.8 && r < 1.25 ? 0.1 : r > 0.5 && r < 2 ? 0.03 : -0.3;
   } else s += 0.05;
+  // The same length to the second, and one line wholly inside the other: the same recording put up under another
+  // line ("Retain & eXecutive Decision - Home In Me" and "Home in Me" by Retain, both 4:15). The rules on versions
+  // below still hold
+  const twin = timed && Math.abs((got.duration as number) - want.duration) <= 1 && (carried === 1 || (backRaw === 1 && carried >= 0.6));
+  if (twin) s = Math.max(s, 0.85);
+  let wrong = false;
   // a remix is not the original, and the other way round
   const gCuts = new Set(gTitle.filter((x) => CUTS.includes(x)));
   for (const c of CUTS) {
     if (cuts.has(c) === gCuts.has(c)) continue;
     // the original in place of its remix (or a karaoke, a live take, an hour of nonstop) is the wrong song. A result
-    // that says "remix" where the upload does not is marked down only: uploads often name the remixers and leave
-    // the word out ("Chấp Niệm Trong Em - OXI x H2O")
-    if (c === 'remix' && !cuts.has(c)) s -= 0.1;
-    else if (c === 'remix' || c === 'nonstop' || c === 'karaoke' || c === 'live') s = Math.min(s, 0.5) - 0.02;
-    else s -= 0.08;
+    // that says whose remix it is, where the upload does not say "remix", is marked down only: uploads often name
+    // the remixers and leave the word out ("Chấp Niệm Trong Em - OXI x H2O"); whether they are the same ones is
+    // checked below
+    if (c === 'remix' && !cuts.has(c) && remixerOf(gLine).length) s -= twin ? 0 : 0.1;
+    else if (c === 'remix' || c === 'mashup' || c === 'nonstop' || c === 'karaoke' || c === 'live') wrong = true;
+    else s -= twin ? 0 : 0.08;
   }
-  // two lines that each name who made the remix have to name the same one ("AIR Remix" is not "DJ ThaoB Remix")
+  // Who made the remix: the one the upload names has to be in the result ("AIR Remix" is not "DJ ThaoB Remix"), and
+  // a result that names one for an upload that is no remix at all is somebody's remix of it
   const r1 = remixerOf(wLine);
   const r2 = remixerOf(gLine);
-  if (r1.length && r2.length && !r1.some((x) => r2.includes(x))) s = Math.min(s, 0.5);
+  if (r1.some((x) => !gAll.has(x))) wrong = true;
+  if (!cuts.has('remix') && r2.some((x) => !wantSet.has(x))) wrong = true;
+  if (wrong) return Math.min(s, 0.5) - 0.02;
   // most of the line's words have to be there: "Em Của Ngày Hôm Qua" is not "Em Của Quá Khứ". A long line (a medley,
-  // a line with label and tags) may miss a few more
-  if (carried < (names.length >= 8 ? 0.6 : 0.75)) s = Math.min(s, 0.5);
+  // a line with label and tags) may miss a few more. A twin is past this
+  if (!twin && carried < (names.length >= 8 ? 0.6 : 0.75)) s = Math.min(s, 0.5);
+  // A line of one or two words ("Fearless"), or a result whose title is mostly other words ("COUNTDOWN TO POWER! by
+  // Pavel (for STRENGTH GAINS)"), shares its words with many songs: it needs the same length or the same uploader
+  if (!twin && !sameHands && (names.length <= 2 || backRaw < 0.4)) s = Math.min(s, 0.5);
   return s;
 }
 function best(want: SpotifyTrack, songs: Song[]): { song: Song | null; score: number } {
@@ -166,11 +201,7 @@ const SURE = 0.9; // a result this close is the upload itself: no need to look f
 export async function matchUpload(want: SpotifyTrack): Promise<Track | null> {
   // the search line: the upload's line up to where the lyrics or tags start, without bracket noise like
   // [FREE DOWNLOAD], cut to a length YouTube takes well
-  const q = headOf(want.title)
-    .replace(/[\[(（【][^\])）】]*(free|download|buy|out now|click|link)[^\])）】]*[\])）】]/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 110);
+  const q = cleanLine(headOf(want.title)).slice(0, 110);
   // the same words without dashes and brackets: YouTube answers the two lines differently
   const q2 = q.replace(/[-–—()[\]（）【】|]+/g, ' ').replace(/\s+/g, ' ').trim();
   let top: { song: Song | null; score: number } = { song: null, score: -1 };
@@ -193,7 +224,11 @@ export async function matchUpload(want: SpotifyTrack): Promise<Track | null> {
     if (top.score < UPLOAD_MIN) await look(q2, 'song');
   }
   const found = top as { song: Song | null; score: number };
-  if (found.song && found.score >= UPLOAD_MIN) return toTrack(found.song);
+  if (found.song && found.score >= UPLOAD_MIN) {
+    // a match that was not clear-cut goes to the log too, so a wrong one can be found and the rules tightened
+    if (found.score < 0.8) log('music', `soundcloud import: close call ${found.score.toFixed(2)} · "${want.title}" (${want.duration}s) → "${found.song.title}" by ${found.song.artist} (${found.song.duration ?? '?'}s)`);
+    return toTrack(found.song);
+  }
   // what came closest goes to the log, so the bar and the word lists can be tuned on real cases
   log('music', `soundcloud import: no match for "${want.title}" (${want.duration}s) · closest ${found.song ? `"${found.song.title}" by ${found.song.artist} (${found.song.duration ?? '?'}s) ${found.score.toFixed(2)}` : 'nothing'}`);
   return null;

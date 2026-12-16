@@ -693,10 +693,23 @@ function MostFlown({ d }: { d: WrapData }) {
       </D>
     </View>
   );
-  // sideways the playlists are a row of small covers with their names beside the clock's column
+  // sideways the playlists are a row of small covers with their names beside the clock's column; a single playlist
+  // shows its name beside the cover, large and bold like the song's
   const onBoard = lists.length > 0 && (
     <>
       <Lab>{lists.length === 1 ? 'On board in one of your playlists' : `On board in ${count} of your playlists`}</Lab>
+      {lists.length === 1 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 }}>
+          <View style={{ width: land ? 78 : 96, height: land ? 78 : 96, borderRadius: 16, boxShadow: p.raise }}>
+            <View style={[StyleSheet.absoluteFill, { borderRadius: 16, overflow: 'hidden', backgroundColor: p.up }]}>{!!lists[0].thumb && <SmartImage url={lists[0].thumb} size={260} style={StyleSheet.absoluteFill} />}</View>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <D b size={land ? 40 : 46} lines={2} fit style={{ lineHeight: land ? 38 : 42 }}>
+              {lists[0].title}
+            </D>
+          </View>
+        </View>
+      ) : (
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
         {lists.map((l, i) => (
           <View key={i} style={{ flex: 1, maxWidth: land ? 78 : 124 }}>
@@ -709,6 +722,7 @@ function MostFlown({ d }: { d: WrapData }) {
           </View>
         ))}
       </View>
+      )}
     </>
   );
   const clock = (
@@ -1229,7 +1243,7 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
   const view = useAnimatedStyle(() => ({ transform: [{ translateX: innerW * 0.08 * (drift.value - 0.5) }, { translateY: innerH * 0.06 * (drift.value - 0.5) }] }));
   // leaving the window: what is above it slides up and away, what is below slides down and away; coming back, the reverse
   const slideUp = useAnimatedStyle(() => ({ transform: [{ translateY: -280 * io3(seg(fly.value, 0, 0.36)) }] }));
-  const slideDown = useAnimatedStyle(() => ({ transform: [{ translateY: (H || 700) * io3(seg(fly.value, 0, 0.36)) }] }));
+  const slideDown = useAnimatedStyle(() => ({ transform: [{ translateY: ((H || 700) + padB + 40) * io3(seg(fly.value, 0, 0.36)) }] }));
   const frameFade = useAnimatedStyle(() => ({ opacity: 1 - seg(fly.value, 0.14, 0.28) }));
   const skyStyle = useAnimatedStyle(() => ({ opacity: seg(fly.value, 0.05, 0.4) }));
   const planeStyle = useAnimatedStyle(() => {
@@ -1248,8 +1262,9 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
     return { opacity: seg(f, 0.1, 0.24), transform: [{ translateX: x - (baseW * (1 - s)) / 2 }, { translateY: y - (baseH * (1 - s)) / 2 }, { rotate: `${rot}deg` }, { scale: s }] };
   });
   const headIn = useAnimatedStyle(() => ({ transform: [{ translateY: -170 * (1 - io3(seg(fly.value, 0.5, 0.86))) - 170 * io3(seg(leave.value, 0, 500)) }] }));
-  const footIn = useAnimatedStyle(() => ({ transform: [{ translateY: 160 * (1 - io3(seg(fly.value, 0.56, 0.92))) + 160 * io3(seg(leave.value, 0, 420)) }] }));
-  const trackIn = useAnimatedStyle(() => ({ transform: [{ translateY: (H || 700) * (1 - io3(seg(fly.value, 0.5, 0.94))) + (H || 700) * io3(seg(leave.value, 0, 520)) }] }));
+  const footIn = useAnimatedStyle(() => ({ transform: [{ translateY: (160 + padB) * (1 - io3(seg(fly.value, 0.56, 0.92))) + (160 + padB) * io3(seg(leave.value, 0, 420)) }] }));
+  const away = (H || 700) + padB + 80;
+  const trackIn = useAnimatedStyle(() => ({ transform: [{ translateY: away * (1 - io3(seg(fly.value, 0.5, 0.94))) + away * io3(seg(leave.value, 0, 520)) }] }));
   const trackX = useAnimatedStyle(() => ({ transform: [{ translateX: -W * track.value }] }));
   const veil = useAnimatedStyle(() => ({ opacity: seg(leave.value, smoke.total - 260, smoke.total - 60) }));
 
@@ -1309,7 +1324,8 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
         </D>
         <Lab>{[song.track.artist, `${num(song.plays)} ${song.plays === 1 ? 'flight' : 'flights'}`].filter(Boolean).join(' · ')}</Lab>
       </View>
-      <D b size={84} color={rk} style={{ lineHeight: 66, fontVariant: ['tabular-nums'] }}>
+      {/* a line as tall as the glyph, or its top is cut off; the margins take the extra height back out of the row */}
+      <D b size={84} color={rk} style={{ lineHeight: 92, marginVertical: -14 }}>
         {String(idx + 1)}
       </D>
     </View>
@@ -1343,7 +1359,7 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
         <Animated.View style={[{ flexDirection: 'row', width: W * lists.length, height: '100%' }, trackX]}>
           {lists.map((b, i) => (
             <View key={i} style={land ? { width: W, paddingLeft: W * 0.47, paddingRight: padR, flexDirection: 'row', alignItems: 'center', gap: 18 } : { width: W, paddingLeft: padL, paddingRight: padR }}>
-              <D b size={land ? 120 : 150 * u} color={ranks[i] ?? p.ink} style={{ position: 'absolute', right: padR + 2, top: land ? 0 : -30 * u, lineHeight: land ? 104 : 130 * u, opacity: 0.92 }}>
+              <D b size={land ? 120 : 150 * u} color={ranks[i] ?? p.ink} style={{ position: 'absolute', right: padR + 2, top: land ? -14 : -46 * u, lineHeight: land ? 132 : 164 * u, opacity: 0.92 }}>
                 {String(i + 1)}
               </D>
               <View style={{ width: cover + 40, marginTop: land ? 0 : 6 }}>
@@ -1356,7 +1372,7 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
                 </View>
               </View>
               <View style={land ? { flex: 1, minWidth: 0, paddingRight: 70 } : { marginTop: 30 * u + 6 }}>
-                <D b size={land ? 34 : 46 * u} lines={1} fit minScale={0.6} style={{ lineHeight: land ? 36 : 46 * u }}>
+                <D b size={land ? 34 : 46 * u} lines={land ? 2 : 1} fit minScale={0.6} style={{ lineHeight: land ? 34 : 46 * u }}>
                   {b.title}
                 </D>
                 <Lab>{`${num(b.plays)} ${b.plays === 1 ? 'flight' : 'flights'} · ${durWords(b.seconds)}`}</Lab>

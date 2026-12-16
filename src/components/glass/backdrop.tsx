@@ -156,7 +156,12 @@ export function GlassBackdropProvider({ children }: { children: React.ReactNode 
     const blurred = (sigma: number) => {
       const s = Math.round(sigma * 2) / 2;
       if (s <= 0) return image;
-      if (cache.has(s)) return cache.get(s)!;
+      if (cache.has(s)) {
+        const hit = cache.get(s)!;
+        cache.delete(s); // most recently used goes last
+        cache.set(s, hit);
+        return hit;
+      }
       let out: SkImage | null = image;
       try {
         const surf = surface(image.width(), image.height());
@@ -171,6 +176,10 @@ export function GlassBackdropProvider({ children }: { children: React.ReactNode 
         console.warn('[glass] blur', e);
       }
       cache.set(s, out);
+      // 16/12 (log: JS heap 88 → 216 MB while the Glass blur slider was dragged in Theme Studio): every slider step is a
+      // new blur size, and each one kept a full-screen copy of the background until the background itself changed.
+      // Keep the few sizes in use (cards, soft rim, dock, its edge) and let the oldest go
+      while (cache.size > 6) cache.delete(cache.keys().next().value as number);
       return out;
     };
     return { image, scale, blurred };

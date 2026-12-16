@@ -7,7 +7,7 @@ import { syncProfile } from '../data/profile';
 import { syncPosts } from '../data/social';
 import { pullAbout, pushAbout, useAboutDone } from '../data/about';
 import { AuthScreen } from './AuthScreen';
-import { OB } from './onboarding/kit';
+import { useDot } from './onboarding/kit';
 import { AboutFlow, LanguageStep, WelcomeStep } from './onboarding/Flow';
 
 // Preview of the first-run screens from the admin screen (nothing is signed in/out or saved)
@@ -28,6 +28,7 @@ type Stage = 'welcome' | 'lang' | 'auth';
 // "entered" covers the case where the session can't be saved (e.g. web without SQLite): still let them in this time.
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const session = useSession();
+  const dot = useDot();
   const aboutDone = useAboutDone();
   const [entered, setEntered] = useState(false);
   const [stage, setStage] = useState<Stage>(() => (kvGet<boolean>(INTRO_KEY) ? 'auth' : 'welcome'));
@@ -110,7 +111,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         />
       );
   } else if (checking) {
-    body = <View style={{ flex: 1, backgroundColor: OB.bg }} />;
+    body = <View style={{ flex: 1, backgroundColor: dot.bg }} />;
   } else if (ask && !aboutDone) {
     body = <AboutFlow base={fresh ? 2 : 0} onDone={() => setAsk(false)} />;
   } else {

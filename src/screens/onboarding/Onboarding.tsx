@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { kvSet } from '../../data/db';
 import { log as appLog } from '../../data/applog';
 import { useTheme } from '../../theme/ThemeProvider';
-import { OB } from './kit';
+import { useDot } from './kit';
 import { GenresStep } from './GenresStep';
 import { AboutStep } from './AboutStep';
 import { InsideStep } from './InsideStep';
@@ -19,12 +19,13 @@ import { NeedleStep } from './NeedleStep';
 export const ONBOARDED_KEY = 'zyx.onboarded';
 export const FAV_GENRES_KEY = 'zyx.favGenres';
 
-// Full-screen lilac frame shared with the sign-in screen: safe areas, a centred column on wide screens
+// Full-screen Dot frame (16/12; lilac before) shared with the sign-in screen: safe areas, a centred column on wide screens
 export function WelcomeFrame({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
+  const d = useDot();
   return (
-    <View style={{ flex: 1, backgroundColor: OB.bg }}>
-      <StatusBar style="dark" />
+    <View style={{ flex: 1, backgroundColor: d.bg }}>
+      <StatusBar style={d.dark ? 'light' : 'dark'} />
       <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: insets.top + 14, paddingBottom: Math.max(insets.bottom, 16) + 8, paddingHorizontal: 22 }}>
         {children}
       </View>

@@ -3,13 +3,75 @@
 import { EASE_IN_OUT } from '../../theme/motion';
 import { EASE_OUT } from '../../theme/motion';
 import React, { useEffect } from 'react';
-import { Pressable, StyleProp, StyleSheet, TextStyle, View, ViewStyle } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, TextStyle, useColorScheme, View, ViewStyle } from 'react-native';
 import { Text } from '../../components/T';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { CONDENSED_FONT, DISPLAY_FONT } from '../../theme/fonts';
+import { CONDENSED_FONT, DISPLAY_FONT, fontsLoaded } from '../../theme/fonts';
 
 export const OB = { bg: '#A98BF5', ink: '#111111', acc: '#D4F25A', paper: '#FFFFFF' };
+
+// 16/12 (Tyson approved the Dot mock): sign-in and the first-run steps are drawn in the Dot style, light or dark with
+// the phone. Buttons are raised, fields and choices sit in wells, and a chosen choice is a raised block inside its
+// well with a red dot. In dark mode the wells are a step lighter than the page so the depth reads.
+export type DotPal = { dark: boolean; bg: string; ink: string; t2: string; red: string; up: ViewStyle; well: ViewStyle; line: string };
+const DOT_L: DotPal = {
+  dark: false, bg: '#ECECEA', ink: '#0E0E0E', t2: '#6F6F6A', red: '#D42E24', line: 'rgba(0,0,0,0.08)',
+  up: { backgroundColor: '#FBFBFA', boxShadow: 'inset 0px 1px 0px #FFFFFF, 0px 1px 2px rgba(0,0,0,0.07), 0px 8px 16px rgba(0,0,0,0.09)' },
+  well: { backgroundColor: '#DFDFDC', boxShadow: 'inset 0px 2px 5px rgba(0,0,0,0.14), inset 0px -1px 0px rgba(255,255,255,0.9)' },
+};
+const DOT_D: DotPal = {
+  dark: true, bg: '#0A0A0A', ink: '#F2F2EE', t2: '#8C8C87', red: '#FF453A', line: 'rgba(255,255,255,0.07)',
+  up: { backgroundColor: '#242424', boxShadow: 'inset 0px 1px 0px rgba(255,255,255,0.10), 0px 0px 0px 1px rgba(0,0,0,0.6), 0px 8px 16px rgba(0,0,0,0.7)' },
+  well: { backgroundColor: '#151515', boxShadow: 'inset 0px 3px 7px #000000, inset 0px -1px 0px rgba(255,255,255,0.12)' },
+};
+export function useDot(): DotPal {
+  return useColorScheme() === 'dark' ? DOT_D : DOT_L;
+}
+// The Dot face, set by hand: these screens show before (or apart from) the app's own style
+export function dotText(size: number, bold = false): TextStyle {
+  if (!fontsLoaded()) return { fontSize: size, fontWeight: bold ? '700' : '400' };
+  const px = size * 1.18;
+  return { fontFamily: bold ? 'ZyxDot-Bold' : 'ZyxDot-Regular', fontWeight: 'normal', fontSize: px, letterSpacing: 0.2 };
+}
+// The big title of each step
+export function DotTitle({ children, size = 44, style }: { children: React.ReactNode; size?: number; style?: StyleProp<TextStyle> }) {
+  const d = useDot();
+  return (
+    <Text allowFontScaling={false} style={[dotText(size / 1.18, true), { color: d.ink, lineHeight: size * 0.98, includeFontPadding: false }, style]}>
+      {children}
+    </Text>
+  );
+}
+// One choice in a list: flat in its well while off, a raised block with a red dot once chosen
+export function DotChoice({ title, sub, lead, on, onPress, height = 58 }: { title: string; sub?: string; lead?: string; on: boolean; onPress: () => void; height?: number }) {
+  const d = useDot();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={title} style={({ pressed }) => [{ minHeight: height, borderRadius: 18, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 }, on && d.up, pressed && !on && { opacity: 0.7 }]}>
+      {!!lead && <Text style={{ color: d.t2, fontSize: 16, fontWeight: '500', width: 26 }}>{lead}</Text>}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={[dotText(16, true), { color: d.ink }]}>{title}</Text>
+        {!!sub && <Text numberOfLines={1} style={[dotText(12.5), { color: d.t2, marginTop: 1 }]}>{sub}</Text>}
+      </View>
+      {on && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: d.red }} />}
+    </Pressable>
+  );
+}
+// A raised pill button (Continue with Google, Cancel in a dialog)
+export function DotPill({ label, onPress, icon, disabled, style }: { label: string; onPress: () => void; icon?: React.ReactNode; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+  const d = useDot();
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [{ height: 54, borderRadius: 27, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18, opacity: disabled ? 0.6 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, d.up, style]}>
+      {icon}
+      <Text numberOfLines={1} style={[dotText(16, true), { color: d.ink }]}>{label}</Text>
+    </Pressable>
+  );
+}
+// A well that holds choices
+export function DotTray({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const d = useDot();
+  return <View style={[{ borderRadius: 24, borderCurve: 'continuous', padding: 6, gap: 6 }, d.well, style]}>{children}</View>;
+}
 export { EASE_OUT };
 export { EASE_IN_OUT };
 

@@ -14,7 +14,7 @@ import { kvGet, kvSet } from '../../data/db';
 
 export type GlassEngine = { half: boolean; band: boolean; perCard: boolean; dockBlur: boolean };
 const KEY = 'zyx.glassEngine';
-const OFF: GlassEngine = { half: false, band: false, perCard: false, dockBlur: false };
+const OFF: GlassEngine = { half: false, band: false, perCard: true, dockBlur: false };
 let cur: GlassEngine | null = null;
 const subs = new Set<() => void>();
 
@@ -22,7 +22,9 @@ export function getGlassEngine(): GlassEngine {
   if (!cur) {
     try {
       const saved = kvGet<Partial<GlassEngine>>(KEY) ?? {};
-      cur = { half: !!saved.half, band: !!saved.band, perCard: !!saved.perCard, dockBlur: !!saved.dockBlur };
+      // 16/12 (Tyson, "try it"): every glass draws its own canvas by default again, as in 1.3.0 (57 fps on 60 Hz
+      // Android in the field logs); the page-wide layer is only used when the switch is turned off
+      cur = { half: !!saved.half, band: !!saved.band, perCard: saved.perCard ?? true, dockBlur: !!saved.dockBlur };
     } catch {
       cur = OFF;
     }

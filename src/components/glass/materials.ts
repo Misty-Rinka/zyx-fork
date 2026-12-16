@@ -14,7 +14,8 @@ export type LensMaterial = 'ios' | 'coloros' | 'clean' | 'crystal' | 'droplet' |
 export type GlassMaterial = LensMaterial | 'liquid' | 'neon';
 // 06/12 (Tyson): the Glass type list keeps only Liquid (iOS), Frosted and Neon; the other looks live on under 'Glass for cards'
 // 09/12: + ColorOS 17 (Tyson's screenshots of its Liquid Glass), for the whole app
-export const GLASS_TYPES: GlassMaterial[] = ['liquid', 'coloros', 'frosted', 'neon'];
+// 16/12 (Tyson): Neon is hidden from the picker for now (still drawn for anyone who already chose it)
+export const GLASS_TYPES: GlassMaterial[] = ['liquid', 'coloros', 'frosted'];
 export const GLASS_MATERIALS: GlassMaterial[] = ['liquid', 'ios', 'coloros', 'clean', 'crystal', 'droplet', 'glow', 'frosted', 'smoky', 'mist', 'thin', 'neon'];
 
 export type LensRim = 'hair' | 'none' | 'glow' | 'shade' | 'gloss' | 'soft';

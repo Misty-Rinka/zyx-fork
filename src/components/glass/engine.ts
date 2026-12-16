@@ -2,10 +2,6 @@
 // field logs, on every screen).
 //  perCard:  no page-wide refraction canvas; every glass draws its own small canvas, as in 1.3.0 (the page-wide one
 //            came on 07/12, between the two releases)
-//  iosDock:  iOS, the dock and mini player are real iOS glass (see-through and refracting what is really behind)
-//            whatever the glass type; since 09/12 the ColorOS 17 type gave them a live blur with no refraction
-//  dockEdge: the see-through dock (ColorOS 17 look) also gets the bent edge band: live blur in the middle, the
-//            cushion edge refracting the app background round it (the band cannot see the content under it)
 //  dockBlur: Android 12+, the dock and mini player blur what is really behind them (glass/blurTarget.ts) Two ways to make the same picture cheaper, each on its own switch in Theme Studio so they can be
 // compared on a phone; both off = the layer draws exactly as before.
 // (A third was tried and cannot be done: keeping one lens shader per glass instead of making a new one on every frame
@@ -16,9 +12,9 @@
 import { useSyncExternalStore } from 'react';
 import { kvGet, kvSet } from '../../data/db';
 
-export type GlassEngine = { half: boolean; band: boolean; perCard: boolean; dockBlur: boolean; iosDock: boolean; dockEdge: boolean };
+export type GlassEngine = { half: boolean; band: boolean; perCard: boolean; dockBlur: boolean };
 const KEY = 'zyx.glassEngine';
-const OFF: GlassEngine = { half: false, band: false, perCard: false, dockBlur: false, iosDock: false, dockEdge: false };
+const OFF: GlassEngine = { half: false, band: false, perCard: false, dockBlur: false };
 let cur: GlassEngine | null = null;
 const subs = new Set<() => void>();
 
@@ -26,7 +22,7 @@ export function getGlassEngine(): GlassEngine {
   if (!cur) {
     try {
       const saved = kvGet<Partial<GlassEngine>>(KEY) ?? {};
-      cur = { half: !!saved.half, band: !!saved.band, perCard: !!saved.perCard, dockBlur: !!saved.dockBlur, iosDock: !!saved.iosDock, dockEdge: !!saved.dockEdge };
+      cur = { half: !!saved.half, band: !!saved.band, perCard: !!saved.perCard, dockBlur: !!saved.dockBlur };
     } catch {
       cur = OFF;
     }
@@ -47,4 +43,4 @@ const sub = (f: () => void) => {
   };
 };
 export const useGlassEngine = () => useSyncExternalStore(sub, getGlassEngine);
-export const engineName = (e: GlassEngine) => [e.perCard && 'perCard', e.half && 'half', e.band && 'band', e.dockBlur && 'dockBlur', e.iosDock && 'iosDock', e.dockEdge && 'dockEdge'].filter(Boolean).join('+') || 'off';
+export const engineName = (e: GlassEngine) => [e.perCard && 'perCard', e.half && 'half', e.band && 'band', e.dockBlur && 'dockBlur'].filter(Boolean).join('+') || 'off';

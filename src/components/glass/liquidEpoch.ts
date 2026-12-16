@@ -15,6 +15,7 @@ import { log } from '../../data/applog';
 // fade): the 'screen' counter was shared by every tab. A hidden (frozen) tab therefore saw a changed counter the moment
 // it came back and re-created all its glass right then, during the fade — and again when its own rebuild fired. Now
 // each tab has its own counter: a tab's glass is rebuilt once, after that tab has finished fading in.
+const ENABLED = false;
 let epoch = 0; // all glass
 let screenEpoch = 0; // glass in pages (outside the tabs)
 const tabEpoch: Record<string, number> = {}; // glass inside each tab
@@ -28,6 +29,9 @@ const subs = new Set<() => void>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function bumpLiquid(reason: string, delayMs = 0, scope: 'all' | 'screen' = 'all') {
+  // 16/12: the real iOS glass is gone (Glass.tsx), and every bump re-rendered every glass in the app (tab switch, page,
+  // player open / close, app return) for nothing. Kept as a no-op so the callers in App.tsx need not change.
+  if (!ENABLED) return;
   const old = timers.get(reason);
   if (old) clearTimeout(old);
   timers.set(

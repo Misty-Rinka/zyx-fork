@@ -17,7 +17,6 @@ import { skinMode } from '../theme/skin';
 import { SkinFill } from './kit/SkinFill';
 import { isLens, LENS, rimShadow, type GlassMaterial } from './glass/materials';
 import { useGlassBackdrop } from './glass/backdropContext';
-import { useLiquidEpoch } from './glass/liquidEpoch';
 import { useGlassA11y } from '../theme/a11y';
 // Skia only on iOS / Android (web has no refraction)
 const LensMod: typeof import('./glass/Lens') | null = Platform.OS === 'web' ? null : require('./glass/Lens');
@@ -49,15 +48,11 @@ export function useGlass() {
 // Liquid Glass thật của iOS (iOS 26 trở lên, cần bản app có module expo-glass-effect).
 // Không có (Android, iOS cũ, bản app cũ chưa build lại) thì dùng kính tự vẽ bên dưới.
 type LGModule = typeof import('expo-glass-effect');
-const LG: LGModule | null = (() => {
-  if (Platform.OS !== 'ios') return null;
-  try {
-    const m = require('expo-glass-effect') as LGModule;
-    return m.isLiquidGlassAvailable() && m.isGlassEffectAPIAvailable() ? m : null;
-  } catch {
-    return null;
-  }
-})();
+// 16/12 (Tyson): the real iOS glass is dropped. It drew the dock solid on his iPhone and could not be fixed from the
+// app, and it needed a rebuild after every fade (liquidEpoch.ts). The Liquid type keeps its name and is drawn with the
+// app's own ColorOS 17 glass: cards keep the look picked for them, the dock and mini player are see-through with a
+// bent edge. expo-glass-effect stays installed (native module) but is never loaded.
+const LG = null as LGModule | null;
 export const hasLiquidGlass = !!LG;
 // the raw module, for Glass Lab experiments only (null when real Liquid Glass is not available)
 export const liquidGlassModule = LG;
@@ -197,7 +192,6 @@ export function GlassFill({ sunk,
   const { theme } = useTheme();
   const noLens = useContext(NoLensCtx);
   const backdrop = useGlassBackdrop();
-  const liquidEpoch = useLiquidEpoch(chrome);
   const a11y = useGlassA11y();
   const glassRgb = forceDark ? '22,22,26' : theme.colors.glassRgb;
   const glassTint = forceDark ? 'dark' : theme.colors.glassTint;
@@ -210,11 +204,10 @@ export function GlassFill({ sunk,
   const real = Platform.OS !== 'web';
   // Which glass the dock really draws, written to the log once per change (16/12: "iOS glass on the dock" was switched
   // on and the dock looked the same; from a screenshot nobody can tell real iOS glass from the blurred fill)
-  const iosDockOn = engine.iosDock && !!LG && real && dock && !insideTarget && !forceMaterial && material !== 'liquid';
-  const dockPath = !(dock && chrome) ? '' : skinMode.id ? 'flat style fill' : theme.style === 'pop' ? 'pop fill' : a11y.reduceTransparency ? 'solid sheet (Reduce Transparency is on)' : material === 'neon' ? 'neon' : (material === 'liquid' && LG) || iosDockOn ? 'real iOS glass' : 'self-drawn (blur or lens)';
+  const dockPath = !(dock && chrome) ? '' : skinMode.id ? 'flat style fill' : theme.style === 'pop' ? 'pop fill' : a11y.reduceTransparency ? 'solid sheet (Reduce Transparency is on)' : material === 'neon' ? 'neon' : 'self-drawn';
   useEffect(() => {
-    if (dockPath) log('ui', `dock glass: ${dockPath} · type ${material} · iosDock switch ${engine.iosDock ? 'on' : 'off'} · iOS glass module ${LG ? 'present' : 'missing'} · blur ${Math.round(g.level * 100)} · radius ${Math.round(radius)} · src/components/Glass.tsx (GlassFill)`);
-  }, [dockPath, material, engine.iosDock, g.level, radius]);
+    if (dockPath) log('ui', `dock glass: ${dockPath} · type ${material} · blur ${Math.round(g.level * 100)} · radius ${Math.round(radius)} · src/components/Glass.tsx (GlassFill)`);
+  }, [dockPath, material, g.level, radius]);
   // ---- Dot / Material: one solid surface (kit/SkinFill.tsx). The dock and mini player float, the rest is raised
   if (skinMode.id && !forceMaterial) return <SkinFill radius={radius} kind={sunk ? 'dn' : dock ? 'float' : 'up'} dark={forceDark} />;
   // ---- Pop: a flat card with a thick ink outline (the hard shadow comes from glassShadow on the outer view).
@@ -282,36 +275,9 @@ export function GlassFill({ sunk,
   // Dock see-through test (06/12): with Liquid on the cards too, the dock showed only the background through itself, not
   // the cards under it (suspected iOS rule: Liquid Glass does not show other Liquid Glass under it). "cards" off keeps
   // Liquid on the dock only and draws in-page glass as Clean, to check whether the dock then sees the cards
-  // Test glass "iOS glass on the dock" (16/12, Tyson: the dock must be see-through AND refract, on any glass type):
-  // floating glass outside the pages takes the real iOS glass under the other types too, with its white rim cut off
-  // (those types have no hard highlight). Glass Lab's forced materials keep drawing what they compare
-  const iosDock = iosDockOn;
-  if ((material === 'liquid' && LG && real && (dock || theme.glass.cardsIos === true)) || (iosDock && LG)) {
-    // 16/12 (first try looked "solid, not clearer"): iOS paints even a faint tint colour thickly over its glass, and
-    // the bend of the glass lives in its outer few points. So under the test switch the glass gets no colour for
-    // "solid" (only what the Glass blur slider asks for, none at 0) and keeps its edge unless White rim is off
-    const crop = theme.glass.rim === false ? 4 : 0;
-    const tintA = iosDock ? 0.14 * g.level : 0.22 * g.level + solid * 0.08;
-    const tint = tintA > 0.004 ? `rgba(${glassRgb},${tintA.toFixed(2)})` : undefined;
-    // 09/12 ("the dock's rim is jagged"): circular corners here too. On a capsule (dock, mini player) iOS's "continuous"
-    // corner is a visibly different curve from the round end the glass draws its bright rim along, so the clip shaved
-    // the rim off round both ends: a line along the straight edges that broke up on the curves
-    return (
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, overflow: crop ? 'hidden' : 'visible' }]}>
-        <LG.GlassView
-          key={liquidEpoch}
-          pointerEvents="none"
-          glassEffectStyle="clear"
-          tintColor={tint}
-          colorScheme={dark ? 'dark' : 'light'}
-          style={[{ position: 'absolute', left: -crop, top: -crop, right: -crop, bottom: -crop, borderRadius: radius + crop, overflow: 'hidden' }, EDGE]}
-        />
-      </View>
-    );
-  }
-
   // Liquid: cards (and everything when iOS glass is unavailable) use the look picked for cards
-  const look = LENS[isLens(material) ? material : material === 'liquid' ? theme.glass.cardLook ?? 'ios' : 'glow'];
+  // Liquid: cards use the look picked for cards; the dock, mini player and other floating glass use ColorOS 17 (16/12)
+  const look = LENS[isLens(material) ? material : material === 'liquid' ? ((dock || chrome) && !forceMaterial ? 'coloros' : theme.glass.cardLook ?? 'ios') : 'glow'];
   const frost = look.frost + 6 * g.level;
   const ios = Platform.OS === 'ios';
   // ColorOS 17 on floating controls (dock, mini player, top bars and buttons), 09/12: these float over lists, and the
@@ -325,8 +291,9 @@ export function GlassFill({ sunk,
   const img = canLens && LensMod?.lensAvailable() ? backdrop.blurred(frost) : null;
   // what the bent edge band reads near the rim: the same background a few points softer (Lens.tsx)
   const softImg = img ? backdrop.blurred(frost + (look.pillow ? 6 : 5)) ?? img : null;
-  // Test glass "bent edge on the see-through dock": the live blur stays, and the cushion edge is drawn over its rim
-  const edgeOn = engine.dockEdge && seeThrough && !!look.pillow && real && lens && !noLens && theme.glass.lens !== false && !!backdrop.image && !!LensMod?.lensAvailable();
+  // Bent edge on the see-through dock: the live blur stays, and the cushion edge is drawn over its rim
+  // 16/12: on by default (Tyson picked "see-through + bent edge" for the dock once the real iOS glass was dropped)
+  const edgeOn = seeThrough && !!look.pillow && real && lens && !noLens && theme.glass.lens !== false && !!backdrop.image && !!LensMod?.lensAvailable();
   const edgeImg = edgeOn ? backdrop.blurred(frost) : null;
   const edgeSoft = edgeImg ? backdrop.blurred(frost + 6) ?? edgeImg : null;
   return (

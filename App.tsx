@@ -3,6 +3,8 @@ import { installAppLog, log, previousSession, setLogContext } from './src/data/a
 import { reportPreviousRun } from './src/data/blackbox';
 import { beginMotion, endMotion, JankMonitor, setPerfInfo, useRenderProbe, heapMB } from './src/components/JankMonitor';
 import { engineName, useGlassEngine } from './src/components/glass/engine';
+import { BlurTargetCtx, InsideBlurTargetCtx } from './src/components/glass/blurTarget';
+import { BlurTargetView } from 'expo-blur';
 import { updateCoverTint } from './src/theme/coverTint';
 import { HomeEditScreen } from './src/screens/HomeEditScreen';
 import { AppleDock } from './src/components/AppleDock';
@@ -503,27 +505,19 @@ function Root() {
   const tabEl = (id: PageTab) =>
     !visited.has(id) ? null : id === 'home' ? <HomeTab /> : id === 'search' ? <SearchTab /> : id === 'library' ? <LibraryTab /> : id === 'live' ? <LiveTab /> : <SettingsTab />;
 
-  return (
-    // Bảng thao tác (nút ... của bài hát / album) nằm trên cùng, kể cả trên Player
-    // Glass refraction: one off-screen copy of the app background that every glass samples (components/glass/backdrop.tsx)
-    <GlassBackdropProvider>
-    <ActionSheetProvider closePlayer={() => tab === 'player' && setTab(lastTab)}>
-    <View style={{ flex: 1, backgroundColor: theme.background.color }}>
-      <StatusBar barStyle={theme.colors.statusBar} />
+  // Test glass "see-through dock" (Android 12+, glass/blurTarget.ts): the background and the pages go inside one blur
+  // target, and the dock and mini player outside it blur what is behind them. Off (the default) = the tree is as before
+  const seeDock = Platform.OS === 'android' && Number(Platform.Version) >= 31 && glassEngine.dockBlur;
+  const blurRef = useRef<React.ComponentRef<typeof View>>(null);
+  const bgEl = (
+    <>
       {/* Nền chung: màu của bộ màu, ảnh/GIF hoặc video người dùng chọn */}
       <AppBackground />
       {/* Hiệu ứng nền (tuyết, lá, cá, hạt cà phê): chạy liên tục sau mọi trang, chỉ dừng khi mở Player */}
       {perf.ambient && <AmbientEffect paused={ambientOff} />}
-      {Platform.OS !== 'web' && <JankMonitor />}
-      <CoverTintSync />
-      <RoomSync />
-      <UpdateNotice />
-      <AudioModeHost />
-      <AccountDrawer />
-      <AlexMessageHost />
-      <QrScannerHost />
-      <PresenceReporter />
-      <View style={{ flex: 1 }}>
+    </>
+  );
+  const contentEl = (
         <ContentArea>
         {/* Tab hiện tại. Có trang mở chồng thì tab mờ dần đi theo vị trí trang (vuốt quay lại thì hiện lại dần),
             để trang trong suốt phía trên chỉ thấy nền chung, không thấy chữ của tab chồng lên */}
@@ -600,6 +594,35 @@ function Root() {
           );
         })}
         </ContentArea>
+  );
+  return (
+    // Bảng thao tác (nút ... của bài hát / album) nằm trên cùng, kể cả trên Player
+    // Glass refraction: one off-screen copy of the app background that every glass samples (components/glass/backdrop.tsx)
+    <BlurTargetCtx.Provider value={seeDock ? blurRef : null}>
+    <GlassBackdropProvider>
+    <ActionSheetProvider closePlayer={() => tab === 'player' && setTab(lastTab)}>
+    <View style={{ flex: 1, backgroundColor: theme.background.color }}>
+      <StatusBar barStyle={theme.colors.statusBar} />
+      {/* App background and ambient effect (bgEl above). With the see-through dock they are drawn inside the blur target instead */}
+      {!seeDock && bgEl}
+      {Platform.OS !== 'web' && <JankMonitor />}
+      <CoverTintSync />
+      <RoomSync />
+      <UpdateNotice />
+      <AudioModeHost />
+      <AccountDrawer />
+      <AlexMessageHost />
+      <QrScannerHost />
+      <PresenceReporter />
+      <View style={{ flex: 1 }}>
+        {seeDock ? (
+          <BlurTargetView ref={blurRef} style={StyleSheet.absoluteFill} collapsable={false}>
+            {bgEl}
+            <InsideBlurTargetCtx.Provider value>{contentEl}</InsideBlurTargetCtx.Provider>
+          </BlurTargetView>
+        ) : (
+          contentEl
+        )}
         <DropPreview />
         <ComposerHost />
         <DeepLinks />
@@ -638,6 +661,7 @@ function Root() {
     </View>
     </ActionSheetProvider>
     </GlassBackdropProvider>
+    </BlurTargetCtx.Provider>
   );
 }
 

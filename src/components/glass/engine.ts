@@ -1,5 +1,8 @@
-// Test switches for the refraction layer (16/12, Android glass too slow: half the frames dropped on Liquid in the
-// field logs). Two ways to make the same picture cheaper, each on its own switch in Theme Studio so they can be
+// Test switches for the glass (16/12, Android: 60 Hz phones went from ~56 fps on 1.3.0 to ~43 fps on 1.4.0 in the
+// field logs, on every screen).
+//  perCard:  no page-wide refraction canvas; every glass draws its own small canvas, as in 1.3.0 (the page-wide one
+//            came on 07/12, between the two releases)
+//  dockBlur: Android 12+, the dock and mini player blur what is really behind them (glass/blurTarget.ts) Two ways to make the same picture cheaper, each on its own switch in Theme Studio so they can be
 // compared on a phone; both off = the layer draws exactly as before.
 // (A third was tried and cannot be done: keeping one lens shader per glass instead of making a new one on every frame
 // of a scroll. The shader has to know where its glass is on screen, a uniform is the only way to tell it, and Skia
@@ -9,9 +12,9 @@
 import { useSyncExternalStore } from 'react';
 import { kvGet, kvSet } from '../../data/db';
 
-export type GlassEngine = { half: boolean; band: boolean };
+export type GlassEngine = { half: boolean; band: boolean; perCard: boolean; dockBlur: boolean };
 const KEY = 'zyx.glassEngine';
-const OFF: GlassEngine = { half: false, band: false };
+const OFF: GlassEngine = { half: false, band: false, perCard: false, dockBlur: false };
 let cur: GlassEngine | null = null;
 const subs = new Set<() => void>();
 
@@ -19,7 +22,7 @@ export function getGlassEngine(): GlassEngine {
   if (!cur) {
     try {
       const saved = kvGet<Partial<GlassEngine>>(KEY) ?? {};
-      cur = { half: !!saved.half, band: !!saved.band };
+      cur = { half: !!saved.half, band: !!saved.band, perCard: !!saved.perCard, dockBlur: !!saved.dockBlur };
     } catch {
       cur = OFF;
     }
@@ -40,4 +43,4 @@ const sub = (f: () => void) => {
   };
 };
 export const useGlassEngine = () => useSyncExternalStore(sub, getGlassEngine);
-export const engineName = (e: GlassEngine) => [e.half && 'half', e.band && 'band'].filter(Boolean).join('+') || 'off';
+export const engineName = (e: GlassEngine) => [e.perCard && 'perCard', e.half && 'half', e.band && 'band', e.dockBlur && 'dockBlur'].filter(Boolean).join('+') || 'off';

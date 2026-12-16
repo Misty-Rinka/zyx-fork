@@ -241,7 +241,8 @@ export function GlassLayer({
     fade || shift ? { opacity: fade ? fade.value : 1, transform: [{ translateX: shift ? shift.value : 0 }] } : {}
   );
 
-  if (!fx) return <>{children}</>;
+  // engine "perCard": no layer, so every glass in the page finds none and draws itself (Lens.tsx)
+  if (!fx || engine.perCard) return <>{children}</>;
   return (
     <Ctx.Provider value={ctx}>
       <Animated.View ref={ref} pointerEvents="none" style={[StyleSheet.absoluteFill, follow]} collapsable={false}>

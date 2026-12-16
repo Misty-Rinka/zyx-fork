@@ -1,6 +1,8 @@
 import React, { createContext, useContext } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { useGlassEngine } from './glass/engine';
+import { BlurTargetCtx, InsideBlurTargetCtx } from './glass/blurTarget';
 import { LinearGradient } from 'expo-linear-gradient';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
@@ -199,6 +201,9 @@ export function GlassFill({ sunk,
   const glassRgb = forceDark ? '22,22,26' : theme.colors.glassRgb;
   const glassTint = forceDark ? 'dark' : theme.colors.glassTint;
   const g = useGlass();
+  const engine = useGlassEngine();
+  const blurTarget = useContext(BlurTargetCtx);
+  const insideTarget = useContext(InsideBlurTargetCtx);
   const material: GlassMaterial = forceMaterial ?? theme.glass.material ?? 'glow';
   const dark = glassTint === 'dark';
   const real = Platform.OS !== 'web';
@@ -297,7 +302,9 @@ export function GlassFill({ sunk,
   // refraction only knows the app background — the dock looked like a solid lid. On iOS they are see-through instead:
   // the system's live blur of whatever is really behind (cheap there), kept light, under the same wash and soft rim.
   // Android keeps the refracted background (its live blur is redrawn every frame).
-  const seeThrough = !!look.pillow && (dock || chrome) && ios && real;
+  // Android 12+, Test glass "see-through dock": floating glass outside the pages blurs what is really behind it
+  const androidSee = Platform.OS === 'android' && Number(Platform.Version) >= 31 && engine.dockBlur && !!blurTarget && !insideTarget && (dock || chrome);
+  const seeThrough = (!!look.pillow && (dock || chrome) && ios && real) || androidSee;
   const canLens = real && lens && !noLens && !seeThrough && theme.glass.lens !== false && !!backdrop.image;
   const img = canLens && LensMod?.lensAvailable() ? backdrop.blurred(frost) : null;
   // what the bent edge band reads near the rim: the same background a few points softer (Lens.tsx)
@@ -309,7 +316,14 @@ export function GlassFill({ sunk,
       ) : (
         // 07/12: refraction switched off on Android (weak-phone mode) = clear glass with no live blur either (Android's
         // blur re-renders every frame); iOS keeps its blur, which the system draws cheaply
-        real && !(theme.glass.lens === false && !ios) && <BlurView intensity={seeThrough ? Math.round(10 + 16 * g.level) : Math.round(Math.min(100, (ios ? 10 : 6) + frost * 7))} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+        real && (androidSee || !(theme.glass.lens === false && !ios)) && (
+          <BlurView
+            intensity={seeThrough ? Math.round(10 + 16 * g.level) : Math.round(Math.min(100, (ios ? 10 : 6) + frost * 7))}
+            tint={dark ? 'dark' : 'light'}
+            style={StyleSheet.absoluteFill}
+            {...(androidSee ? { blurTarget, blurMethod: 'dimezisBlurViewSdk31Plus' as const, blurReductionFactor: 2 } : null)}
+          />
+        )
       )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: real ? (dark ? look.tintDark : look.tintLight) : theme.colors.surface }]} />
       {/* ColorOS 17: the sheet is a touch lighter towards the bottom */}

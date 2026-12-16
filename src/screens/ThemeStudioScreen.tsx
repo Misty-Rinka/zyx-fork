@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { FrostFill } from '../components/kit/FrostFill';
 import { hasLiquidGlass } from '../components/Glass';
 import { GLASS_MATERIALS, GLASS_TYPES, type LensMaterial } from '../components/glass/materials';
-import { ActivityIndicator, Alert, GestureResponderEvent, ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Alert, GestureResponderEvent, ScrollView, StyleSheet, useColorScheme, View, Platform } from 'react-native';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import { systemPreset, themeUsesCover, useTheme } from '../theme/ThemeProvider';
@@ -443,6 +443,10 @@ export function ThemeStudioScreen() {
         <Group label={t('studio.testGlass')} color={GROUP_COLORS.sky}>
           <Row title={t('studio.eng.half')} hint={t('studio.eng.half.hint')} right={<Toggle value={glassEngine.half} onChange={(half) => setGlassEngine({ half })} />} />
           <Row title={t('studio.eng.band')} hint={t('studio.eng.band.hint')} right={<Toggle value={glassEngine.band} onChange={(band) => setGlassEngine({ band })} />} />
+          <Row title={t('studio.eng.perCard')} hint={t('studio.eng.perCard.hint')} right={<Toggle value={glassEngine.perCard} onChange={(perCard) => setGlassEngine({ perCard })} />} />
+          {Platform.OS === 'android' && (
+            <Row title={t('studio.eng.dockBlur')} hint={t('studio.eng.dockBlur.hint')} right={<Toggle value={glassEngine.dockBlur} onChange={(dockBlur) => setGlassEngine({ dockBlur })} />} />
+          )}
         </Group>
 
         {/* Background (09/12): choosing a photo / video moved up among the themes; what stays here are its adjustments */}

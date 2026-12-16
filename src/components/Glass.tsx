@@ -286,10 +286,10 @@ export function GlassFill({ sunk,
   // Android keeps the refracted background (its live blur is redrawn every frame).
   // Android 12+, Test glass "see-through dock": floating glass outside the pages blurs what is really behind it
   const androidSee = Platform.OS === 'android' && Number(Platform.Version) >= 31 && engine.dockBlur && !!blurTarget && !insideTarget && (dock || chrome);
-  // 16/12 evening (Tyson): the see-through iOS dock is gone: its live blur smeared the scrolling cards into streaks.
-  // The dock now bends the app background like the Android one, under the same tint. Cards keep their refraction
-  // ("without it the glass looks like plastic"); they are drawn by the page's layer (engine.ts).
-  const seeThrough = androidSee;
+  // 16/12 evening (Tyson): the iOS dock is see-through again (bending only the app background made it a flat grey lid),
+  // but with a heavier live blur than before, so the cards under it melt into soft colour instead of the streaks he
+  // disliked; the cushion edge is still drawn over its rim. Cards keep their refraction, drawn by the page's layer.
+  const seeThrough = (!!look.pillow && (dock || chrome) && ios && real) || androidSee;
   const canLens = real && lens && !noLens && !seeThrough && theme.glass.lens !== false && !!backdrop.image;
   const img = canLens && LensMod?.lensAvailable() ? backdrop.blurred(frost) : null;
   // what the bent edge band reads near the rim: the same background a few points softer (Lens.tsx)
@@ -308,7 +308,7 @@ export function GlassFill({ sunk,
         // blur re-renders every frame); iOS keeps its blur, which the system draws cheaply
         real && (androidSee || !(theme.glass.lens === false && !ios)) && (
           <BlurView
-            intensity={seeThrough ? Math.round(10 + 16 * g.level) : Math.round(Math.min(100, (ios ? 10 : 6) + frost * 7))}
+            intensity={seeThrough ? (androidSee ? Math.round(10 + 16 * g.level) : Math.round(38 + 20 * g.level)) : Math.round(Math.min(100, (ios ? 10 : 6) + frost * 7))}
             tint={dark ? 'dark' : 'light'}
             style={StyleSheet.absoluteFill}
             {...(androidSee ? { blurTarget, blurMethod: 'dimezisBlurViewSdk31Plus' as const, blurReductionFactor: 2 } : null)}

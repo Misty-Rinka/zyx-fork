@@ -72,7 +72,7 @@ export function GlassLayer({
   const KK = engine.half ? 2 : 1; // the canvas is this many times smaller than the page, and stretched back
   const ename = engineName(engine);
   // the move being timed: [ms, frames, shortest frame, longest frame, ms building pictures, longest build, glasses, frames still]
-  const stat = useSharedValue<number[]>([0, 0, 1000, 0, 0, 0, 0, 0]);
+  const stat = useSharedValue<number[]>([0, 0, 1000, 0, 0, 0, 0, 0, 0, 0, 0]);
   const { width: SW, height: SH } = useWindowDimensions();
   const ref = useAnimatedRef<Animated.View>();
   const pos = useSharedValue<number[]>(new Array(LAYER_SLOTS * 4).fill(0));
@@ -132,15 +132,20 @@ export function GlassLayer({
     if (dirty.value && shown.value) {
       if (st[1] > 0 && dt > 0 && dt < 1000) {
         st[0] += dt;
-        if (dt < st[2]) st[2] = dt;
         if (dt > st[3]) st[3] = dt;
+        // the screen's own frame time is the commonest one seen (120, 90 or 60 Hz). 16/12: taking the shortest frame
+        // gave "106/192 fps, 45% dropped" on an iPhone, because one frame that arrives early is shorter than any real one
+        if (dt < 9.8) st[8] += 1;
+        else if (dt < 14) st[9] += 1;
+        else if (dt < 25) st[10] += 1;
       }
       st[1] += 1;
       st[7] = 0;
     } else if (st[1] > 0) {
       st[7] += 1;
       if (st[7] > 30) {
-        if (st[1] >= 30 && st[0] >= 500) scheduleOnRN(report, st[0], st[1], st[2], st[3], st[4], st[5], st[6], ename);
+        const base = st[8] >= st[9] && st[8] >= st[10] ? 1000 / 120 : st[9] >= st[10] ? 1000 / 90 : 1000 / 60;
+        if (st[1] >= 30 && st[0] >= 500) scheduleOnRN(report, st[0], st[1], base, st[3], st[4], st[5], st[6], ename);
         st[0] = 0;
         st[1] = 0;
         st[2] = 1000;
@@ -149,6 +154,9 @@ export function GlassLayer({
         st[5] = 0;
         st[6] = 0;
         st[7] = 0;
+        st[8] = 0;
+        st[9] = 0;
+        st[10] = 0;
       }
     }
     // 07/12 fix (glitch when switching Home ⇄ Library with refraction on): coming back from a hidden tab, every glass

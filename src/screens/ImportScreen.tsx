@@ -1,5 +1,6 @@
-// Import from Spotify (28/11): paste a public playlist / album link, ZYX looks up every song in its own catalogue and
-// builds a new playlist in the same order. Songs it can't find are listed so the user can look for them by hand.
+// Import from Spotify (28/11) or SoundCloud (16/12): paste a public playlist / album link, ZYX looks up every song in
+// its own catalogue and builds a new playlist in the same order. Songs it can't find are listed so the user can look
+// for them by hand. A YouTube Music link is copied as it is (its songs are ZYX's own catalogue).
 // Opened from the + button on the profile (Library) and from Settings
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, ScrollView, View } from 'react-native';
@@ -13,6 +14,7 @@ import { Chevron, Group, GROUP_COLORS, PageHeader, Row } from '../components/Set
 import { log } from '../data/applog';
 import { addToPlaylist, createPlaylist, setPlaylistDescription } from '../data/db';
 import { fetchSpotifyList, matchAll, type SpotifyList, type SpotifyTrack } from '../music/spotifyImport';
+import { fetchSoundCloudList, isSoundCloudLink } from '../music/soundcloudImport';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import { Tap } from '../components/Tap';
 
@@ -64,11 +66,13 @@ export function ImportScreen() {
     setStep({ s: 'reading' });
     const yt = parseYouTubeList(link);
     if (yt) return importYouTube(yt);
+    const sc = isSoundCloudLink(link);
+    const src = sc ? 'soundcloud' : 'spotify';
     let list: SpotifyList | null = null;
     try {
-      list = await fetchSpotifyList(link);
+      list = sc ? await fetchSoundCloudList(link) : await fetchSpotifyList(link);
     } catch (e) {
-      log('error', `spotify import: ${String(e)}`);
+      log('error', `${src} import: ${String(e)}`);
     }
     if (gone.current) return;
     if (!list) return setStep({ s: 'error', msg: t('import.badLink') });
@@ -78,8 +82,8 @@ export function ImportScreen() {
     const got = await matchAll(list.tracks, (done, found) => !gone.current && setStep({ s: 'matching', list: list!, done, found }), () => gone.current);
     if (gone.current) return;
     const id = createPlaylist(list.name);
-    setPlaylistDescription(id, t('import.desc'));
-    // Keep the playlist exactly as on Spotify: a song that shows up again (a real repeat, or another version that
+    setPlaylistDescription(id, t(sc ? 'import.descSC' : 'import.desc'));
+    // Keep the playlist exactly as on Spotify / SoundCloud: a song that shows up again (a real repeat, or another version that
     // matched the same ZYX song) is added again too, and listed so the user knows (29/11)
     const missing: SpotifyTrack[] = [];
     const repeats: { from: SpotifyTrack; same: string }[] = [];
@@ -93,7 +97,7 @@ export function ImportScreen() {
       addToPlaylist(id, tr);
       added++;
     });
-    log('music', `spotify import: "${list.name}" added ${added}/${got.length} (${added - repeats.length} new, ${repeats.length} repeats, ${missing.length} not found)${list.cut ? ` · Spotify stopped at ${list.cut.at}, wait ${list.cut.waitSec ?? '?'}s` : ''} in ${Math.round((Date.now() - t0) / 1000)}s`);
+    log('music', `${src} import: "${list.name}" added ${added}/${got.length} (${added - repeats.length} new, ${repeats.length} repeats, ${missing.length} not found)${list.cut ? ` · Spotify stopped at ${list.cut.at}, wait ${list.cut.waitSec ?? '?'}s` : ''} in ${Math.round((Date.now() - t0) / 1000)}s`);
     setStep({ s: 'done', list, playlistId: id, added, repeats, missing });
   };
 
@@ -187,7 +191,7 @@ export function ImportScreen() {
                   title={step.list.cut.waitSec ? t('import.cutWait', { got: step.list.cut.at, h: Math.max(1, Math.round(step.list.cut.waitSec / 3600)) }) : t('import.cut', { got: step.list.cut.at })}
                 />
               ) : (
-                step.list.tracks.length > 0 && step.list.total > step.list.tracks.length && <Row title={t('import.partial', { got: step.list.tracks.length, total: step.list.total })} />
+                step.list.tracks.length > 0 && step.list.total > step.list.tracks.length && <Row title={t(step.list.from === 'soundcloud' ? 'import.partialSC' : 'import.partial', { got: step.list.tracks.length, total: step.list.total })} />
               )}
             </Group>
             {step.repeats.length > 0 && (

@@ -13,7 +13,8 @@ import type { Song } from './ytmusic';
 export type SpotifyKind = 'playlist' | 'album';
 export type SpotifyTrack = { title: string; artists: string[]; duration: number /* seconds, 0 = unknown */ };
 // cut: Spotify stopped us after `at` songs (429). waitSec = how long it asked us to wait, when it said
-export type SpotifyList = { kind: SpotifyKind; id: string; name: string; cover?: string; tracks: SpotifyTrack[]; total: number; cut?: { at: number; waitSec?: number } };
+// from: where the list was read, when not Spotify (soundcloudImport.ts fills the same shape)
+export type SpotifyList = { from?: 'soundcloud'; kind: SpotifyKind; id: string; name: string; cover?: string; tracks: SpotifyTrack[]; total: number; cut?: { at: number; waitSec?: number } };
 
 // The desktop web player: on a phone User-Agent Spotify serves mobile-web-player, which has no fetchPlaylist query (29/11)
 const DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';

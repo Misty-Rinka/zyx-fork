@@ -274,8 +274,12 @@ export function GlassFill({ sunk,
   // Dock see-through test (06/12): with Liquid on the cards too, the dock showed only the background through itself, not
   // the cards under it (suspected iOS rule: Liquid Glass does not show other Liquid Glass under it). "cards" off keeps
   // Liquid on the dock only and draws in-page glass as Clean, to check whether the dock then sees the cards
-  if (material === 'liquid' && LG && real && (dock || theme.glass.cardsIos === true)) {
-    const crop = theme.glass.rim === false ? 4 : 0;
+  // Test glass "iOS glass on the dock" (16/12, Tyson: the dock must be see-through AND refract, on any glass type):
+  // floating glass outside the pages takes the real iOS glass under the other types too, with its white rim cut off
+  // (those types have no hard highlight). Glass Lab's forced materials keep drawing what they compare
+  const iosDock = engine.iosDock && !!LG && real && dock && !insideTarget && !forceMaterial && material !== 'liquid';
+  if ((material === 'liquid' && LG && real && (dock || theme.glass.cardsIos === true)) || (iosDock && LG)) {
+    const crop = theme.glass.rim === false || iosDock ? 4 : 0;
     const tint = g.level > 0.02 || solid > 0 ? `rgba(${glassRgb},${(0.22 * g.level + solid * 0.08).toFixed(2)})` : undefined;
     // 09/12 ("the dock's rim is jagged"): circular corners here too. On a capsule (dock, mini player) iOS's "continuous"
     // corner is a visibly different curve from the round end the glass draws its bright rim along, so the clip shaved

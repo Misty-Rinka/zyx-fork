@@ -325,6 +325,10 @@ export function GlassFill({ sunk,
   const img = canLens && LensMod?.lensAvailable() ? backdrop.blurred(frost) : null;
   // what the bent edge band reads near the rim: the same background a few points softer (Lens.tsx)
   const softImg = img ? backdrop.blurred(frost + (look.pillow ? 6 : 5)) ?? img : null;
+  // Test glass "bent edge on the see-through dock": the live blur stays, and the cushion edge is drawn over its rim
+  const edgeOn = engine.dockEdge && seeThrough && !!look.pillow && real && lens && !noLens && theme.glass.lens !== false && !!backdrop.image && !!LensMod?.lensAvailable();
+  const edgeImg = edgeOn ? backdrop.blurred(frost) : null;
+  const edgeSoft = edgeImg ? backdrop.blurred(frost + 6) ?? edgeImg : null;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, overflow: 'hidden' }]}>
       {img && softImg && Lens ? (
@@ -341,6 +345,7 @@ export function GlassFill({ sunk,
           />
         )
       )}
+      {edgeImg && edgeSoft && Lens && <Lens image={edgeImg} soft={edgeSoft} scale={backdrop.scale} radius={radius} look={look} floating edgeOnly />}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: real ? (dark ? look.tintDark : look.tintLight) : theme.colors.surface }]} />
       {/* ColorOS 17: the sheet is a touch lighter towards the bottom */}
       {look.pillow && <LinearGradient colors={['rgba(255,255,255,0)', dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.14)']} style={StyleSheet.absoluteFill} />}

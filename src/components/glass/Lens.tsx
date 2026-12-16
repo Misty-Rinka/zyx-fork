@@ -56,6 +56,8 @@ half4 main(float2 xy) {
   // 07/12 speed-up: most of a card is its flat middle, where the edge bend is zero — one texture read, no edge maths
   // (the middle only gets the slight centre zoom, if the look has one)
   if (-d >= bezel) {
+    // edge only (pillow = 2): the middle is left empty, whatever lies under this canvas shows there
+    if (pillow > 1.5) { return half4(0.0); }
     float2 o = mag > 1.0 ? -(p / max(c.x, c.y)) * (1.0 - 1.0 / mag) * 0.6 * strength : float2(0.0);
     return image.eval((at + o) * K);
   }
@@ -79,7 +81,10 @@ half4 main(float2 xy) {
     half b = image.eval((at + off * (1.0 + 0.21 * chroma)) * K).b;
     return mix(half4(r, m.g, b, 1.0), soft.eval((at + off) * K), half(w));
   }
-  return mix(image.eval((at + off) * K), soft.eval((at + off) * K), half(w));
+  half4 c0 = mix(image.eval((at + off) * K), soft.eval((at + off) * K), half(w));
+  // edge only: the bent band fades out towards the middle, so it runs into what is under it with no line
+  if (pillow > 1.5) { return c0 * half(1.0 - smoothstep(0.25, 1.0, s)); }
+  return c0;
 }`;
 
 let effect: ReturnType<typeof Skia.RuntimeEffect.Make> | undefined;
@@ -99,7 +104,9 @@ export const lensAvailable = () => !!getEffect();
 // floating: glass that floats over other content (dock, mini player, top buttons) draws its own canvas; any other glass
 // inside a tab or page hands its place to that page's GlassLayer, which draws all of them in one canvas
 // soft: the same background, blurred a few points more — what the bent band reads near the rim (see the shader)
-export function Lens({ image, soft, scale, radius, look, floating = false }: { image: SkImage; soft: SkImage; scale: number; radius: number; look: LensLook; floating?: boolean }) {
+// edgeOnly (16/12, the see-through dock): only the bent edge band is drawn and it fades towards the middle; the middle
+// stays empty so the live blur under this canvas shows. Floating glass only.
+export function Lens({ image, soft, scale, radius, look, floating = false, edgeOnly = false }: { image: SkImage; soft: SkImage; scale: number; radius: number; look: LensLook; floating?: boolean; edgeOnly?: boolean }) {
   const fx = getEffect();
   const layerCtx = useGlassLayer();
   const slotRef = useRef<number | null>(null);
@@ -234,7 +241,7 @@ export function Lens({ image, soft, scale, radius, look, floating = false }: { i
       const B = Math.max(1, bezel === 'dome' ? half : Math.min(bezel, pillow ? half * 0.7 : half));
       const r = Math.min(radius, half);
       const paint = Skia.Paint();
-      paint.setShader(fx.makeShaderWithChildren([w, h, r, x, y, B, pillow ? Math.min(strength, B) : strength, chroma, mag, scale, PEAK, pillow], [child, softChild]));
+      paint.setShader(fx.makeShaderWithChildren([w, h, r, x, y, B, pillow ? Math.min(strength, B) : strength, chroma, mag, scale, PEAK, edgeOnly && pillow ? 2 : pillow], [child, softChild]));
       cv.drawRect(Skia.XYWHRect(0, 0, w, h), paint);
     }
     return rec.finishRecordingAsPicture();

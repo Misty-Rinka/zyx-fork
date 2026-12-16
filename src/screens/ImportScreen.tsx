@@ -14,7 +14,7 @@ import { Chevron, Group, GROUP_COLORS, PageHeader, Row } from '../components/Set
 import { log } from '../data/applog';
 import { addToPlaylist, createPlaylist, setPlaylistDescription } from '../data/db';
 import { fetchSpotifyList, matchAll, type SpotifyList, type SpotifyTrack } from '../music/spotifyImport';
-import { fetchSoundCloudList, isSoundCloudLink } from '../music/soundcloudImport';
+import { fetchSoundCloudList, isSoundCloudLink, matchUpload } from '../music/soundcloudImport';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import { Tap } from '../components/Tap';
 
@@ -79,7 +79,7 @@ export function ImportScreen() {
     if (!list.tracks.length) return setStep({ s: 'error', msg: t('import.empty') });
     setStep({ s: 'matching', list, done: 0, found: 0 });
     const t0 = Date.now();
-    const got = await matchAll(list.tracks, (done, found) => !gone.current && setStep({ s: 'matching', list: list!, done, found }), () => gone.current);
+    const got = await matchAll(list.tracks, (done, found) => !gone.current && setStep({ s: 'matching', list: list!, done, found }), () => gone.current, sc ? matchUpload : undefined);
     if (gone.current) return;
     const id = createPlaylist(list.name);
     setPlaylistDescription(id, t(sc ? 'import.descSC' : 'import.desc'));

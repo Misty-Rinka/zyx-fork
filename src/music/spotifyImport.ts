@@ -478,10 +478,12 @@ export async function matchTrack(want: SpotifyTrack): Promise<Track | null> {
 }
 
 // Look up every track, a few at a time, keeping Spotify's order. onProgress(done, found)
+// matcher: how one track is looked up (SoundCloud uploads have their own, soundcloudImport.ts)
 export async function matchAll(
   tracks: SpotifyTrack[],
   onProgress: (done: number, found: number) => void,
-  cancelled: () => boolean
+  cancelled: () => boolean,
+  matcher: (want: SpotifyTrack) => Promise<Track | null> = matchTrack
 ): Promise<(Track | null)[]> {
   const out: (Track | null)[] = new Array(tracks.length).fill(null);
   let next = 0;
@@ -500,7 +502,7 @@ export async function matchAll(
   const worker = async () => {
     while (next < tracks.length && !cancelled()) {
       const i = next++;
-      out[i] = await matchTrack(tracks[i]);
+      out[i] = await matcher(tracks[i]);
       done++;
       if (out[i]) found++;
       report();

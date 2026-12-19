@@ -204,7 +204,9 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
   const sv = {
     home: { o: useSharedValue(shown === 'home' ? 1 : 0), x: useSharedValue(0) },
     search: { o: useSharedValue(shown === 'search' ? 1 : 0), x: useSharedValue(0) },
-    library: { o: useSharedValue(shown === 'library' ? 1 : 0), x: useSharedValue(0) },
+    // TEST 19/12: in Glass for all on iOS, Library starts fully opaque while parked off screen, so its views are first
+    // built under nothing see-through, as Home's are (glass inside its scroll views never drew when first built at opacity 0)
+    library: { o: useSharedValue(shown === 'library' || keepLibrary ? 1 : 0), x: useSharedValue(0) },
     settings: { o: useSharedValue(shown === 'settings' ? 1 : 0), x: useSharedValue(0) },
     live: { o: useSharedValue(shown === 'live' ? 1 : 0), x: useSharedValue(0) },
   };
@@ -254,7 +256,8 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
     for (const id of TAB_ORDER) {
       if (id === shown) continue;
       const s = sv[id];
-      if (s.o.value < 0.01) continue;
+      // a tab that is not on screen is left alone (Library may be parked fully opaque: see sv above)
+      if (s.o.value < 0.01 || !visibleRef.current.has(id)) continue;
       s.x.value = withTiming(-dir * TAB_SHIFT, TAB_OUT);
       s.o.value = withTiming(0, TAB_OUT, (done) => {
         if (done) scheduleOnRN(hide, id);

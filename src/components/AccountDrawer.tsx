@@ -10,7 +10,7 @@
 // Motion: the panel slides in on a no-bounce spring (~300 ms); the tiles fade in one after another; the Support
 // gradient drifts and a sheen passes over it (transforms only, on the UI thread). Reduce Motion: plain fades, no shimmer.
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Text } from './T';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -31,6 +31,7 @@ import { useUnreadCount } from '../data/notifications';
 import { requestTab } from '../nav/homeEvents';
 import { openMyQr } from './QrSheet';
 import { Tap } from './Tap';
+import { GlassNow, hasAppleGlass } from './Glass';
 import { RingAvatar } from './StreakAvatar';
 import { CenterMenu } from './CenterMenu';
 import { CountryPicker } from './CountryPicker';
@@ -86,23 +87,43 @@ function Shimmer({ width }: { width: number }) {
 // pages, dock, mini player) is pushed to the left by the panel's width and keeps a strip on screen with its two right
 // corners rounded; the panel follows its edge. drawerShift = how far the app is pushed, in points (UI thread).
 const drawerShift = makeMutable(0);
+const drawerDim = makeMutable(0); // 0..1, how dark the pushed app is
 const pushSubs = new Set<(on: boolean) => void>();
+// Shape (20/12, second pass): the app (screen A) keeps its rounded right corners while pushed, and the panel (screen
+// B) hugs that curve. So the panel's SURFACE is drawn here, behind the app, across the whole screen: the app's round
+// corners then reveal the panel itself. The Modal above only carries the panel's content, on a clear background.
 export function DrawerPush({ children }: { children: React.ReactNode }) {
+  const { theme } = useTheme();
   const [on, setOn] = useState(false);
   useEffect(() => {
     pushSubs.add(setOn);
     return () => void pushSubs.delete(setOn);
   }, []);
+  const dark = theme.colors.glassTint === 'dark';
+  const flat = theme.style === 'dot' || theme.style === 'material' || theme.style === 'pop';
   const moved = useAnimatedStyle(() => {
     const d = drawerShift.get();
     const r = interpolate(d, [0, 40], [0, 34], 'clamp');
     return { transform: [{ translateX: -d }], borderTopRightRadius: r, borderBottomRightRadius: r };
   });
+  const dim = useAnimatedStyle(() => ({ opacity: drawerDim.get() }));
   return (
     <View style={{ flex: 1 }}>
-      {/* what shows where the app has moved away: a copy of the app background (the panel frosts it) */}
-      {on && <PageBackdrop />}
-      <Animated.View style={[{ flex: 1, overflow: 'hidden', borderCurve: 'continuous' }, moved]}>{children}</Animated.View>
+      {on &&
+        (flat ? (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.style === 'material' ? theme.colors.surface : theme.colors.bg }]} />
+        ) : (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <PageBackdrop />
+            <BlurView flat="panel" intensity={70} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(40,44,54,0.35)' : 'rgba(255,255,255,0.35)' }]} />
+          </View>
+        ))}
+      <Animated.View style={[{ flex: 1, overflow: 'hidden', borderCurve: 'continuous' }, moved]}>
+        {children}
+        {/* the pushed app goes a little darker; inside the rounded shape, so the corners stay clean */}
+        {on && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.12)' }, dim]} />}
+      </Animated.View>
     </View>
   );
 }
@@ -141,6 +162,13 @@ export function AccountDrawer() {
     () => (live.get() ? Math.max(0, Math.min(W, W - x.get())) : 0),
     (d) => drawerShift.set(d),
   );
+  useAnimatedReaction(
+    () => (live.get() ? shade.get() : 0),
+    (v) => drawerDim.set(v),
+  );
+  // Glass for all on iOS: the tiles are Apple's glass. It is not drawn when first built under a fade, and it waited
+  // 0.38 s for its effect: here the tiles do not fade in and get their glass as they are built (20/12)
+  const apple = hasAppleGlass && Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
 
   useEffect(() => {
     const f = () => setOpen(true);
@@ -196,7 +224,6 @@ export function AccountDrawer() {
   const drag = usePanGesture({ activeOffsetX: 10, failOffsetY: [-16, 16], onUpdate, onDeactivate });
 
   const panelStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
-  const shadeStyle = useAnimatedStyle(() => ({ opacity: shade.get() }));
 
   // ---- the look of one tile in each style ----
   const R = mat ? 20 : pop ? 18 : 22;
@@ -219,7 +246,7 @@ export function AccountDrawer() {
     ? Math.max(58, Math.min(92, Math.floor((height - insets.top - insets.bottom - 24 - 60 - 48 - GAP * 4) / 3)))
     : Math.max(72, Math.min(100, Math.floor((height - insets.top - insets.bottom - (small ? 30 : 40) - 64 - 46 - 60 - 138 - GAP * 6 - 8) / 3)));
   let order = 0;
-  const fade = () => (reduced ? undefined : FadeIn.duration(220).delay(90 + order++ * 35));
+  const fade = () => (reduced || apple ? undefined : FadeIn.duration(220).delay(90 + order++ * 35));
 
   // a tile: icon at the top left, title and second line at the bottom
   const tile = (key: string, icon: Icon, label: string, sub: string, run: () => void, extra?: React.ReactNode) => (
@@ -363,7 +390,6 @@ export function AccountDrawer() {
     </Animated.View>
   );
 
-  const panelBg = mat ? theme.colors.surface : theme.colors.bg;
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => close()} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
@@ -372,14 +398,12 @@ export function AccountDrawer() {
             anywhere on screen, the strip and the left edge included */}
         <GestureDetector gesture={drag}>
         <View style={{ flex: 1 }}>
-        <Animated.View style={[StyleSheet.absoluteFill, shadeStyle]}>
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.12)' }]} />
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel={t('common.cancel')} />
-        </Animated.View>
+        {/* the dim over the app strip is drawn on the app itself (DrawerPush); here only the tap target */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel={t('common.cancel')} />
+        <GlassNow>
 
-          <Animated.View style={[styles.panel, { width: W, borderColor: pop ? popMode.ink : dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.1)' }, flat && { backgroundColor: panelBg }, panelStyle]}>
-            {!flat && <BlurView flat="panel" intensity={70} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
-            {!flat && <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(40,44,54,0.35)' : 'rgba(255,255,255,0.35)' }]} />}
+          {/* content only: the panel's surface is behind the app (DrawerPush) */}
+          <Animated.View style={[styles.panel, { width: W }, panelStyle]}>
             {land ? (
               // sideways: left = me, the two small tiles and the list; right = Collection, the tiles and Support
               <View style={{ flex: 1, flexDirection: 'row', paddingTop: insets.top + 14, paddingBottom: insets.bottom + 12, paddingLeft: 20, paddingRight: 16 + insets.right, gap: 16 }}>
@@ -407,6 +431,7 @@ export function AccountDrawer() {
               </View>
             )}
           </Animated.View>
+        </GlassNow>
         </View>
         </GestureDetector>
         <CountryPicker visible={countryOpen} onClose={() => setCountryOpen(false)} />

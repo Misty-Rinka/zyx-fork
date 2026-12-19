@@ -28,8 +28,6 @@ import { sheet } from '../components/useSongMenu';
 import { useFrame } from '../components/layout';
 import { Reorderable } from '../components/Reorderable';
 import { ReorderableScrollView } from '../components/ReorderableScrollView';
-import { GlassProbe, probeOn } from '../components/glass/GlassProbe';
-import { Gesture, GestureDetector, useManualGesture } from 'react-native-gesture-handler';
 import { ProfileFeed } from '../components/ProfileFeed';
 import { StretchyBg } from '../components/Stretchy';
 import Animated, { FadeInDown, FadeOut, useReducedMotion, useSharedValue } from 'react-native-reanimated';
@@ -265,13 +263,6 @@ export function LibraryScreen() {
   const offlineNow = useOffline();
   const onlyDl = useOnlyDownloaded() || offlineNow;
   const enter = useRotateEnter();
-  // TEMPORARY (19/12): glass probes, only in Glass for all on iOS (components/glass/GlassProbe.tsx)
-  const probes = probeOn && theme.glass.material === 'all' && theme.style === 'glass';
-  // probes 10-12 (tab level, each in a small scroll view): 10 no gesture detector, 11 under a hook-API detector exactly as
-  // ReorderableScrollView wraps Library's list (it adds a native wrapper view), 12 under a builder-API detector (no wrapper)
-  const probeHookGesture = useManualGesture({});
-  const probeBuilderGesture = useMemo(() => Gesture.Manual(), []);
-  const probeY = pad.top + HEADER_GAP + 64;
   useRenderProbe('Thư viện', { theme, landscape, t, profile, pad, width, height, library, push, onlyDl });
   useDownloads(); // tải xong / xoá bài thì vẽ lại, danh sách lọc theo trạng thái mới
   const hasDownloads = (i: Item) => {
@@ -480,7 +471,6 @@ export function LibraryScreen() {
             {(p) => (
               <>
                 <GlassFill radius={TILE_R} solid={0.5} slab press={p} sunk={dotSunk()} />
-                {probes && items.indexOf(it) === 0 && <View pointerEvents="none" style={{ position: 'absolute', right: 6, top: 16, zIndex: 5 }}><GlassProbe n={9} where="Library list, inside the first playlist tile" /></View>}
                 <CoverBox item={it} size={50} radius={TILE_R - 6} />
                 <View style={{ flex: 1, marginHorizontal: 10 }}>
                   <Text numberOfLines={1} style={[styles.tileName, { color: text }]}>{titleOf(it)}</Text>
@@ -877,7 +867,6 @@ export function LibraryScreen() {
         {/* Profile / Playlists switch (07/12); Albums and Artists moved into the filter menu of the corner pill */}
         <View style={{ paddingHorizontal: H_PAD, marginTop: 28 }}>
           <SegmentSwitch options={[t('lib.profile'), t('lib.playlists')]} index={filter === 'profile' ? 0 : 1} onChange={showSection} />
-          {probes && <View pointerEvents="none" style={{ position: 'absolute', left: H_PAD, top: -30 }}><GlassProbe n={4} where="Library list, in the switch's row" /></View>}
         </View>
 
         {/* Mục Profile: bài đăng / đăng lại / share thay cho danh sách thư viện */}
@@ -893,41 +882,16 @@ export function LibraryScreen() {
         {listControls}
         {/* Danh sách */}
         <View style={{ paddingHorizontal: H_PAD, marginTop: 16 }}>
-          {probes && <View pointerEvents="none" style={{ position: 'absolute', right: H_PAD, top: -12, zIndex: 5 }}><GlassProbe n={5} where="Library list, in the tiles' wrapper" /></View>}
           {renderItems()}
         </View>
         {!withNewTile && addRow}
         </>
         )}
-        {probes && <View pointerEvents="none" style={{ position: 'absolute', left: 16 + 64, top: probeY }}><GlassProbe n={3} where="Library list, inside the content view" /></View>}
       </Animated.View>
-      {probes && <View pointerEvents="none" style={{ position: 'absolute', left: 16 + 128, top: probeY }}><GlassProbe n={2} where="Library list, direct child of the scroll view" /></View>}
       {overlays}
     </ReorderableScrollView>
     </GlassScroll>
     <TabHeader top={pad.top + HEADER_GAP} title={t('tab.library')} y={scrollY} right={undefined} />
-    {probes && (
-      <View pointerEvents="none" style={{ position: 'absolute', left: 16, top: probeY, flexDirection: 'row', gap: 8 }}>
-        <GlassProbe n={1} where="Library, tab level" />
-      </View>
-    )}
-    {probes && (
-      <View pointerEvents="none" style={{ position: 'absolute', left: 16, top: probeY + 44, flexDirection: 'row', gap: 8 }}>
-        <Animated.ScrollView style={{ width: 56, height: 34, flexGrow: 0 }} scrollEnabled={false} showsVerticalScrollIndicator={false}>
-          <GlassProbe n={10} where="Library, tab level, in a scroll view, no gesture detector" />
-        </Animated.ScrollView>
-        <GestureDetector gesture={probeHookGesture}>
-          <Animated.ScrollView style={{ width: 56, height: 34, flexGrow: 0 }} scrollEnabled={false} showsVerticalScrollIndicator={false}>
-            <GlassProbe n={11} where="Library, tab level, in a scroll view under a hook-API gesture detector" />
-          </Animated.ScrollView>
-        </GestureDetector>
-        <GestureDetector gesture={probeBuilderGesture}>
-          <Animated.ScrollView style={{ width: 56, height: 34, flexGrow: 0 }} scrollEnabled={false} showsVerticalScrollIndicator={false}>
-            <GlassProbe n={12} where="Library, tab level, in a scroll view under a builder-API gesture detector" />
-          </Animated.ScrollView>
-        </GestureDetector>
-      </View>
-    )}
     </View>
   );
 }

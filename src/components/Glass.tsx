@@ -183,15 +183,12 @@ function PopPressFill({ press, radius, fill, ink }: { press: SharedValue<number>
 }
 
 // One Apple glass view (iOS 26+).
-// 19/12: iOS never draws a glass whose effect was first installed while something above it was nearly see-through, and
-// taking the effect off and on again later does not bring it back. A tab other than Home is built ahead while hidden
-// and then fades in, so its glass got its effect at about 2 % opacity (expo-glass-effect installs it as soon as the
-// opacity passes 0.02) — Library had no glass at all, Home (opaque at launch) was fine. The 19:00 try still gave the
-// effect 380 ms after the view was built, which for a tab built ahead is long before it is shown.
-// Now glass inside a tab gets its effect only while that tab is fully opaque (its fade value is 1): on mount if the tab
-// is already on screen, otherwise at the tab's next rebuild signal (liquidEpoch.ts fires it 60 ms after the fade ends).
-// Until then the view has NO effect. Glass in pushed pages keeps the short wait; the dock and mini player (chrome)
-// never fade and are re-created by key.
+// Glass inside a tab gets its effect only while that tab is fully opaque (its fade value is 1): on mount if the tab is
+// already opaque, otherwise at the tab's next rebuild signal (liquidEpoch.ts fires it 60 ms after the fade ends). Until
+// then the view has NO effect. Glass in pushed pages keeps a short wait; the dock and mini player (chrome) never fade
+// and are re-created by key.
+// 19/12: this alone did not bring Library's glass back. The cause was how the tab is first built (App.tsx, keepAll in
+// TabStage); this timing was part of the build in which the glass first drew and has not been tested without it.
 export function useGlassArmed(epoch: string, chrome: boolean) {
   const fade = useContext(TabFadeCtx);
   const [armed, setArmed] = useState(chrome);

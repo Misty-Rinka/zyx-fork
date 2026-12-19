@@ -196,19 +196,22 @@ function PageGlass({ children }: { children: React.ReactNode }) {
 }
 
 function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab) => React.ReactNode; pre?: PageTab | null }) {
-  // TEST 19/12 (Glass for all, iOS): Library is kept exactly as Home is — never display: none, never frozen, parked off
-  // screen while hidden. Log 19:27 vs 19:52: Apple's glass in Library drew when the tab was built on screen and did not
-  // when it had been built ahead while hidden, with the same effect timing both times
+  // Glass for all on iOS (19/12, found with numbered glass probes over nine test builds): iOS never draws Apple's glass
+  // for a view inside a scroll view if that view was FIRST built under something see-through, and nothing done later
+  // brings it back (taking the effect off and on, re-creating the view). Home was fine because it is built at launch,
+  // on screen and opaque; every other tab was built at opacity 0 and faded in, so all glass in its lists was missing
+  // (Library: tiles, switch, search field, buttons). So in this mode every tab is treated as Home is: never
+  // display: none, never frozen, parked off screen while hidden (keepLayout), and it starts at opacity 1 while parked,
+  // so its first build has nothing see-through above it. Its first showing therefore has no fade-in; later ones do.
+  // Not yet tested apart: whether "never frozen" is needed. Cost: hidden tabs stay live in this mode
   const { theme } = useTheme();
-  const keepLibrary = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
+  const keepAll = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
   const sv = {
     home: { o: useSharedValue(shown === 'home' ? 1 : 0), x: useSharedValue(0) },
-    search: { o: useSharedValue(shown === 'search' ? 1 : 0), x: useSharedValue(0) },
-    // TEST 19/12: in Glass for all on iOS, Library starts fully opaque while parked off screen, so its views are first
-    // built under nothing see-through, as Home's are (glass inside its scroll views never drew when first built at opacity 0)
-    library: { o: useSharedValue(shown === 'library' || keepLibrary ? 1 : 0), x: useSharedValue(0) },
-    settings: { o: useSharedValue(shown === 'settings' ? 1 : 0), x: useSharedValue(0) },
-    live: { o: useSharedValue(shown === 'live' ? 1 : 0), x: useSharedValue(0) },
+    search: { o: useSharedValue(shown === 'search' || keepAll ? 1 : 0), x: useSharedValue(0) },
+    library: { o: useSharedValue(shown === 'library' || keepAll ? 1 : 0), x: useSharedValue(0) },
+    settings: { o: useSharedValue(shown === 'settings' || keepAll ? 1 : 0), x: useSharedValue(0) },
+    live: { o: useSharedValue(shown === 'live' || keepAll ? 1 : 0), x: useSharedValue(0) },
   };
   // Các tab đang hiện trên màn hình (tab đích + các tab đang mờ dần)
   const [visible, setVisible] = useState<Set<PageTab>>(() => new Set([shown]));
@@ -256,7 +259,7 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
     for (const id of TAB_ORDER) {
       if (id === shown) continue;
       const s = sv[id];
-      // a tab that is not on screen is left alone (Library may be parked fully opaque: see sv above)
+      // a tab that is not on screen is left alone (in Glass for all it may be parked fully opaque: see keepAll above)
       if (s.o.value < 0.01 || !visibleRef.current.has(id)) continue;
       s.x.value = withTiming(-dir * TAB_SHIFT, TAB_OUT);
       s.o.value = withTiming(0, TAB_OUT, (done) => {
@@ -280,7 +283,7 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
         const el = render(id);
         if (!el) return null;
         return (
-          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home' || (id === 'library' && keepLibrary)}>
+          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home' || keepAll}>
             <Prof id={`tab ${id}`}>{el}</Prof>
           </TabPane>
         );

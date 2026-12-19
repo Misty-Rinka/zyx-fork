@@ -34,7 +34,7 @@ import Animated, { FadeInDown, FadeOut, useReducedMotion, useSharedValue } from 
 import { useRotateEnter } from '../components/rotateEnter';
 import { useDockCollapse } from '../components/dockCollapse';
 import { useRenderProbe } from '../components/JankMonitor';
-import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components/Glass';
+import { GlassFill, glassShadow, solidShadow, squareRadius, GlassNow } from '../components/Glass';
 import { dotSunk } from '../components/kit/pill';
 import { FrostFill } from '../components/kit/FrostFill';
 import { FeedIcon } from '../components/ZyxIcons';
@@ -1021,7 +1021,7 @@ export function LibraryScreen() {
         {listControls}
         {/* Danh sách */}
         <View style={{ paddingHorizontal: H_PAD, marginTop: 16 }}>
-          {renderItems()}
+          <GlassNow>{renderItems()}</GlassNow>
         </View>
         {!withNewTile && addRow}
         </>

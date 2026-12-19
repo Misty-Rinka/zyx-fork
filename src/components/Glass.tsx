@@ -191,6 +191,12 @@ function PopPressFill({ press, radius, fill, ink }: { press: SharedValue<number>
 // TabStage); this timing was part of the build in which the glass first drew and has not been tested without it.
 // When the pushed page a glass sits in was built (App.tsx PageGlass); null outside pushed pages
 export const PageBornCtx = createContext<{ t: number } | null>(null);
+// Glass under this gets its effect the moment it is built. Only for content that appears on a screen which is already
+// fully shown and opaque (Library's list when its filter changes): never around anything that fades in
+const GlassNowCtx = createContext(false);
+export function GlassNow({ children }: { children: React.ReactNode }) {
+  return <GlassNowCtx.Provider value>{children}</GlassNowCtx.Provider>;
+}
 export function useGlassArmed(epoch: string, chrome: boolean) {
   const fade = useContext(TabFadeCtx);
   // 19/12 (Tyson: the buttons and first rows of a playlist page jumped once after the page had slid in — why not as in
@@ -199,7 +205,10 @@ export function useGlassArmed(epoch: string, chrome: boolean) {
   // page is still off screen. Only glass built in the page's first 0.7 s: a popup or menu opened from the page later
   // fades in, and keeps the short wait below
   const born = useContext(PageBornCtx);
-  const instant = useRef(!chrome && !!born && Date.now() - born.t < 700).current;
+  // 20/12 (Tyson: going from Playlist to Album or Artist in Library, the new tiles were bare outlines for about half a
+  // second): tiles built on a tab that is already on screen waited the 0.38 s meant for tabs still fading in
+  const now = useContext(GlassNowCtx);
+  const instant = useRef(!chrome && (now || (!!born && Date.now() - born.t < 700))).current;
   const [armed, setArmed] = useState(chrome || instant);
   const first = useRef(true);
   const armedRef = useRef(chrome || instant);

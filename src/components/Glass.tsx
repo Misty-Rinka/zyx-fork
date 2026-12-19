@@ -193,11 +193,18 @@ export function useGlassArmed(epoch: string, chrome: boolean) {
   const fade = useContext(TabFadeCtx);
   const [armed, setArmed] = useState(chrome);
   const first = useRef(true);
+  const armedRef = useRef(chrome);
   useEffect(() => {
     if (chrome) return;
-    setArmed(false);
+    // TEST 19/12 (Tyson: any blink of the glass is not acceptable): a glass that has its effect keeps it, whatever the
+    // rebuild signal (launch, app back, player closed, rotation, tab, page). Tabs and the screen under a page are no
+    // longer made see-through in Glass for all (App.tsx keepAll, nav/SwipeBack.tsx FadeLayer), which is what used to
+    // make the refresh necessary. A signal now only gives the effect to a glass that is still waiting for its tab.
+    // If glass goes missing after one of those moments, that signal's refresh has to come back for it alone
+    if (armedRef.current) return;
     const id = setTimeout(() => {
       if (fade && fade.get() < 0.999) return; // tab hidden or still fading: its own rebuild signal comes when it is opaque
+      armedRef.current = true;
       setArmed(true);
     }, first.current ? 380 : 34);
     first.current = false;

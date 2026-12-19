@@ -61,7 +61,7 @@ import { CollectionScreen } from './src/screens/CollectionScreen';
 import { ArtistScreen } from './src/screens/ArtistScreen';
 import { FadeLayer, SwipeBack } from './src/nav/SwipeBack';
 import RAnimated, { cancelAnimation, Easing as REasing, FadeOut, makeMutable, SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { GlassInside } from './src/components/Glass';
+import { GlassInside, hasIosDockGlass } from './src/components/Glass';
 // one refraction canvas per tab / page (native only: the web build has no Skia lens)
 const GlassLayer: React.ComponentType<{ children: React.ReactNode; fade?: SharedValue<number>; shift?: SharedValue<number>; awake?: boolean }> =
   Platform.OS === 'web' ? ({ children }) => <>{children}</> : require('./src/components/glass/GlassLayer').GlassLayer;
@@ -210,6 +210,10 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
   const fadeInFor = useRef<PageTab | null>(shown); // the tab whose fade-in has been started (once per switch)
   // the tab is fully opaque again: now (not on a fixed timer from the tap) its Liquid Glass can be re-created
   const fadeDone = useCallback(() => bumpLiquid('tab', 60, 'screen'), []);
+  // Glass for all on iOS (19/12): Apple's glass inside Library was never drawn while the same glass on Home was. Home is
+  // the one tab never hidden with display: none and never frozen (keepLayout, parked off screen), so Library is kept the
+  // same way in that mode; iOS does not draw glass that was put inside a hidden (display: none) view
+  const appleAll = useTheme().theme.glass.material === 'all' && hasIosDockGlass;
   const startFadeIn = (id: PageTab) => {
     if (fadeInFor.current === id) return;
     fadeInFor.current = id;
@@ -272,7 +276,7 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
         const el = render(id);
         if (!el) return null;
         return (
-          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home'}>
+          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home' || (appleAll && id === 'library')}>
             <Prof id={`tab ${id}`}>{el}</Prof>
           </TabPane>
         );

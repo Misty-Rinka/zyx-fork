@@ -74,6 +74,8 @@ type LGModule = typeof import('expo-glass-effect');
 // bent edge. expo-glass-effect stays installed (native module) but is never loaded.
 const LG = null as LGModule | null;
 export const hasLiquidGlass = !!LG;
+// Apple's own glass can be drawn on this phone (iOS 26+); callers still check the Glass type (Glass for all)
+export const hasAppleGlass = !!AG;
 // the raw module, for Glass Lab experiments only (null when real Liquid Glass is not available)
 export const liquidGlassModule = LG;
 

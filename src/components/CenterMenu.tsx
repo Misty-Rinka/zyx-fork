@@ -3,7 +3,7 @@
 // comes from. The page behind blurs and dims; tap outside or a row to close. Quiet on purpose: one surface, hairlines,
 // line icons in one size, sentence-case labels.
 import React from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from './kit/Blur';
@@ -11,6 +11,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
 import { Tap } from './Tap';
+import { GlassFill, GlassNow, hasAppleGlass } from './Glass';
 
 export type CenterItem = { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; run: () => void; destructive?: boolean };
 
@@ -20,14 +21,28 @@ export function CenterMenu({ visible, title, sub, items, onClose }: { visible: b
   const dark = theme.colors.glassTint === 'dark';
   const text = dark ? '#F2F3F5' : '#15171B';
   const soft = dark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.55)';
+  // Glass for all on iOS (20/12, Tyson: this card should be Apple's glass). Apple's glass is not drawn if its first
+  // build is under something see-through, so in that mode nothing above the card fades: the window opens at once and
+  // only the dim and blur behind the card fade in; the card itself has no fade and gets its glass the moment it is built
+  const apple = hasAppleGlass && Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
   if (!visible) return null;
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
+    <Modal visible transparent animationType={apple ? 'none' : 'fade'} statusBarTranslucent onRequestClose={onClose} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
       <View style={styles.wrap}>
-        <BlurView intensity={16} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.16)' }]} />
+        <Animated.View entering={apple ? FadeIn.duration(180) : undefined} style={StyleSheet.absoluteFill}>
+          <BlurView intensity={16} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.16)' }]} />
+        </Animated.View>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('common.cancel')} />
-        <Animated.View entering={FadeIn.duration(160)} style={[styles.card, { backgroundColor: dark ? 'rgba(44,43,52,0.96)' : 'rgba(250,250,252,0.97)', borderColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }]}>
+        <Animated.View
+          entering={apple ? undefined : FadeIn.duration(160)}
+          style={[styles.card, apple ? { borderWidth: 0 } : { backgroundColor: dark ? 'rgba(44,43,52,0.96)' : 'rgba(250,250,252,0.97)', borderColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }]}
+        >
+          {apple && (
+            <GlassNow>
+              <GlassFill radius={28} solid={0.5} slab />
+            </GlassNow>
+          )}
           <Text numberOfLines={1} style={{ color: text, fontSize: 18, fontWeight: '700', textAlign: 'center' }}>{title}</Text>
           {!!sub && <Text numberOfLines={2} style={{ color: soft, fontSize: 13, textAlign: 'center', marginTop: 4 }}>{sub}</Text>}
           <View style={{ marginTop: 16, gap: 8 }}>

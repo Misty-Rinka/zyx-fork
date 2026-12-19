@@ -32,6 +32,7 @@ const TAG_MAX = 20;
 const COVER_H = 520; // the cover's crop shape, as in Library
 const cleanTag = (v: string) => v.replace(/[^a-zA-Z0-9_À-ɏḀ-ỿ]/g, '').slice(0, TAG_MAX);
 
+const SHOW_FRAMES_ROW = false;
 export function EditProfileScreen() {
   const { theme } = useTheme();
   const t = useT();
@@ -191,7 +192,8 @@ export function EditProfileScreen() {
         </ScrollView>
 
         {/* one frame = the ring of ornaments round the avatar; the two premium sets also frame the whole card */}
-        {FRAMES_ON && (
+        {/* 20/12 (Tyson): the avatar frames row is hidden on this page for now; a frame already worn stays worn */}
+        {FRAMES_ON && SHOW_FRAMES_ROW && (
         <>
         <Label k="frame.title" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripIn}>

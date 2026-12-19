@@ -1,3 +1,5 @@
+import { useTheme } from '../theme/ThemeProvider';
+import { Platform } from 'react-native';
 import { EASE_SHEET as SHEET } from '../theme/motion';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -177,7 +179,17 @@ export function FadeLayer({ value, style, pointerEvents, children }: {
   children: React.ReactNode;
 }) {
   const { width } = useScreenSize();
-  const s = useAnimatedStyle(() => ({ opacity: value.value, transform: [{ translateX: -(1 - value.value) * width * PARALLAX }] }));
+  // TEST 19/12, Glass for all on iOS ("both screens slide"): the layer under a page is never made see-through — Apple's
+  // glass inside it would stop being drawn, and bringing it back is the blink the owner does not accept. It slides
+  // fully off to the left as the page slides in from the right (and back with the finger), so the two are side by
+  // side and never over each other, above the one shared background
+  const { theme } = useTheme();
+  const slide = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
+  const s = useAnimatedStyle(() =>
+    slide
+      ? { opacity: 1, transform: [{ translateX: -(1 - value.value) * width }] }
+      : { opacity: value.value, transform: [{ translateX: -(1 - value.value) * width * PARALLAX }] }
+  );
   return (
     <Animated.View pointerEvents={pointerEvents} style={[style, s]}>
       {children}

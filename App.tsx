@@ -371,8 +371,10 @@ function Root() {
     liquidPrevTab.current = tab;
   }, [tab]);
   useEffect(() => {
-    bumpLiquid('page', 450, 'screen');
-  }, [depth]);
+    // Glass for all on iOS: the layer under a page slides away and is never see-through (nav/SwipeBack.tsx FadeLayer),
+    // so opening or closing a page needs no glass rebuild
+    if (!(Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass')) bumpLiquid('page', 450, 'screen');
+  }, [depth]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     bumpLiquid('rotate', 900);
   }, [landscape]);

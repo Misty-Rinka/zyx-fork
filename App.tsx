@@ -33,7 +33,7 @@ import { SectionScreen } from './src/screens/SectionScreen';
 import { AudioModeHost } from './src/components/AudioModeSheet';
 import { QrSheetHost } from './src/components/QrSheet';
 import { WrapHost } from './src/screens/WrapScreen';
-import { AccountDrawer } from './src/components/AccountDrawer';
+import { AccountDrawer, DrawerPush } from './src/components/AccountDrawer';
 import { QrScannerHost } from './src/components/QrScanner';
 import { PresenceReporter } from './src/components/PresenceReporter';
 import { TabId } from './src/theme/types';
@@ -675,6 +675,8 @@ function Root() {
     <View style={{ flex: 1, backgroundColor: theme.background.color }}>
       <StatusBar barStyle={theme.colors.statusBar} />
       {/* App background and ambient effect (bgEl above). With the see-through dock they are drawn inside the blur target instead */}
+      {/* everything from here to </DrawerPush> is pushed aside by the account panel (20/12) */}
+      <DrawerPush>
       {!seeDock && bgEl}
       {Platform.OS !== 'web' && <JankMonitor />}
       <CoverTintSync />
@@ -723,6 +725,7 @@ function Root() {
           <NowPlayingMemo onClose={closePlayer} />
         </PlayerTransition>
       </View>
+      </DrawerPush>
       {/* My QR code: last, so it sits over the docks and the player */}
       <QrSheetHost />
       {/* Wrap (the year in listening): opened from the foil bar on Home, covers everything */}

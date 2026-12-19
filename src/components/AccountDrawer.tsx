@@ -6,6 +6,7 @@
 //   Dot: every tile is recessed (in dark mode the wells are a step lighter than the panel so the depth shows).
 //   Pop, Material and Glass keep their own cards: Pop outlined with a hard shadow, Material tonal, Glass frosted.
 // Kept from before: fixed (no scrolling), swipe right or tap the page to close, sideways the panel splits in two.
+// 20/12: the panel pushes the app aside instead of covering it (DrawerPush below).
 // Motion: the panel slides in on a no-bounce spring (~300 ms); the tiles fade in one after another; the Support
 // gradient drifts and a sheen passes over it (transforms only, on the UI thread). Reduce Motion: plain fades, no shimmer.
 import React, { useEffect, useState } from 'react';
@@ -15,7 +16,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from './kit/Blur';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, interpolate, makeMutable, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
+import { PageBackdrop } from './AppBackground';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
@@ -80,6 +82,31 @@ function Shimmer({ width }: { width: number }) {
   );
 }
 
+// 20/12 (Tyson, "like Spotify", his sketch): the panel no longer lies over the app. The whole app (background, tabs,
+// pages, dock, mini player) is pushed to the left by the panel's width and keeps a strip on screen with its two right
+// corners rounded; the panel follows its edge. drawerShift = how far the app is pushed, in points (UI thread).
+const drawerShift = makeMutable(0);
+const pushSubs = new Set<(on: boolean) => void>();
+export function DrawerPush({ children }: { children: React.ReactNode }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    pushSubs.add(setOn);
+    return () => void pushSubs.delete(setOn);
+  }, []);
+  const moved = useAnimatedStyle(() => {
+    const d = drawerShift.get();
+    const r = interpolate(d, [0, 40], [0, 34], 'clamp');
+    return { transform: [{ translateX: -d }], borderTopRightRadius: r, borderBottomRightRadius: r };
+  });
+  return (
+    <View style={{ flex: 1 }}>
+      {/* what shows where the app has moved away: a copy of the app background (the panel frosts it) */}
+      {on && <PageBackdrop />}
+      <Animated.View style={[{ flex: 1, overflow: 'hidden', borderCurve: 'continuous' }, moved]}>{children}</Animated.View>
+    </View>
+  );
+}
+
 export function AccountDrawer() {
   const { theme, setLanguage } = useTheme();
   const country = useCountry();
@@ -109,6 +136,11 @@ export function AccountDrawer() {
   const [open, setOpen] = useState(false);
   const x = useSharedValue(W); // panel offset: W = hidden off the right edge, 0 = open
   const shade = useSharedValue(0);
+  const live = useSharedValue(0); // 1 while the panel is up: only then does the app follow it
+  useAnimatedReaction(
+    () => (live.get() ? Math.max(0, Math.min(W, W - x.get())) : 0),
+    (d) => drawerShift.set(d),
+  );
 
   useEffect(() => {
     const f = () => setOpen(true);
@@ -118,6 +150,8 @@ export function AccountDrawer() {
   useEffect(() => {
     if (!open) return;
     x.set(W);
+    live.set(1);
+    pushSubs.forEach((f) => f(true));
     if (reduced) {
       x.set(0);
       shade.set(withTiming(1, { duration: 180 }));
@@ -127,7 +161,11 @@ export function AccountDrawer() {
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const finish = () => setOpen(false);
+  const finish = () => {
+    live.set(0);
+    pushSubs.forEach((f) => f(false));
+    setOpen(false);
+  };
   const close = (velocity = 0) => {
     shade.set(withTiming(0, { duration: 200 }));
     if (reduced) {
@@ -330,19 +368,18 @@ export function AccountDrawer() {
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => close()} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
       <GestureHandlerRootView style={{ flex: 1 }}>
-        {/* the page behind: blurred and dimmed; tap to close (the blur's strength never animates, only its opacity) */}
+        {/* the strip of the app left on screen: lightly dimmed, not blurred; tap to close. The swipe to the right works
+            anywhere on screen, the strip and the left edge included */}
+        <GestureDetector gesture={drag}>
+        <View style={{ flex: 1 }}>
         <Animated.View style={[StyleSheet.absoluteFill, shadeStyle]}>
-          <BlurView intensity={18} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.12)' }]} />
           <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel={t('common.cancel')} />
         </Animated.View>
 
-        <GestureDetector gesture={drag}>
-          <Animated.View style={[styles.panel, { width: W, borderColor: pop ? popMode.ink : dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.1)' }, pop && { borderLeftWidth: 2 }, flat && { backgroundColor: panelBg }, panelStyle]}>
+          <Animated.View style={[styles.panel, { width: W, borderColor: pop ? popMode.ink : dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.1)' }, flat && { backgroundColor: panelBg }, panelStyle]}>
             {!flat && <BlurView flat="panel" intensity={70} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
             {!flat && <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(40,44,54,0.35)' : 'rgba(255,255,255,0.35)' }]} />}
-            {/* a small handle on the left edge: the panel closes with a swipe to the right (no ✕, 08/12) */}
-            <View style={[styles.handle, { backgroundColor: dark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.18)' }]} />
             {land ? (
               // sideways: left = me, the two small tiles and the list; right = Collection, the tiles and Support
               <View style={{ flex: 1, flexDirection: 'row', paddingTop: insets.top + 14, paddingBottom: insets.bottom + 12, paddingLeft: 20, paddingRight: 16 + insets.right, gap: 16 }}>
@@ -370,6 +407,7 @@ export function AccountDrawer() {
               </View>
             )}
           </Animated.View>
+        </View>
         </GestureDetector>
         <CountryPicker visible={countryOpen} onClose={() => setCountryOpen(false)} />
         <CenterMenu
@@ -384,8 +422,8 @@ export function AccountDrawer() {
 }
 
 const styles = StyleSheet.create({
-  panel: { position: 'absolute', top: 0, bottom: 0, right: 0, borderTopLeftRadius: 34, borderBottomLeftRadius: 34, borderCurve: 'continuous', borderLeftWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  handle: { position: 'absolute', left: 7, top: '50%', marginTop: -22, width: 4, height: 44, borderRadius: 2 },
+  // straight left edge, no line: the rounded edge now belongs to the app strip beside it (20/12)
+  panel: { position: 'absolute', top: 0, bottom: 0, right: 0, overflow: 'hidden' },
   me: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tile: { borderCurve: 'continuous', padding: 14, justifyContent: 'space-between' },
   mini: { height: 46, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12 },

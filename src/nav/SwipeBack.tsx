@@ -139,7 +139,14 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     onDeactivate,
   });
 
-  const pageStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  // Glass for all on iOS (20/12, Tyson: open a page and come back with a fade, not a slide). Nothing is made see-through
+  // (Apple's glass would stop being drawn): the screen underneath first fades into the shared background under its own
+  // background copy (FadeLayer below), then this page, which waits off screen until half way, fades in from under a
+  // background copy of its own. The swipe from the left edge runs the same two halves backwards, with the finger
+  const { theme } = useTheme();
+  const veiled = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
+  const pageStyle = useAnimatedStyle(() => ({ transform: [{ translateX: veiled ? (x.value > w.value * 0.5 ? w.value : 0) : x.value }] }));
+  const pageVeil = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, (2 * x.value) / Math.max(1, w.value))) }));
   // Nền đứng yên: trang dịch sang phải bao nhiêu thì lớp nền bên trong dịch ngược lại bấy nhiêu
   const coverStyle = useAnimatedStyle(() => ({ opacity: cover.value, transform: [{ translateX: -x.value }] }));
   // Bóng mép trái chỉ hiện khi trang đang trượt (màn hình ngang có chừa tai thỏ bên trái → nếu luôn hiện sẽ thành một lằn tối)
@@ -152,16 +159,23 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
           <GestureDetector gesture={pan}>
             <Animated.View style={[StyleSheet.absoluteFill, pageStyle]}>
               {/* Bóng mềm ngay bên trái mép trang (chỉ thấy khi trang đã trượt sang phải) */}
-              <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, left: -SHADOW_W, width: SHADOW_W }, shadowStyle]}>
+              {!veiled && <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, left: -SHADOW_W, width: SHADOW_W }, shadowStyle]}>
                 <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.16)']} style={StyleSheet.absoluteFill} />
-              </Animated.View>
+              </Animated.View>}
               {/* Trong lúc trượt: phủ một bản sao nền chung (đứng yên, cắt theo khung trang) để che tab / trang phía dưới */}
-              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-                <Animated.View style={[StyleSheet.absoluteFill, coverStyle]}>
-                  <PageBackdrop live={live} />
-                </Animated.View>
-              </View>
+              {!veiled && (
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+                  <Animated.View style={[StyleSheet.absoluteFill, coverStyle]}>
+                    <PageBackdrop live={live} />
+                  </Animated.View>
+                </View>
+              )}
               {children}
+              {veiled && (
+                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, pageVeil]}>
+                  <PageBackdrop />
+                </Animated.View>
+              )}
             </Animated.View>
           </GestureDetector>
         </EnteredContext.Provider>
@@ -179,19 +193,17 @@ export function FadeLayer({ value, style, pointerEvents, children }: {
   children: React.ReactNode;
 }) {
   const { width } = useScreenSize();
-  // Glass for all on iOS (19/12): the layer under a page is never made see-through itself — Apple's glass inside it
-  // would stop being drawn, and bringing it back showed as a blink the owner does not accept. It keeps its full
-  // opacity, and a copy of the app background laid OVER it (a sibling above its content, not a parent) fades in as
-  // the page opens and out again with the finger on the way back. To the eye this is the old fade into the shared
-  // background; the copy is always mounted so its picture is loaded before it is needed
+  // Glass for all on iOS: the layer under a page is never made see-through itself (Apple's glass inside it would stop
+  // being drawn). It keeps its full opacity and place, and a copy of the app background laid OVER it (a sibling above
+  // its content) fades in during the first half of the page's opening and out during the second half of the way back
+  // (the other half belongs to the page: see SwipeBack). The copy is always mounted so its picture is loaded in time
   const { theme } = useTheme();
   const veiled = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
   const s = useAnimatedStyle(() => ({
     opacity: veiled ? 1 : value.value,
-    transform: [{ translateX: -(1 - value.value) * width * PARALLAX }],
+    transform: [{ translateX: veiled ? 0 : -(1 - value.value) * width * PARALLAX }],
   }));
-  // the copy stays where the shared background is: it undoes the layer's own small sideways shift
-  const veil = useAnimatedStyle(() => ({ opacity: 1 - value.value, transform: [{ translateX: (1 - value.value) * width * PARALLAX }] }));
+  const veil = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.max(0, (value.value - 0.5) * 2)) }));
   return (
     <Animated.View pointerEvents={pointerEvents} style={[style, s]}>
       {children}

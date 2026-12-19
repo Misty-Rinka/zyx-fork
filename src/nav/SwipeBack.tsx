@@ -179,20 +179,27 @@ export function FadeLayer({ value, style, pointerEvents, children }: {
   children: React.ReactNode;
 }) {
   const { width } = useScreenSize();
-  // TEST 19/12, Glass for all on iOS ("both screens slide"): the layer under a page is never made see-through — Apple's
-  // glass inside it would stop being drawn, and bringing it back is the blink the owner does not accept. It slides
-  // fully off to the left as the page slides in from the right (and back with the finger), so the two are side by
-  // side and never over each other, above the one shared background
+  // Glass for all on iOS (19/12): the layer under a page is never made see-through itself — Apple's glass inside it
+  // would stop being drawn, and bringing it back showed as a blink the owner does not accept. It keeps its full
+  // opacity, and a copy of the app background laid OVER it (a sibling above its content, not a parent) fades in as
+  // the page opens and out again with the finger on the way back. To the eye this is the old fade into the shared
+  // background; the copy is always mounted so its picture is loaded before it is needed
   const { theme } = useTheme();
-  const slide = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
-  const s = useAnimatedStyle(() =>
-    slide
-      ? { opacity: 1, transform: [{ translateX: -(1 - value.value) * width }] }
-      : { opacity: value.value, transform: [{ translateX: -(1 - value.value) * width * PARALLAX }] }
-  );
+  const veiled = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
+  const s = useAnimatedStyle(() => ({
+    opacity: veiled ? 1 : value.value,
+    transform: [{ translateX: -(1 - value.value) * width * PARALLAX }],
+  }));
+  // the copy stays where the shared background is: it undoes the layer's own small sideways shift
+  const veil = useAnimatedStyle(() => ({ opacity: 1 - value.value, transform: [{ translateX: (1 - value.value) * width * PARALLAX }] }));
   return (
     <Animated.View pointerEvents={pointerEvents} style={[style, s]}>
       {children}
+      {veiled && (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, veil]}>
+          <PageBackdrop />
+        </Animated.View>
+      )}
     </Animated.View>
   );
 }

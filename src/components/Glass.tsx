@@ -193,11 +193,25 @@ export function useGlassArmed(epoch: string, chrome: boolean) {
   const fade = useContext(TabFadeCtx);
   const [armed, setArmed] = useState(chrome);
   const first = useRef(true);
+  const armedRef = useRef(chrome);
+  const lastAll = useRef(epoch.split('.')[0]);
   useEffect(() => {
     if (chrome) return;
-    setArmed(false);
+    // 19/12 (Tyson: the glass blinked once on every return to Home or Library): the effect used to be taken off and put
+    // back at EVERY rebuild signal. A tab switch or page push / pop only changes the part after the dot: a glass that
+    // already has its effect keeps it then, and one that is still waiting for its tab gets it. The effect is still
+    // taken off and put back when the first part changes (player closed, app back, rotation, launch)
+    const all = epoch.split('.')[0];
+    const everything = all !== lastAll.current;
+    lastAll.current = all;
+    if (armedRef.current && !everything) return;
+    if (armedRef.current) {
+      armedRef.current = false;
+      setArmed(false);
+    }
     const id = setTimeout(() => {
       if (fade && fade.get() < 0.999) return; // tab hidden or still fading: its own rebuild signal comes when it is opaque
+      armedRef.current = true;
       setArmed(true);
     }, first.current ? 380 : 34);
     first.current = false;

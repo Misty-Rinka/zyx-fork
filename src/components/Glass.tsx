@@ -2,7 +2,8 @@ import React, { createContext, useContext, useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useGlassEngine } from './glass/engine';
-import { log } from '../data/applog';
+import { getLogContext, log } from '../data/applog';
+let probeLogs = 0; // TEMPORARY (19/12), see the Apple glass branch in GlassFill
 import { BlurTargetCtx, InsideBlurTargetCtx } from './glass/blurTarget';
 import { LinearGradient } from 'expo-linear-gradient';
 import RNMaskedView from '@react-native-masked-view/masked-view';
@@ -282,6 +283,10 @@ export function GlassFill({ sunk,
         glassEffectStyle={g.level > 0.5 ? 'regular' : 'clear'}
         tintColor={tint}
         colorScheme={dark ? 'dark' : 'light'}
+        // TEMPORARY (19/12): the first sizes of in-page Apple glass go to the log (a 0x0 glass has nothing to draw)
+        onLayout={chrome ? undefined : (e) => {
+          if (probeLogs++ < 40) log('ui', `apple glass in page: laid out ${Math.round(e.nativeEvent.layout.width)}x${Math.round(e.nativeEvent.layout.height)} · key ${liquidEpoch} · radius ${Math.round(radius)} · ${getLogContext() || '?'} · src/components/Glass.tsx (GlassFill)`);
+        }}
         style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
       />
     );

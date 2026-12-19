@@ -217,10 +217,12 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
   const [visible, setVisible] = useState<Set<PageTab>>(() => new Set([shown]));
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
-  const fadeInFor = useRef<PageTab | null>(shown); // the tab whose fade-in has been started (once per switch)
+  const fadeInFor = useRef<PageTab | null>(shown);
+  const shownOnce = useRef(new Set<PageTab>([shown])); // tabs that have been on screen (Glass for all: see the tab switch) // the tab whose fade-in has been started (once per switch)
   // the tab is fully opaque again: now (not on a fixed timer from the tap) its Liquid Glass can be re-created
   const fadeDone = useCallback(() => bumpLiquid('tab', 60, 'screen'), []);
   const startFadeIn = (id: PageTab) => {
+    if (keepAll) return; // Glass for all on iOS: tabs never fade (see the tab switch below)
     if (fadeInFor.current === id) return;
     fadeInFor.current = id;
     sv[id].o.value = withTiming(1, TAB_IN, (done) => {
@@ -245,6 +247,24 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
     const from = prev.current;
     prev.current = shown;
     if (from === shown) return;
+    // Glass for all on iOS (19/12): tabs switch at once, with no cross-fade. Apple's glass does not survive its tab going
+    // see-through: after each fade the effect had to be taken off and put back, which the owner saw as one blink of all
+    // the glass on every return to Home or Library; leaving the effect on lost the glass (Library, 21:44). With no fade
+    // nothing is ever see-through above the glass, so a tab switch sends no rebuild signal at all — except the first
+    // time a tab is shown, when its glass (given its effect while parked off screen) is refreshed once on screen
+    if (keepAll) {
+      for (const id of TAB_ORDER) {
+        cancelAnimation(sv[id].o);
+        sv[id].o.value = 1;
+        sv[id].x.value = 0;
+      }
+      setVisible(new Set([shown]));
+      if (!shownOnce.current.has(shown)) {
+        shownOnce.current.add(shown);
+        bumpLiquid('tab', 60, 'screen');
+      }
+      return;
+    }
     const dir = Math.sign(TAB_ORDER.indexOf(shown) - TAB_ORDER.indexOf(from)) || 1;
     // Tab mới: đang ẩn hẳn thì đặt ở bên phía nó đi vào; đang mờ dở thì chạy tiếp từ chỗ đó
     const t = sv[shown];
@@ -345,7 +365,8 @@ function Root() {
       // the dock stays put on a tab switch: only the new tab's glass is rebuilt, and only once its fade-in has ended
       // (TabStage calls bumpLiquid('tab', 60) then, replacing this timer). This long delay is only a safety net
       setLiquidTab(tab);
-      bumpLiquid('tab', 900, 'screen');
+      // Glass for all on iOS: tabs do not fade, so a tab switch needs no rebuild (TabStage sends one the first time a tab is shown)
+      if (!(Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass')) bumpLiquid('tab', 900, 'screen');
     }
     liquidPrevTab.current = tab;
   }, [tab]);

@@ -1,7 +1,7 @@
-// Edit profile (09/12, Tyson's redesign "like Discord", approved mock): a page, not a sheet. On top the profile card
-// exactly as Library shows it (cover, avatar, frame, card frame) so every change below is seen on the real thing; then
-// the name, the cover image, the profile photo, the frame and the streak ring. Pictures, frame and ring apply at once;
-// the name is saved with Save (the Name#tag pair must be free).
+// Edit profile: a page, not a sheet. Layout of 20/12 (Tyson's approved mock): Library's own header on top (cover, avatar,
+// name) where a tap on a picture changes or removes it, one glass block with the text fields, then the streak rings.
+// Pictures and ring apply at once; the name is saved with Save (the Name#tag pair must be free). The dock and mini
+// player are hidden while this page is on top (App.tsx).
 // Not here yet: the Workshop (shared banners / avatars) and ready-made colour banners — both need new data on the server.
 // Look (unslop pass): one accent for "selected", hairlines, weights up to 700, spacing on the 4 pt grid.
 import { FrostFill } from '../components/kit/FrostFill';
@@ -18,21 +18,21 @@ import { useFrame as useScreen } from '../components/layout';
 import { GlassFill, glassShadow } from '../components/Glass';
 import { Tap } from '../components/Tap';
 import { RingAvatar } from '../components/StreakAvatar';
-import { ProfileHeroCard } from '../components/kit/ProfileHeroCard';
+import { AvatarFrame } from '../components/AvatarFrame';
 import { CoverCropper } from '../components/CoverCropper';
 import { CenterMenu } from '../components/CenterMenu';
 import { holdPortrait, releasePortrait } from '../data/images';
 import { changeUsername, cleanUsername, currentAccount, USERNAME_RE } from '../data/auth';
 import { checkNameTag, pickProfileImage, removeProfileImage, saveCroppedCover, updateProfile, useProfile, type ImageSlot, type PickedImage } from '../data/profile';
 import { BORDERS, useStreak, wearBorder } from '../data/streak';
-import { FRAMES_ON, hasCardFrame, ownedFrames, useFrame, wearFrame } from '../data/frames';
+import { useFrame } from '../data/frames';
 
 const NAME_MAX = 24;
 const TAG_MAX = 20;
 const COVER_H = 520; // the cover's crop shape, as in Library
 const cleanTag = (v: string) => v.replace(/[^a-zA-Z0-9_À-ɏḀ-ỿ]/g, '').slice(0, TAG_MAX);
 
-const SHOW_FRAMES_ROW = false;
+const COVER2_H = 150; // Library's new header (20/12)
 export function EditProfileScreen() {
   const { theme } = useTheme();
   const t = useT();
@@ -43,11 +43,10 @@ export function EditProfileScreen() {
   const profile = useProfile();
   const streak = useStreak();
   const frame = useFrame();
-  const { text, textSecondary, accent, accentText, onAccent } = theme.colors;
+  const { text, textSecondary, accent, onAccent } = theme.colors;
   const dark = theme.colors.glassTint === 'dark';
   const initial = profile.name.slice(0, 1).toUpperCase();
   const line = dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.1)';
-  const tileBg = dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
 
   // ---- name
   const [name, setName] = useState(profile.name);
@@ -102,20 +101,11 @@ export function EditProfileScreen() {
         else if (r === 'failed') Alert.alert(t(slot === 'avatar' ? 'profile.avatar' : 'profile.cover'), t('profile.failed'));
       });
 
-  const selected = { borderColor: accent, borderWidth: 2 };
   const check = (
     <View style={[styles.check, { backgroundColor: accent, borderColor: theme.colors.bg }]}>
       <Ionicons name="checkmark" size={13} color={onAccent} />
     </View>
   );
-  const Label = ({ k, right }: { k: StringKey; right?: string }) => (
-    <View style={styles.label}>
-      <Text style={{ color: text, fontSize: 16, fontWeight: '700' }}>{t(k)}</Text>
-      {!!right && <Text style={{ color: textSecondary, fontSize: 13 }}>{right}</Text>}
-    </View>
-  );
-  const frames = [null, ...ownedFrames()];
-
   return (
     <>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: pad.top + 8, paddingBottom: pad.bottom + pad.endPadding + 24, paddingHorizontal: 16 }}>
@@ -130,108 +120,97 @@ export function EditProfileScreen() {
           </Tap>
         </View>
 
-        {/* the card as Library shows it; a card frame spills past its edges, so it gets room above and below */}
-        <View pointerEvents="none" style={{ marginTop: hasCardFrame(frame) ? 44 : 12, marginBottom: hasCardFrame(frame) ? 48 : 8 }}>
-          <ProfileHeroCard cover={profile.cover} wall={profile.wallColor} avatar={profile.avatar} avatarColor={profile.avatarColor} name={n || profile.name} tag={tag || profile.tag} stats={[]} rounds={[]} frame={frame} />
-        </View>
-
-        <Label k="profile.displayName" right={`${n.length} / ${NAME_MAX}`} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={[styles.field, { flex: 3, borderColor: line, backgroundColor: tileBg }]}>
-            <TextInput value={name} onChangeText={(v) => setName(v.slice(0, NAME_MAX))} maxLength={NAME_MAX} placeholder={t('profile.displayName')} placeholderTextColor={textSecondary} returnKeyType="done" onSubmitEditing={save} style={{ flex: 1, color: text, fontSize: 17, fontWeight: '600' }} />
-          </View>
-          <View style={[styles.field, { flex: 2, borderColor: line, backgroundColor: tileBg }]}>
-            <Text style={{ color: textSecondary, fontSize: 17, fontWeight: '600' }}>#</Text>
-            <TextInput value={tag} onChangeText={(v) => setTag(cleanTag(v))} maxLength={TAG_MAX} autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={save} style={{ flex: 1, color: text, fontSize: 17, fontWeight: '600' }} />
-          </View>
-        </View>
-
-        {acc && (
-          <>
-            <Label k="profile.code" right={`${code.length} / 20`} />
-            <View style={[styles.field, { borderColor: line, backgroundColor: tileBg }]}>
-              <Text style={{ color: textSecondary, fontSize: 17, fontWeight: '600' }}>zyx/</Text>
-              <TextInput value={code} onChangeText={(v) => setCode(cleanUsername(v))} maxLength={20} autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={save} style={{ flex: 1, color: text, fontSize: 17, fontWeight: '600' }} />
-            </View>
-            <Text style={{ color: textSecondary, fontSize: 12.5, marginTop: 6, marginHorizontal: 4 }}>{t('profile.codeHint')}</Text>
-          </>
-        )}
-
-        <Label k="profile.cover" />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripIn}>
-          <Tap kind="button" radius={16} onPress={() => setMenu('cover')} accessibilityLabel={t('profile.addCover')} style={[styles.banner, styles.add, { borderColor: line, backgroundColor: tileBg }]}>
-            <Ionicons name="add" size={26} color={text} />
+        {/* 20/12 (Tyson's approved mock): the header is Library's own (cover, avatar over its lower left, name beside it)
+            and the pictures are changed right on it; the two picture rows that used to sit below are gone */}
+        <View style={{ marginTop: 12 }}>
+          <Tap kind="card" radius={28} onPress={() => setMenu('cover')} accessibilityLabel={t('profile.addCover')} style={{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: profile.wallColor }}>
+            {!!profile.cover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
           </Tap>
-          {!!profile.cover && (
-            <View style={[styles.banner, selected]}>
-              <Image source={{ uri: profile.cover }} resizeMode="cover" style={[StyleSheet.absoluteFill, { borderRadius: 14 }]} />
-              {check}
-            </View>
-          )}
-          {!!profile.cover && (
-            <Tap kind="button" radius={16} onPress={() => removeProfileImage('cover')} accessibilityLabel={t('profile.remove')} style={[styles.banner, styles.add, { borderStyle: 'solid', borderColor: line, backgroundColor: tileBg }]}>
-              <Ionicons name="trash-outline" size={20} color={textSecondary} />
-            </Tap>
-          )}
-        </ScrollView>
-
-        <Label k="profile.avatar" />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripIn}>
-          <Tap kind="button" radius={32} onPress={() => setMenu('avatar')} accessibilityLabel={t('profile.addAvatar')} style={[styles.round, styles.add, { borderColor: line, backgroundColor: tileBg }]}>
-            <Ionicons name="add" size={24} color={text} />
-          </Tap>
-          <View style={[styles.round, selected, { backgroundColor: profile.avatarColor }]}>
-            {profile.avatar ? <Image source={{ uri: profile.avatar }} style={[StyleSheet.absoluteFill, { borderRadius: 32 }]} /> : <Text style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '700' }}>{initial}</Text>}
-            {check}
+          <View pointerEvents="none" style={[styles.cam, { right: 12, top: 12, width: 40, height: 40, borderRadius: 20 }]}>
+            <GlassFill radius={20} solid={0.5} slab />
+            <Ionicons name="camera-outline" size={19} color={text} />
           </View>
-          {!!profile.avatar && (
-            <Tap kind="button" radius={32} onPress={() => removeProfileImage('avatar')} accessibilityLabel={t('profile.remove')} style={[styles.round, styles.add, { borderStyle: 'solid', borderColor: line, backgroundColor: tileBg }]}>
-              <Ionicons name="trash-outline" size={20} color={textSecondary} />
-            </Tap>
-          )}
-        </ScrollView>
-
-        {/* one frame = the ring of ornaments round the avatar; the two premium sets also frame the whole card */}
-        {/* 20/12 (Tyson): the avatar frames row is hidden on this page for now; a frame already worn stays worn */}
-        {FRAMES_ON && SHOW_FRAMES_ROW && (
-        <>
-        <Label k="frame.title" />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripIn}>
-          {frames.map((id) => {
-            const on = frame === id;
-            return (
-              <View key={id ?? 'none'} style={{ alignItems: 'center' }}>
-                <Tap kind="button" radius={20} onPress={() => wearFrame(id)} accessibilityLabel={id ? t(`frame.${id}` as StringKey) : t('alex.acc.none')} accessibilityState={{ selected: on }} style={[styles.frame, { borderColor: line, backgroundColor: tileBg }, on && selected]}>
-                  <RingAvatar size={56} ring={null} frame={id} animated={on} uri={profile.avatar} color={profile.avatarColor} initial={initial} />
-                  {on && check}
-                </Tap>
-                <Text numberOfLines={1} style={[styles.cap, { color: on ? text : textSecondary }]}>{id ? t(`frame.${id}` as StringKey) : t('alex.acc.none')}</Text>
-                <Text style={{ color: accentText, fontSize: 11, height: 14 }}>{hasCardFrame(id) ? t('profile.withCard') : ''}</Text>
+          <Tap kind="button" radius={48} onPress={() => setMenu('avatar')} accessibilityLabel={t('profile.addAvatar')} style={{ position: 'absolute', left: 24, top: COVER2_H - 62, width: 96, height: 96 }}>
+            <View style={[styles.avatar, { backgroundColor: profile.avatarColor }, frame ? { borderWidth: 0 } : null]}>
+              <View style={[StyleSheet.absoluteFill, { borderRadius: 48, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }]}>
+                {profile.avatar ? <Image source={{ uri: profile.avatar }} resizeMode="cover" style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#FFFFFF', fontSize: 36, fontWeight: '800' }}>{initial}</Text>}
               </View>
-            );
-          })}
-        </ScrollView>
-        </>
-        )}
+              {frame && (
+                <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: 96, height: 96 }}>
+                  <AvatarFrame id={frame} size={96} animated />
+                </View>
+              )}
+            </View>
+          </Tap>
+          <View pointerEvents="none" style={[styles.cam, { left: 24 + 64, top: COVER2_H - 62 + 64, width: 34, height: 34, borderRadius: 17 }]}>
+            <GlassFill radius={17} solid={0.5} slab />
+            <Ionicons name="camera-outline" size={16} color={text} />
+          </View>
+          <View style={{ minHeight: 44, marginTop: 8, paddingLeft: 24 + 96 + 12, justifyContent: 'center' }}>
+            <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '800' }}>
+              {n || profile.name} <Text style={{ color: textSecondary, fontSize: 20, fontWeight: '800' }}>#{tag || profile.tag}</Text>
+            </Text>
+            {!!acc && <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12, marginTop: 2 }}>zyx/{code}</Text>}
+          </View>
+        </View>
 
-        <Label k="profile.ring" />
+        {/* one glass block holds every text field */}
+        <View style={styles.group}>
+          <GlassFill radius={22} solid={0.5} slab />
+          <View style={{ flexDirection: 'row' }}>
+            <View style={[styles.cell, { flex: 1 }]}>
+              <View style={styles.cellTop}>
+                <Text style={{ color: textSecondary, fontSize: 12 }}>{t('profile.displayName')}</Text>
+                <Text style={{ color: textSecondary, fontSize: 12 }}>{`${n.length} / ${NAME_MAX}`}</Text>
+              </View>
+              <TextInput value={name} onChangeText={(v) => setName(v.slice(0, NAME_MAX))} maxLength={NAME_MAX} placeholder={t('profile.displayName')} placeholderTextColor={textSecondary} returnKeyType="done" onSubmitEditing={save} style={[styles.input, { color: text }]} />
+            </View>
+            <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: line }} />
+            <View style={[styles.cell, { width: 124 }]}>
+              <Text style={{ color: textSecondary, fontSize: 12 }}>{t('profile.hashtag')}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={{ color: textSecondary, fontSize: 16, fontWeight: '700' }}>#</Text>
+                <TextInput value={tag} onChangeText={(v) => setTag(cleanTag(v))} maxLength={TAG_MAX} autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={save} style={[styles.input, { flex: 1, color: text }]} />
+              </View>
+            </View>
+          </View>
+          {acc && (
+            <>
+              <View style={{ height: StyleSheet.hairlineWidth, marginHorizontal: 16, backgroundColor: line }} />
+              <View style={styles.cell}>
+                <View style={styles.cellTop}>
+                  <Text style={{ color: textSecondary, fontSize: 12 }}>{t('profile.code')}</Text>
+                  <Text style={{ color: textSecondary, fontSize: 12 }}>{`${code.length} / 20`}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={{ color: textSecondary, fontSize: 16, fontWeight: '700' }}>zyx/</Text>
+                  <TextInput value={code} onChangeText={(v) => setCode(cleanUsername(v))} maxLength={20} autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={save} style={[styles.input, { flex: 1, color: text }]} />
+                </View>
+              </View>
+            </>
+          )}
+        </View>
+        {acc && <Text style={{ color: textSecondary, fontSize: 12, lineHeight: 18, marginTop: 8, marginHorizontal: 16 }}>{t('profile.codeHint')}</Text>}
+
+        {/* streak rings: bare avatars, no tile round each (the avatar frames row is hidden for now; a worn frame stays worn) */}
+        <Text style={{ color: text, fontSize: 17, fontWeight: '800', marginTop: 28, marginBottom: 12, marginHorizontal: 4 }}>{t('profile.ring')}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripIn}>
           {[null, ...BORDERS.map((b) => b.id)].map((id) => {
             const on = streak.border === id;
             const b = BORDERS.find((x) => x.id === id);
             const have = !id || streak.unlocked.includes(id);
             return (
-              <View key={id ?? 'none'} style={{ alignItems: 'center' }}>
-                <Tap kind="button" radius={20} disabled={!have} onPress={() => wearBorder(id)} accessibilityLabel={id ? t(`border.${id}` as StringKey) : t('alex.acc.none')} accessibilityState={{ selected: on, disabled: !have }} style={[styles.ring, { borderColor: line, backgroundColor: tileBg }, on && selected]}>
+              <Tap key={id ?? 'none'} kind="button" radius={16} disabled={!have} onPress={() => wearBorder(id)} accessibilityLabel={id ? t(`border.${id}` as StringKey) : t('alex.acc.none')} accessibilityState={{ selected: on, disabled: !have }} style={{ width: 76, alignItems: 'center' }}>
+                <View style={{ width: 60, height: 60, alignItems: 'center', justifyContent: 'center' }}>
                   <View style={{ opacity: have ? 1 : 0.35 }}>
-                    <RingAvatar size={52} ring={id} uri={profile.avatar} color={profile.avatarColor} initial={initial} />
+                    <RingAvatar size={56} ring={id} uri={profile.avatar} color={profile.avatarColor} initial={initial} />
                   </View>
                   {!have && <Ionicons name="lock-closed" size={16} color={text} style={{ position: 'absolute' }} />}
                   {on && check}
-                </Tap>
-                <Text numberOfLines={1} style={[styles.cap, { color: on ? text : textSecondary }]}>{id ? t(`border.${id}` as StringKey) : t('alex.acc.none')}</Text>
-                <Text style={{ color: textSecondary, fontSize: 11, height: 14 }}>{!have && b ? t('streak.need', { n: b.days }) : ''}</Text>
-              </View>
+                </View>
+                <Text numberOfLines={1} style={[styles.cap, { color: on ? text : textSecondary, fontWeight: on ? '700' : '500' }]}>{id ? t(`border.${id}` as StringKey) : t('alex.acc.none')}</Text>
+                <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 11, height: 14 }}>{!have && b ? t('streak.need', { n: b.days }) : ''}</Text>
+              </Tap>
             );
           })}
         </ScrollView>
@@ -245,6 +224,10 @@ export function EditProfileScreen() {
         items={[
           { icon: 'images-outline', label: t('profile.fromPhotos'), run: () => menu && pick(menu, 'library') },
           { icon: 'camera-outline', label: t('profile.takePhoto'), run: () => menu && pick(menu, 'camera') },
+          // removing a picture lives in the same menu now that the trash tiles are gone
+          ...((menu === 'cover' ? !!profile.cover : menu === 'avatar' ? !!profile.avatar : false)
+            ? [{ icon: 'trash-outline' as const, label: t('profile.remove'), destructive: true, run: () => { if (menu) removeProfileImage(menu); } }]
+            : []),
         ]}
       />
       {cropImg && (
@@ -269,15 +252,14 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   circle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   save: { height: 40, paddingHorizontal: 20, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  label: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 28, marginBottom: 12, paddingHorizontal: 2 },
-  field: { height: 52, borderRadius: 16, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16 },
+  cam: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)' },
+  group: { marginTop: 16, borderRadius: 22, borderCurve: 'continuous' },
+  cell: { minHeight: 64, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10 },
+  cellTop: { flexDirection: 'row', justifyContent: 'space-between' },
+  input: { fontSize: 16, fontWeight: '700', paddingVertical: 2, marginTop: 2 },
   strip: { marginHorizontal: -16 },
-  stripIn: { paddingHorizontal: 16, paddingVertical: 4, gap: 12, alignItems: 'flex-start' },
-  banner: { width: 112, height: 64, borderRadius: 16, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
-  round: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  add: { borderWidth: 1.5, borderStyle: 'dashed' },
-  frame: { width: 104, height: 104, borderRadius: 20, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  ring: { width: 84, height: 84, borderRadius: 20, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  cap: { fontSize: 12, fontWeight: '600', marginTop: 8, maxWidth: 104 },
-  check: { position: 'absolute', right: -6, top: -6, width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  stripIn: { paddingHorizontal: 12, paddingVertical: 4, gap: 4, alignItems: 'flex-start' },
+  cap: { fontSize: 12, marginTop: 8, maxWidth: 76 },
+  check: { position: 'absolute', right: -2, top: -2, width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

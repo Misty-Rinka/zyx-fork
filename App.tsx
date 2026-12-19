@@ -390,6 +390,8 @@ function Root() {
   // Độ hiện của tab phía dưới các trang mở chồng (1 = hiện rõ, 0 = ẩn). SwipeBack điều khiển giá trị này trên UI thread
   const tabFade = useSharedValue(1);
   const depth = nav.stack.length;
+  // Edit profile (20/12): a form page, so the dock and mini player stay out of the way while it is the top page
+  const noDock = nav.stack[nav.stack.length - 1]?.type === 'editProfile';
   // Liquid (iOS) glass: re-create every glass view once things above it are fully opaque again (liquidEpoch.ts).
   // Delays = the transition length + a margin: tab fade 180ms, page slide 350ms, player close ~500ms, rotation ~800ms
   const liquidPrevTab = useRef(tab);
@@ -702,20 +704,20 @@ function Root() {
         <BackdropBlur />
         <OfflineBanner />
         {/* Dock Apple Music có mini player riêng (viên thuốc) → không dựng bong bóng mini player */}
-        {!(theme.dock.mode === 'apple' || theme.dock.mode === 'zyx') && <MiniPlayer hidden={tab === 'player' || playerUp} onOpen={() => setTab('player')} />}
+        {!(theme.dock.mode === 'apple' || theme.dock.mode === 'zyx') && <MiniPlayer hidden={tab === 'player' || playerUp || noDock} onOpen={() => setTab('player')} />}
           {/* Dock: kiểu Apple Music hoặc dạng thanh (kéo đổi chỗ được) — Cài đặt → Kiểu dock */}
           {theme.dock.mode === 'apple' && !landscape ? (
-            <AppleDock active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp} />
+            <AppleDock active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp || noDock} />
           ) : theme.dock.mode === 'apple' ? (
             // xoay ngang: dock dọc bên phải, nút tìm kiếm góc dưới phải, mini player viên thuốc giữa đáy
-            <AppleDockLand active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp} />
+            <AppleDockLand active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp || noDock} />
           ) : theme.dock.mode === 'zyx' && !landscape ? (
-            <ZyxDock active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp} />
+            <ZyxDock active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp || noDock} />
           ) : theme.dock.mode === 'zyx' ? (
             // xoay ngang: cùng bố cục với Apple Music, góc vuông vức của ZYX
-            <AppleDockLand square active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp} />
+            <AppleDockLand square active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp || noDock} />
           ) : (
-            <FloatingDock active={tab} onChange={go} hidden={tab === 'player'} />
+            <FloatingDock active={tab} onChange={go} hidden={tab === 'player' || noDock} />
           )}
           <PlayerTransition open={tab === 'player'} onReopen={() => setTab('player')} onClose={() => setTab(lastTab)} onClosed={() => { setPlayerUp(false); setAmbientOff(false); }} onOpened={() => setAmbientOff(true)}>
           <NowPlayingMemo onClose={closePlayer} />

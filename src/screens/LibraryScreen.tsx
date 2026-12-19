@@ -8,6 +8,7 @@ import { Alert, Image, PixelRatio, Platform, ScrollView, StyleSheet, View } from
 import { Text, TextInput } from '../components/T';
 import { holdPortrait, releasePortrait } from '../data/images';
 import RNMaskedView from '@react-native-masked-view/masked-view';
+const TILE_R = 16; // Home's playlist box corner (HomeScreen CHIP_R)
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -34,6 +35,7 @@ import { useRotateEnter } from '../components/rotateEnter';
 import { useDockCollapse } from '../components/dockCollapse';
 import { useRenderProbe } from '../components/JankMonitor';
 import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components/Glass';
+import { dotSunk } from '../components/kit/pill';
 import { FrostFill } from '../components/kit/FrostFill';
 import { FeedIcon } from '../components/ZyxIcons';
 import { BoldIcon, PLANE_D, RepostIcon } from '../components/feed/LoopPost';
@@ -448,26 +450,35 @@ export function LibraryScreen() {
       // Glass cells on the Default style too (07/12: the flat cells looked unfinished over a photo background).
       // 11/12: flat frost (no live blur). Every cell is mounted and moves with the scroll, so each one was a live blur
       // redrawn every frame (suspected cause: Library was the last page dropping to 60 fps on a 16 Pro Max)
+      // 19/12 (Tyson: "why aren't the Library playlists like the playlist cards on Home?"): the same tile as Home's
+      // playlist boxes (HomeScreen MyPlaylists): a raised glass card, the cover, the name and the number of songs
+      const tileShadow = glassShadow(0.8, theme.colors.glassTint !== 'dark');
       renderItem = (it) =>
         it.id === NEW_ID ? (
-          <Tap kind="card" radius={14} onPress={openAddMenu} accessibilityLabel={t('lib.addTitle')}>
-            <View style={styles.chipRow}>
-              <FrostFill radius={14} flat />
-              <View style={[{ width: 48, height: 48, borderRadius: 9 }, dashed]}>
-                <Ionicons name="add" size={22} color={text} />
-              </View>
-              <Text numberOfLines={2} style={{ color: text, flex: 1, marginHorizontal: 10, fontSize: 13, fontWeight: '700' }}>{t('lib.newPlaylist')}</Text>
-            </View>
+          <Tap kind="card" radius={TILE_R} shadow="fill" onPress={openAddMenu} accessibilityLabel={t('lib.addTitle')} style={[styles.tile, tileShadow]}>
+            {(p) => (
+              <>
+                <GlassFill radius={TILE_R} solid={0.5} slab press={p} sunk={dotSunk()} />
+                <View style={[styles.tileCover, { backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }]}>
+                  <Ionicons name="add" size={22} color={theme.colors.onAccent} />
+                </View>
+                <Text numberOfLines={1} style={[styles.tileName, { color: text, flex: 1, marginHorizontal: 10 }]}>{t('lib.newPlaylist')}</Text>
+              </>
+            )}
           </Tap>
-        ) : tap(
-          it,
-          <View style={styles.chipRow}>
-            <FrostFill radius={14} flat />
-            <CoverBox item={it} size={48} radius={9} />
-            <Text numberOfLines={2} style={{ color: text, flex: 1, marginHorizontal: 10, fontSize: 13, fontWeight: '600' }}>
-              {titleOf(it)}
-            </Text>
-          </View>
+        ) : (
+          <Tap kind="card" radius={TILE_R} shadow="fill" onPress={() => open(it)} onLongPress={() => {}} delayLongPress={300} accessibilityLabel={titleOf(it)} style={[styles.tile, tileShadow]}>
+            {(p) => (
+              <>
+                <GlassFill radius={TILE_R} solid={0.5} slab press={p} sunk={dotSunk()} />
+                <CoverBox item={it} size={50} radius={TILE_R - 6} />
+                <View style={{ flex: 1, marginHorizontal: 10 }}>
+                  <Text numberOfLines={1} style={[styles.tileName, { color: text }]}>{titleOf(it)}</Text>
+                  <Text numberOfLines={1} style={[styles.tileSub, { color: textSecondary }]}>{shortSubOf(it)}</Text>
+                </View>
+              </>
+            )}
+          </Tap>
         );
     } else if (pop) {
       // Pop (approved cards mockup 27/11): playlists as folder cards — a coloured tab on top, the cover in the corner,
@@ -918,5 +929,10 @@ const styles = StyleSheet.create({
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   folderTab: { position: 'absolute', top: 0, left: 8, width: '58%', height: 24, borderBottomWidth: 0, borderTopLeftRadius: 10, borderTopRightRadius: 14 },
   folderCard: { borderRadius: 14, justifyContent: 'space-between' },
+  // Home's playlist box (HomeScreen styles.chip / chipCover / chipName / chipSub)
+  tile: { height: 62, borderRadius: TILE_R, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', padding: 6 },
+  tileCover: { width: 50, height: 50, borderRadius: TILE_R - 6, borderCurve: 'continuous', overflow: 'hidden' },
+  tileName: { fontSize: 13, fontWeight: '700' },
+  tileSub: { fontSize: 11.5, marginTop: 1 },
   chipRow: { height: 60, borderRadius: 14, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', paddingLeft: 6 },
 });

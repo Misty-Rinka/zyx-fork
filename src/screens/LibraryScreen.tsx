@@ -58,6 +58,7 @@ import { SegmentSwitch } from '../components/kit/LibrarySwitch';
 import { CLUSTER_H } from '../components/TopCluster';
 import { HEADER_GAP, HEADER_H, HeaderCircle, TabHeader } from '../components/TabHeader';
 import { useFrame as useAvatarFrame } from '../data/frames';
+import { AvatarFrame } from '../components/AvatarFrame';
 import type { ProfileTab } from '../components/ProfileFeed';
 
 const H_PAD = 16;
@@ -200,6 +201,16 @@ export function LibraryScreen() {
   const [query, setQuery] = useState('');
 
   const layout = theme.library.layout;
+  // 19/12 redesign (Tyson's sketch, mocked and approved): Glass style, upright. The name is the page title; a cover card
+  // with the avatar over its lower left, the hours line on the cover and followers / following under it; one row of
+  // glass chips (Playlist, Album, Artist) with a search button and one filter-and-sort button; glass tiles below.
+  // The Profile tab's posts are not shown in this layout for now (where they go is undecided). Pop, Dot, Material and
+  // the sideways layout keep the earlier Library
+  const lib2 = theme.style === 'glass' && !landscape;
+  const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => {
+    if (lib2 && filter !== 'playlist' && filter !== 'album' && filter !== 'artist') setFilter('playlist');
+  }, [lib2, filter]);
   // sideways: the grid lives in the right column, beside the fixed profile column (10/12)
   const innerW = (landscape ? width - LAND_LEFT(width) : width) - H_PAD * 2;
   const { text, textSecondary, accent, accentText, surface } = theme.colors;
@@ -573,6 +584,7 @@ export function LibraryScreen() {
     <>
         {/* Bento toolbar (04/12): row 1 = search (3) + add (1), row 2 = sort (2) + downloaded only (1) + layout (1).
             Cells are sized with flex, never fixed widths, so nothing runs past the right edge at any phone width */}
+        {!lib2 && (
         <View style={{ paddingHorizontal: H_PAD, marginTop: pop ? 16 : 12, gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: pop ? 12 : 6, alignItems: 'center' }}>
             {pop ? (
@@ -648,6 +660,7 @@ export function LibraryScreen() {
             )}
           </View>
         </View>
+        )}
         {/* One-time note: playlists became public by default (04/12) */}
         {publicNote > 0 && (
           <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOut.duration(150)} style={{ paddingHorizontal: H_PAD, marginTop: 12 }}>
@@ -670,6 +683,127 @@ export function LibraryScreen() {
           </Animated.View>
         )}
 
+    </>
+  );
+  const toggleSearch = () => {
+    if (searchOpen) setQuery('');
+    setSearchOpen(!searchOpen);
+  };
+  const openLib2Menu = () =>
+    actions.openActions({ title: t('lib.filter') }, [
+      {
+        label: t('lib.sort'),
+        icon: 'swap-vertical',
+        run: () => {},
+        chips: [
+          { label: t('lib.customOrder'), on: sort === 'recents', run: () => setSort('recents') },
+          { label: t('lib.az'), on: sort === 'alpha', run: () => setSort('alpha') },
+        ],
+      },
+      { label: t('lib.onlyDownloaded'), icon: 'arrow-down-circle-outline', on: onlyDl, run: () => setOnlyDownloaded(!onlyDl) },
+      { label: t('lib.layout'), icon: LAYOUT_ICON[layout], run: cycleLayout },
+    ] as SheetAction[]);
+  const COVER2_H = 150;
+  const chip2 = (f: 'playlist' | 'album' | 'artist', label: string) => {
+    const on = filter === f;
+    return (
+      <Tap
+        key={f}
+        kind="button"
+        radius={20}
+        haptic="select"
+        onPress={() => {
+          setHoldH(listH.current);
+          setFilter(f);
+        }}
+        accessibilityLabel={label}
+        accessibilityState={{ selected: on }}
+        style={styles.chip2}
+      >
+        <GlassFill radius={20} solid={0.5} slab />
+        {on && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: withAlpha(text, 0.18) }]} />}
+        <Text numberOfLines={1} style={{ color: on ? text : textSecondary, fontSize: 14, fontWeight: '700' }}>{label}</Text>
+      </Tap>
+    );
+  };
+  const head2 = (
+    <>
+      <View style={{ paddingTop: pad.top + HEADER_GAP, paddingHorizontal: H_PAD }}>
+        {/* the page title (the name) floats over this spot: TabHeader below */}
+        <View style={{ height: HEADER_H }} />
+        <View style={{ marginTop: 14 }}>
+          <View style={{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: profile.wallColor }}>
+            {hasCover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
+            {hasCover && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />}
+            <Text numberOfLines={1} style={[{ position: 'absolute', left: 24 + 96 + 12, right: 14, bottom: 12, color: hasCover ? '#FFFFFF' : text, fontSize: 14, fontWeight: '600' }, heroShadow]}>
+              {t('profile.hoursMonthLine', { n: String(hoursMonth) })}
+            </Text>
+          </View>
+          <Tap kind="button" radius={48} onPress={() => setMeOpen(true)} accessibilityLabel={profile.name} style={{ position: 'absolute', left: 24, top: COVER2_H - 62, width: 96, height: 96 }}>
+            <View style={[styles.avatar2, { backgroundColor: profile.avatarColor }, avatarFrame ? { borderWidth: 0 } : null]}>
+              <View style={[StyleSheet.absoluteFill, { borderRadius: 48, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }]}>
+                {profile.avatar ? (
+                  <Image source={{ uri: profile.avatar }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+                ) : (
+                  <Text style={{ color: '#FFFFFF', fontSize: 36, fontWeight: '800' }}>{profile.name.slice(0, 1).toUpperCase()}</Text>
+                )}
+              </View>
+              {avatarFrame && (
+                <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: 96, height: 96 }}>
+                  <AvatarFrame id={avatarFrame} size={96} animated />
+                </View>
+              )}
+            </View>
+          </Tap>
+          <View style={{ height: 44, marginTop: 8, paddingRight: 14, flexDirection: 'row', justifyContent: 'flex-end', gap: 22 }}>
+            {[
+              [myFollowers, t('community.followers')] as const,
+              [myFollowing, t('community.followingCount')] as const,
+            ].map(([n, label]) => (
+              <View key={label} style={{ alignItems: 'center' }}>
+                <Text style={{ color: text, fontSize: 17, fontWeight: '800' }}>{n == null ? '–' : String(n)}</Text>
+                <Text style={{ color: textSecondary, fontSize: 12 }}>{label}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      </View>
+      <View style={{ paddingHorizontal: H_PAD, marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {chip2('playlist', t('lib.playlists'))}
+        {chip2('album', t('lib.albums'))}
+        {chip2('artist', t('lib.artists'))}
+        <Tap kind="button" radius={20} onPress={toggleSearch} accessibilityLabel={t('lib.searchPlaceholder')} accessibilityState={{ selected: searchOpen }} style={styles.round2}>
+          <GlassFill radius={20} solid={0.5} slab />
+          <Ionicons name={searchOpen ? 'close' : 'search'} size={19} color={text} />
+        </Tap>
+        <Tap kind="button" radius={20} onPress={openLib2Menu} accessibilityLabel={t('lib.filter')} style={styles.round2}>
+          <GlassFill radius={20} solid={0.5} slab />
+          <Ionicons name="options-outline" size={20} color={sort !== 'recents' || onlyDl ? theme.colors.accentText : text} />
+        </Tap>
+      </View>
+      {searchOpen && (
+        <View style={{ paddingHorizontal: H_PAD, marginTop: 10 }}>
+          <View style={styles.field2}>
+            <GlassFill radius={21} solid={0.5} slab />
+            <Ionicons name="search" size={17} color={textSecondary} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              autoFocus
+              placeholder={t('lib.searchPlaceholder')}
+              placeholderTextColor={textSecondary}
+              returnKeyType="search"
+              autoCorrect={false}
+              style={{ flex: 1, color: text, fontSize: 15, paddingVertical: 0 }}
+            />
+            {query.length > 0 && (
+              <Tap kind="button" radius={12} onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="clear">
+                <Ionicons name="close-circle" size={18} color={textSecondary} />
+              </Tap>
+            )}
+          </View>
+        </View>
+      )}
     </>
   );
   const overlays = (
@@ -833,6 +967,8 @@ export function LibraryScreen() {
     <ReorderableScrollView bounces benchName="library" scrollYOut={scrollY} contentContainerStyle={{ paddingBottom: pad.bottom + pad.endPadding }}>
       {/* vừa xoay về dọc: trượt từ dưới lên vào chỗ (rotateEnter.ts) */}
       <Animated.View entering={enter(0, 'up')} style={{ width: '100%' }}>
+        {lib2 ? head2 : (
+        <>
         {/* Profile card (redesign 07/12): the cover fills the card; Edit profile, my QR code, Share profile. The old
             glass / Pop headers above stay in the file, unused, until the card has been tried on phones */}
         <View style={{ paddingTop: pad.top + HEADER_GAP, paddingHorizontal: H_PAD }}>
@@ -869,6 +1005,9 @@ export function LibraryScreen() {
           <SegmentSwitch options={[t('lib.profile'), t('lib.playlists')]} index={filter === 'profile' ? 0 : 1} onChange={showSection} />
         </View>
 
+        </>
+        )}
+
         {/* Mục Profile: bài đăng / đăng lại / share thay cho danh sách thư viện */}
         {filter === 'profile' ? (
           <View style={{ paddingHorizontal: H_PAD, marginTop: 12 }}>
@@ -891,7 +1030,7 @@ export function LibraryScreen() {
       {overlays}
     </ReorderableScrollView>
     </GlassScroll>
-    <TabHeader top={pad.top + HEADER_GAP} title={t('tab.library')} y={scrollY} right={undefined} />
+    <TabHeader top={pad.top + HEADER_GAP} title={lib2 ? (profile.tag ? `${profile.name} #${profile.tag}` : profile.name) : t('tab.library')} y={scrollY} right={undefined} />
     </View>
   );
 }
@@ -899,6 +1038,10 @@ export function LibraryScreen() {
 const styles = StyleSheet.create({
   flatField: { flex: 1, height: 42, borderRadius: 21, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  chip2: { flex: 1, minWidth: 0, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  round2: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  field2: { height: 42, borderRadius: 21, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
+  avatar2: { width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)' },
   newTile: { borderRadius: 16, borderCurve: 'continuous', borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   gridTitle: { fontSize: 14, fontWeight: '700', marginTop: 8 },
   gridSub: { fontSize: 12, fontWeight: '600', marginTop: 2 },

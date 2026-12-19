@@ -18,7 +18,10 @@ const OFF: GlassEngine = { half: false, band: false, perCard: false, dockBlur: f
 let cur: GlassEngine | null = null;
 const subs = new Set<() => void>();
 
+// 19/12 (Tyson): the Test glass section is gone from Theme Studio; every switch is off for everyone, whatever was saved.
+const TEST_GLASS_REMOVED = true;
 export function getGlassEngine(): GlassEngine {
+  if (TEST_GLASS_REMOVED) return OFF;
   if (!cur) {
     try {
       const saved = kvGet<Partial<GlassEngine>>(KEY) ?? {};

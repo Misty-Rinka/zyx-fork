@@ -11,12 +11,14 @@
 
 export type LensMaterial = 'ios' | 'coloros' | 'clean' | 'crystal' | 'droplet' | 'glow' | 'frosted' | 'smoky' | 'mist' | 'thin';
 // 'liquid': real iOS Liquid Glass (the dock's glass) on everything, iOS 26+ only; elsewhere it is drawn as 'clean'
-export type GlassMaterial = LensMaterial | 'liquid' | 'neon';
+// 'all' (19/12, Tyson: "Glass for all"): cards and buttons are glass too. iOS 26+: Apple's glass on everything, as on the
+// dock; elsewhere (Android, older iOS) it is drawn as ColorOS 17
+export type GlassMaterial = LensMaterial | 'liquid' | 'neon' | 'all';
 // 06/12 (Tyson): the Glass type list keeps only Liquid (iOS), Frosted and Neon; the other looks live on under 'Glass for cards'
 // 09/12: + ColorOS 17 (Tyson's screenshots of its Liquid Glass), for the whole app
 // 16/12 (Tyson): Neon is hidden from the picker for now (still drawn for anyone who already chose it)
-export const GLASS_TYPES: GlassMaterial[] = ['liquid', 'coloros', 'frosted'];
-export const GLASS_MATERIALS: GlassMaterial[] = ['liquid', 'ios', 'coloros', 'clean', 'crystal', 'droplet', 'glow', 'frosted', 'smoky', 'mist', 'thin', 'neon'];
+export const GLASS_TYPES: GlassMaterial[] = ['liquid', 'coloros', 'frosted', 'all'];
+export const GLASS_MATERIALS: GlassMaterial[] = ['liquid', 'ios', 'coloros', 'clean', 'crystal', 'droplet', 'glow', 'frosted', 'smoky', 'mist', 'thin', 'neon', 'all'];
 
 export type LensRim = 'hair' | 'none' | 'glow' | 'shade' | 'gloss' | 'soft';
 export interface LensLook {
@@ -49,7 +51,7 @@ export const LENS: Record<LensMaterial, LensLook> = {
   thin: { strength: 8, bezel: 8, chroma: 0, frost: 0.5, tintDark: 'rgba(255,255,255,0.04)', tintLight: 'rgba(255,255,255,0.16)', rim: 'hair', mag: 1 },
 };
 
-export const isLens = (m: GlassMaterial | undefined): m is LensMaterial => !!m && m !== 'neon' && m !== 'liquid';
+export const isLens = (m: GlassMaterial | undefined): m is LensMaterial => !!m && m !== 'neon' && m !== 'liquid' && m !== 'all';
 
 // Saved themes from before 05/12: Glow (stored as 'clear') → glow, Frosted ('frost', and the even older 'matte'/'smoke') → frosted
 export function migrateMaterial(m: unknown, fallback: GlassMaterial): GlassMaterial {

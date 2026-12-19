@@ -15,8 +15,9 @@ import { log } from '../../data/applog';
 // fade): the 'screen' counter was shared by every tab. A hidden (frozen) tab therefore saw a changed counter the moment
 // it came back and re-created all its glass right then, during the fade — and again when its own rebuild fired. Now
 // each tab has its own counter: a tab's glass is rebuilt once, after that tab has finished fading in.
-// 19/12: on again, for the one glass that is real iOS glass once more: the dock and mini player in the Liquid type on
-// iOS 26+ (Glass.tsx, appleDock). They read the 'all' counter only, so tab switches and page pushes rebuild nothing.
+// 19/12: on again, for the glass that is real iOS glass once more (iOS 26+, Glass.tsx): the dock and mini player in the
+// Liquid type (they read the 'all' counter only), and every glass in Glass for all (glass inside pages follows its tab's
+// or the pages' counter, as before 16/12).
 const ENABLED = true;
 let epoch = 0; // all glass
 let screenEpoch = 0; // glass in pages (outside the tabs)
@@ -61,6 +62,15 @@ const subscribe = (f: () => void) => {
 const getAll = () => `${epoch}`;
 const getScreen = () => `${epoch}.${screenEpoch}`;
 // chrome: the dock / mini player (rebuilt only by 'all' bumps); everything else also follows 'screen' bumps
+// Same, but only listening while `on` (Glass.tsx: only glass that is real iOS glass needs to be re-created; the rest must
+// not re-render on every bump)
+const noSub = () => () => {};
+const zero = () => '0';
+export const useLiquidEpochIf = (on: boolean, chrome = false) => {
+  const tab = useContext(LiquidTabCtx);
+  const get = chrome ? getAll : tab ? () => `${epoch}.t${tabEpoch[tab] ?? 0}` : getScreen;
+  return useSyncExternalStore(on ? subscribe : noSub, on ? get : zero, on ? get : zero);
+};
 export const useLiquidEpoch = (chrome = false) => {
   const tab = useContext(LiquidTabCtx);
   const get = chrome ? getAll : tab ? () => `${epoch}.t${tabEpoch[tab] ?? 0}` : getScreen;

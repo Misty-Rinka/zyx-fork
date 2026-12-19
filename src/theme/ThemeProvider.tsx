@@ -175,7 +175,7 @@ function sanitize(t: Theme): Theme {
       // 27/11: 'matte' was renamed to 'frost', and 'smoke' was removed (moved to 'frost')
       // 05/12: the 8 lens looks; older ids are mapped (Glow 'clear' → glow, Frosted 'frost' / 'matte' / 'smoke' → frosted)
       // 06/12: only Liquid (iOS), Frosted and Neon are offered; a theme on another look becomes Liquid with that look kept for cards
-      material: ((m) => (m === 'liquid' || m === 'frosted' || m === 'neon' ? m : 'liquid'))(migrateMaterial(t.glass.material, d.glass.material ?? 'liquid')),
+      material: ((m) => (m === 'liquid' || m === 'frosted' || m === 'neon' || m === 'all' ? m : 'liquid'))(migrateMaterial(t.glass.material, d.glass.material ?? 'liquid')),
       lens: t.glass.lens !== false,
       rim: t.glass.rim !== false,
       // 06/12: off by default (iOS glass cannot see other iOS glass under it, so the dock showed only the background)

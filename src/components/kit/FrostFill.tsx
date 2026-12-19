@@ -39,7 +39,7 @@ export function FrostFill({ radius, wash: washIn, dark, flat, sunk }: { radius: 
   const wash = canBlur ? washIn ?? (light ? 0.34 : 0.16) : flat && !a11y.reduceTransparency ? washIn ?? (light ? 0.6 : 0.4) : light ? 0.9 : 0.8; // no blur: near solid so text stays readable
   const panelBlur = (washIn ?? 0) >= 0.6;
   const material = theme.glass.material ?? 'glow';
-  const look = LENS[isLens(material) ? material : material === 'liquid' ? theme.glass.cardLook ?? 'ios' : 'glow'];
+  const look = LENS[isLens(material) ? material : material === 'liquid' ? theme.glass.cardLook ?? 'ios' : material === 'all' ? 'coloros' : 'glow'];
   const rimDark = dark || theme.colors.glassTint === 'dark';
   // the theme's rim, plus a hair line all round so the shape always shows over a black page
   const hair = rimDark ? `inset 0px 0px 0px 1px rgba(255,255,255,${a11y.moreContrast ? 0.4 : 0.14})` : 'inset 0px 0px 0px 1px rgba(0,0,0,0.08)';

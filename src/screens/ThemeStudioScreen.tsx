@@ -22,7 +22,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { SMOKE_COLORS, SMOKE_TONES, type SmokeTone } from '../theme/smokeTones';
 import { Group, GROUP_COLORS, PageHeader, Row, Seg, Toggle } from '../components/SettingsUI';
-import { setGlassEngine, useGlassEngine } from '../components/glass/engine';
 import { GlassFill, glassShadow } from '../components/Glass';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_NAMES, POP_THEME_ORDER, POP_THEMES, popSystemTheme, type PopThemeId } from '../theme/pop';
 import { Tap } from '../components/Tap';
@@ -124,7 +123,6 @@ function MediaTile({ kind, selected, size, uri, busy, onPress }: { kind: 'image'
 const NEON_COLORS = ['', '#7EF0FF', '#FF5FD2', '#B78CFF', '#6CFF9E', '#FFD15C', '#FF8A3D', '#FF4D6D'];
 
 export function ThemeStudioScreen() {
-  const glassEngine = useGlassEngine();
   const { theme, setDotDark, setMaterial, setAccent, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setGlassCardLook, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
   const { changePreset } = useThemeTransition();
   const scheme = useColorScheme();
@@ -435,18 +433,6 @@ export function ThemeStudioScreen() {
             <Slider value={theme.glass.blur / 100} thickness={6} fill={accent} track={border} onChange={blurS.change} onCommit={blurS.commit} />
             <Text style={{ color: textSecondary, fontSize: 12, marginTop: 6 }}>{t('studio.blurHint')}</Text>
           </View>
-        </Group>
-
-        {/* Test glass (16/12, Tyson: "a section of its own in Default, nothing of the old one changes"): two cheaper ways
-            to draw the cards' refraction (glass/engine.ts). Both off = the glass is drawn as before. Every scroll of a
-            page with refracting glass writes a "glass layer moved" line to the log */}
-        <Group label={t('studio.testGlass')} color={GROUP_COLORS.sky}>
-          <Row title={t('studio.eng.half')} hint={t('studio.eng.half.hint')} right={<Toggle value={glassEngine.half} onChange={(half) => setGlassEngine({ half })} />} />
-          <Row title={t('studio.eng.band')} hint={t('studio.eng.band.hint')} right={<Toggle value={glassEngine.band} onChange={(band) => setGlassEngine({ band })} />} />
-          <Row title={t('studio.eng.perCard')} hint={t('studio.eng.perCard.hint')} right={<Toggle value={glassEngine.perCard} onChange={(perCard) => setGlassEngine({ perCard })} />} />
-          {Platform.OS === 'android' && (
-            <Row title={t('studio.eng.dockBlur')} hint={t('studio.eng.dockBlur.hint')} right={<Toggle value={glassEngine.dockBlur} onChange={(dockBlur) => setGlassEngine({ dockBlur })} />} />
-          )}
         </Group>
 
         {/* Background (09/12): choosing a photo / video moved up among the themes; what stays here are its adjustments */}

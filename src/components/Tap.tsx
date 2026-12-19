@@ -19,7 +19,39 @@ import { Pressable, StyleSheet, type PressableProps, type StyleProp, View, type 
 import { hapticPress, hapticSnap, hapticTick } from './haptics';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { popMode } from '../theme/pop';
-import { popShadowOffset } from './Glass';
+import { GlassFill, hasIosDockGlass, popShadowOffset } from './Glass';
+import { useTheme } from '../theme/ThemeProvider';
+import { skinMode } from '../theme/skin';
+
+// Glass for all (19/12, Tyson: "cards and buttons are all glass, coloured buttons too"): a button that paints a surface
+// (a background colour or an outline) gets a glass face instead. Neutral surfaces become plain glass; a colourful one
+// (the accent Play, Follow...) becomes glass tinted with its colour. Rows and buttons that paint nothing stay as they are.
+function parseColor(c: unknown): { r: number; g: number; b: number; a: number } | null {
+  if (typeof c !== 'string') return null;
+  const s = c.trim().toLowerCase();
+  if (s === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+  let m = /^#([0-9a-f]{3,8})$/.exec(s);
+  if (m) {
+    let h = m[1];
+    if (h.length === 3 || h.length === 4) h = h.split('').map((x) => x + x).join('');
+    const n = (i: number) => parseInt(h.slice(i, i + 2), 16);
+    return { r: n(0), g: n(2), b: n(4), a: h.length === 8 ? n(6) / 255 : 1 };
+  }
+  m = /^rgba?\(([^)]+)\)$/.exec(s);
+  if (m) {
+    const p = m[1].split(',').map((x) => parseFloat(x));
+    return { r: p[0] || 0, g: p[1] || 0, b: p[2] || 0, a: p.length > 3 ? p[3] : 1 };
+  }
+  return null;
+}
+// saturation of a colour (0 grey … 1 pure colour), HSL style
+function colourful(c: { r: number; g: number; b: number }) {
+  const mx = Math.max(c.r, c.g, c.b) / 255;
+  const mn = Math.min(c.r, c.g, c.b) / 255;
+  const l = (mx + mn) / 2;
+  if (mx === mn) return 0;
+  return (mx - mn) / (1 - Math.abs(2 * l - 1));
+}
 
 export const SQUISH = { stiffness: 600, damping: 28, mass: 1 };
 const APressable = Animated.createAnimatedComponent(Pressable);
@@ -70,6 +102,20 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
     return {};
   });
   const highlight = useAnimatedStyle(() => ({ opacity: p.get() }));
+  // ---- Glass for all: does this button paint a surface that becomes glass?
+  const { theme } = useTheme();
+  const allGlass = theme.glass.material === 'all' && theme.style === 'glass' && !skinMode.id && !pop && kind !== 'row';
+  let face: { radius: number; tint?: string } | null = null;
+  if (allGlass) {
+    const f = (StyleSheet.flatten(style) ?? {}) as ViewStyle;
+    const bg = parseColor(f.backgroundColor);
+    const painted = !!bg && bg.a > 0.04;
+    const outlined = (Number(f.borderWidth) || 0) > 0;
+    if (painted || outlined) {
+      const tint = painted && bg && bg.a > 0.5 && colourful(bg) > 0.35 ? String(f.backgroundColor) : undefined;
+      face = { radius: typeof f.borderRadius === 'number' ? f.borderRadius : radius, tint };
+    }
+  }
   const pressScale = React.useMemo(() => ({ v: p, shrink: reduced || sink ? 0 : shrink }), [p, reduced, sink, shrink]);
 
   return (
@@ -97,9 +143,12 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
         if (hk) haptic(hk);
         onPress?.(e);
       }}
-      style={[ownShadow ? { boxShadow: `${o}px ${o}px 0px ${shadowColor}` } : null, style, animated]}
+      style={[ownShadow ? { boxShadow: `${o}px ${o}px 0px ${shadowColor}` } : null, style, face ? { backgroundColor: 'transparent', borderWidth: 0 } : null, animated]}
       {...rest}
     >
+      {face && <GlassFill radius={face.radius} solid={0.5} tint={face.tint} lens={hasIosDockGlass} />}
+      {/* Android / older iOS: no Apple tint, so a coloured button's colour is laid over its ColorOS glass */}
+      {face?.tint && !hasIosDockGlass && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: face.radius, backgroundColor: face.tint, opacity: 0.55 }]} />}
       {(kind === 'row' || reduced) && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: pop ? 'rgba(17,17,17,0.07)' : 'rgba(127,127,127,0.14)' }, highlight]} />}
       <PressScaleCtx.Provider value={pressScale}>{typeof children === 'function' ? children(p) : children}</PressScaleCtx.Provider>
     </APressable>

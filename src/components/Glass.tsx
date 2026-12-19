@@ -18,7 +18,7 @@ import { SkinFill } from './kit/SkinFill';
 import { isLens, LENS, rimShadow, type GlassMaterial } from './glass/materials';
 import { useGlassBackdrop } from './glass/backdropContext';
 import { useGlassA11y } from '../theme/a11y';
-import { useLiquidEpoch } from './glass/liquidEpoch';
+import { useLiquidEpochIf } from './glass/liquidEpoch';
 
 // Apple's own glass (iOS 26+), only for the dock and the mini player in the Liquid type (19/12, Tyson: "take the
 // native app's dock design over"). The native iOS app draws its dock with SwiftUI's glassEffect, Clear or Frosted,
@@ -186,6 +186,7 @@ export function GlassFill({ sunk,
   solid = 0,
   dark: forceDark = false,
   noRim = false,
+  tint,
   material: forceMaterial,
   liquid,
   pressed = false,
@@ -204,6 +205,7 @@ export function GlassFill({ sunk,
   slab?: boolean;
   dark?: boolean;
   noRim?: boolean;
+  tint?: string; // Glass for all: a coloured button's colour, laid over its glass
   material?: GlassMaterial;
   liquid?: boolean;
   sunk?: boolean; // Dot / Material: a track or a field (pressed in)
@@ -218,16 +220,20 @@ export function GlassFill({ sunk,
   const engine = useGlassEngine();
   const blurTarget = useContext(BlurTargetCtx);
   const insideTarget = useContext(InsideBlurTargetCtx);
-  const material: GlassMaterial = forceMaterial ?? theme.glass.material ?? 'glow';
+  const picked: GlassMaterial = forceMaterial ?? theme.glass.material ?? 'glow';
+  // Glass for all without Apple's glass (Android, older iOS): ColorOS 17 everywhere
+  const material: GlassMaterial = picked === 'all' ? 'coloros' : picked;
   const dark = glassTint === 'dark';
   const real = Platform.OS !== 'web';
   // A glass view created while something above it was see-through (a fade, the player over the screen, the app coming
   // back) is never drawn by iOS: the dock's glass is re-created after those moments (glass/liquidEpoch.ts, 'all' only)
-  const liquidEpoch = useLiquidEpoch(true);
-  const appleDock = !!AG && real && dock && chrome && material === 'liquid' && !forceMaterial && !insideTarget && !skinMode.id && theme.style !== 'pop' && !a11y.reduceTransparency;
+  const appleOk = !!AG && real && !forceMaterial && !insideTarget && !skinMode.id && theme.style !== 'pop' && !a11y.reduceTransparency;
+  const appleDock = appleOk && dock && chrome && picked === 'liquid';
+  const appleAll = appleOk && picked === 'all'; // Glass for all: every glass (cards, buttons, dock) is Apple's
+  const liquidEpoch = useLiquidEpochIf(appleDock || appleAll, chrome);
   // Which glass the dock really draws, written to the log once per change (16/12: "iOS glass on the dock" was switched
   // on and the dock looked the same; from a screenshot nobody can tell real iOS glass from the blurred fill)
-  const dockPath = !(dock && chrome) ? '' : skinMode.id ? 'flat style fill' : theme.style === 'pop' ? 'pop fill' : a11y.reduceTransparency ? 'solid sheet (Reduce Transparency is on)' : material === 'neon' ? 'neon' : appleDock ? `Apple glass (${g.level > 0.5 ? 'regular' : 'clear'}, as the native app)` : 'self-drawn';
+  const dockPath = !(dock && chrome) ? '' : skinMode.id ? 'flat style fill' : theme.style === 'pop' ? 'pop fill' : a11y.reduceTransparency ? 'solid sheet (Reduce Transparency is on)' : material === 'neon' ? 'neon' : appleDock || appleAll ? `Apple glass (${g.level > 0.5 ? 'regular' : 'clear'}, as the native app${appleAll ? ', glass for all' : ''})` : 'self-drawn';
   useEffect(() => {
     if (dockPath) log('ui', `dock glass: ${dockPath} · type ${material} · blur ${Math.round(g.level * 100)} · radius ${Math.round(radius)} · src/components/Glass.tsx (GlassFill)`);
   }, [dockPath, material, g.level, radius]);
@@ -268,12 +274,13 @@ export function GlassFill({ sunk,
   }
   // ---- Liquid on iOS 26+: the dock and mini player get Apple's glass exactly as the native app draws them (see LG above):
   // Clear, or Frosted (regular) once the Glass blur slider is past half, like the native Clear / Frosted choice
-  if (appleDock && AG) {
+  if ((appleDock || appleAll) && AG) {
     return (
       <AG.GlassView
         key={liquidEpoch}
         pointerEvents="none"
         glassEffectStyle={g.level > 0.5 ? 'regular' : 'clear'}
+        tintColor={tint}
         colorScheme={dark ? 'dark' : 'light'}
         style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
       />

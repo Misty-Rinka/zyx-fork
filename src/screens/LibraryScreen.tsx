@@ -29,6 +29,7 @@ import { useFrame } from '../components/layout';
 import { Reorderable } from '../components/Reorderable';
 import { ReorderableScrollView } from '../components/ReorderableScrollView';
 import { GlassProbe, probeOn } from '../components/glass/GlassProbe';
+import { Gesture, GestureDetector, useManualGesture } from 'react-native-gesture-handler';
 import { ProfileFeed } from '../components/ProfileFeed';
 import { StretchyBg } from '../components/Stretchy';
 import Animated, { FadeInDown, FadeOut, useReducedMotion, useSharedValue } from 'react-native-reanimated';
@@ -266,6 +267,10 @@ export function LibraryScreen() {
   const enter = useRotateEnter();
   // TEMPORARY (19/12): glass probes, only in Glass for all on iOS (components/glass/GlassProbe.tsx)
   const probes = probeOn && theme.glass.material === 'all' && theme.style === 'glass';
+  // probes 10-12 (tab level, each in a small scroll view): 10 no gesture detector, 11 under a hook-API detector exactly as
+  // ReorderableScrollView wraps Library's list (it adds a native wrapper view), 12 under a builder-API detector (no wrapper)
+  const probeHookGesture = useManualGesture({});
+  const probeBuilderGesture = useMemo(() => Gesture.Manual(), []);
   const probeY = pad.top + HEADER_GAP + 64;
   useRenderProbe('Thư viện', { theme, landscape, t, profile, pad, width, height, library, push, onlyDl });
   useDownloads(); // tải xong / xoá bài thì vẽ lại, danh sách lọc theo trạng thái mới
@@ -904,6 +909,23 @@ export function LibraryScreen() {
     {probes && (
       <View pointerEvents="none" style={{ position: 'absolute', left: 16, top: probeY, flexDirection: 'row', gap: 8 }}>
         <GlassProbe n={1} where="Library, tab level" />
+      </View>
+    )}
+    {probes && (
+      <View pointerEvents="none" style={{ position: 'absolute', left: 16, top: probeY + 44, flexDirection: 'row', gap: 8 }}>
+        <Animated.ScrollView style={{ width: 56, height: 34, flexGrow: 0 }} scrollEnabled={false} showsVerticalScrollIndicator={false}>
+          <GlassProbe n={10} where="Library, tab level, in a scroll view, no gesture detector" />
+        </Animated.ScrollView>
+        <GestureDetector gesture={probeHookGesture}>
+          <Animated.ScrollView style={{ width: 56, height: 34, flexGrow: 0 }} scrollEnabled={false} showsVerticalScrollIndicator={false}>
+            <GlassProbe n={11} where="Library, tab level, in a scroll view under a hook-API gesture detector" />
+          </Animated.ScrollView>
+        </GestureDetector>
+        <GestureDetector gesture={probeBuilderGesture}>
+          <Animated.ScrollView style={{ width: 56, height: 34, flexGrow: 0 }} scrollEnabled={false} showsVerticalScrollIndicator={false}>
+            <GlassProbe n={12} where="Library, tab level, in a scroll view under a builder-API gesture detector" />
+          </Animated.ScrollView>
+        </GestureDetector>
       </View>
     )}
     </View>

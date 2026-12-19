@@ -1,5 +1,5 @@
-import { createAudioPlayer, createAudioPlaylist, setAudioModeAsync, AudioMetadata, AudioPlayer, AudioPlaylist } from 'expo-audio';
-import { AppState } from 'react-native';
+import { createAudioPlayer, createAudioPlaylist, requestNotificationPermissionsAsync, setAudioModeAsync, AudioMetadata, AudioPlayer, AudioPlaylist } from 'expo-audio';
+import { AppState, Platform } from 'react-native';
 
 // ---- Trình phát chính của app: một "danh sách phát" (AudioPlaylist) thay vì một bài đơn lẻ.
 // Lý do: màn hình khoá / Dynamic Island / thông báo Android chỉ có nút Bài trước / Bài sau khi trình phát có bài trước / sau.
@@ -193,6 +193,21 @@ export function setNext(next: { key: string; uri: string } | { key: string; uri:
   }
 }
 
+// The queue changed (Play next, Add to queue, a removal, a reorder): drop at once the songs queued in the player that are
+// no longer next, keeping the ones still in the right order (their buffer is kept). Without this, a song ending in the
+// 1.5 s before the new links are fetched went on to the old next song (19/12, Discord report on Lab).
+export function trimNext(wantKeys: string[]) {
+  const p = getPlayer();
+  const cur = p.currentIndex;
+  if (p.trackCount === 0) return;
+  let same = 0;
+  while (same < wantKeys.length && cur + 1 + same < p.trackCount && keys[cur + 1 + same] === wantKeys[same]) same++;
+  if (cur + 1 + same >= p.trackCount) return;
+  for (let i = p.trackCount - 1; i > cur + same; i--) p.remove(i);
+  keys = keys.slice(0, cur + 1 + same);
+  uris = uris.slice(0, cur + 1 + same);
+}
+
 // Có bài kế tiếp xếp sẵn trong trình phát không (để biết hết bài là trình phát tự chuyển hay app phải lo)
 export function hasNext() {
   const p = getPlayer();
@@ -210,8 +225,19 @@ export function setLoopOne(one: boolean) {
 // Hiện bài đang phát ở màn hình khoá / Dynamic Island / thanh thông báo (tên bài, ca sĩ, ảnh, phát/dừng, bài trước/sau, thanh tua).
 // Trên Android đây cũng là thứ giữ cho nhạc chạy nền: không bật thì hệ điều hành dừng nhạc sau khoảng 3 phút.
 // Lần đầu bật điều khiển, các bài sau chỉ đổi thông tin. Lỗi (vd. Expo Go không hỗ trợ) thì bỏ qua, nhạc vẫn phát
+// Android 13+: an app may only post notifications after it asked. v1.4.0 never declared or asked for the permission, so
+// "Allow notifications" in the phone's settings switched itself back off (user report 14/12, iQOO on OriginOS 6) and
+// some phones showed no playback controls. Asked once, with the first song, when the reason is plain to see.
+let askedNotify = false;
+function askNotifyOnce() {
+  if (askedNotify || Platform.OS !== 'android' || Number(Platform.Version) < 33) return;
+  askedNotify = true;
+  requestNotificationPermissionsAsync().catch(() => {});
+}
+
 export function showNowPlaying(meta: AudioMetadata) {
   const p = getPlayer();
+  askNotifyOnce();
   try {
     if (!lockScreenOn) {
       p.setActiveForLockScreen(true, meta, { showNextTrack: true, showPreviousTrack: true });

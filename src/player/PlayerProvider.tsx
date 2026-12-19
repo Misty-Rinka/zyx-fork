@@ -591,6 +591,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           giveUp();
           return;
         }
+        // 19/12 (Discord: Play next / Add to queue "broken" on Lab): a request for the old next songs that was still
+        // fetching a link when the user changed the queue finished after the new request and put the old songs back into
+        // the player, so the song just added was skipped when this one ended. A newer request wins: this one stops.
+        if (lastQueueReq.current.key !== reqKey) {
+          flog(`queue: dropped an older request for the next songs (${it.title}), the queue changed · src/player/PlayerProvider.tsx (queueUpcomingRef)`, 'music');
+          return;
+        }
         ready.push({ key: it.qid, uri });
         audio().setNext(ready);
       }
@@ -605,6 +612,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
     fxPrefetch(nextTrackId); // Chế độ âm thanh đang bật: tải trước file bài sau
     const items = next2Item ? [nextItem, next2Item] : [nextItem];
+    audio().trimNext(items.map((x) => x.qid)); // songs no longer next leave the player now, not after the links are fetched
     // App đang mở: đợi bài hiện tại chạy được một chút rồi mới lấy link bài sau (không tranh mạng với bài đang mở).
     // App ở nền (màn hình khoá): lấy ngay, để nút Bài sau ở màn hình khoá dùng được
     const run = (why: string) => queueUpcomingRef.current(curQid, items, why);

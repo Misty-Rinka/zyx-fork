@@ -17,6 +17,7 @@ import { LANGUAGES, useT } from '../i18n';
 import { useNav } from '../nav/Nav';
 import { signOut, useSession } from '../data/auth';
 import { setCrossfade, useCrossfade } from '../player/crossfade';
+import { setHistoryPaused, useHistoryPaused } from '../data/historyPause';
 import { setCrashReports, useCrashReports } from '../data/crashReports';
 import { FrostFill } from '../components/kit/FrostFill';
 import { GlassFill, glassShadow, solidShadow } from '../components/Glass';
@@ -118,6 +119,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const syncErr = useProfileSyncError();
   const crashReports = useCrashReports();
   const crossfade = useCrossfade();
+  const historyOff = useHistoryPaused();
   const isAdmin = useIsAdmin();
   const enter = useRotateEnter();
   useRenderProbe('Cài đặt', { theme, landscape, t, push, pad, session, profile, syncErr, crossfade });
@@ -219,6 +221,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     <Group label={t('settings.group.playback')} color={GROUP_COLORS.sky}>
       {/* Crossfade: the old song fades out while the next one fades in over 6 seconds */}
       <Row first left={<IconTile name="shuffle" />} title={t('settings.crossfade')} hint={t('settings.crossfadeHint')} right={<Toggle value={crossfade} onChange={setCrossfade} />} />
+      <Row left={<IconTile name="eye-off" />} title={t('settings.historyPause')} hint={t('settings.historyPauseHint')} right={<Toggle value={historyOff} onChange={setHistoryPaused} />} />
       <Row left={<IconTile name="time" />} title={t('museum.rowTitle')} right={<Chevron />} onPress={() => push({ type: 'stats' })} />
       {/* Import playlists from other apps (28/11): Spotify first */}
       <Row left={<IconTile name="download" />} title={t('settings.importSpotify')} right={<Chevron />} onPress={() => push({ type: 'import' })} />

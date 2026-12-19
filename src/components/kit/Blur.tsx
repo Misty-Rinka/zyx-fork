@@ -3,17 +3,33 @@
 //   scrim (default)  a light dim, for the page behind an open popup
 //   panel            a solid surface, for a sheet that used blur as its own material
 //   none             nothing at all, for a soft edge or a motion veil
-import React from 'react';
-import { View } from 'react-native';
+// Android (19/12, user report: the account panel was see-through and hard to read): expo-blur draws no blur on Android
+// unless it is given a blur target and method, so a "panel" there showed only a faint tint over the page. A panel now
+// blurs the pages for real when the see-through dock's blur target exists (Android 12+, glass/blurTarget.ts), and is a
+// frosted, nearly solid sheet otherwise.
+import React, { useContext } from 'react';
+import { Platform, View } from 'react-native';
 import { BlurView as ExpoBlurView } from 'expo-blur';
 import { skinMode } from '../../theme/skin';
+import { BlurTargetCtx, InsideBlurTargetCtx } from '../glass/blurTarget';
 
 type Props = React.ComponentProps<typeof ExpoBlurView> & { flat?: 'scrim' | 'panel' | 'none' };
 
+const ANDROID = Platform.OS === 'android';
+const ANDROID_12 = ANDROID && Number(Platform.Version) >= 31;
+
 export function BlurView({ flat = 'scrim', ...props }: Props) {
-  if (!skinMode.id) return <ExpoBlurView {...props} />;
-  if (flat === 'none') return null;
+  const target = useContext(BlurTargetCtx);
+  const inside = useContext(InsideBlurTargetCtx);
   const dark = props.tint === 'dark';
+  if (!skinMode.id) {
+    if (ANDROID && flat === 'panel') {
+      if (ANDROID_12 && target && !inside) return <ExpoBlurView {...props} blurTarget={target} blurMethod="dimezisBlurViewSdk31Plus" blurReductionFactor={2} />;
+      return <View pointerEvents="none" style={[props.style, { backgroundColor: dark ? 'rgba(24,26,32,0.9)' : 'rgba(244,244,246,0.92)' }]} />;
+    }
+    return <ExpoBlurView {...props} />;
+  }
+  if (flat === 'none') return null;
   const backgroundColor = flat === 'panel' ? (dark ? skinMode.look.panelDark : skinMode.look.float) : dark ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.14)';
   return <View pointerEvents="none" style={[props.style, { backgroundColor }]} />;
 }

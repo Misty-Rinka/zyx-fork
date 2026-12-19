@@ -2,6 +2,7 @@ import { alexReact } from './alexEyes';
 import { Platform } from 'react-native';
 import { useEffect, useState } from 'react';
 import type { Track } from './mock';
+import { historyPaused } from './historyPause';
 
 // ---------------------------------------------------------------------------
 // Dữ liệu của người dùng, lưu ngay trong máy bằng SQLite:
@@ -169,6 +170,7 @@ const safe = <T>(fallback: T, fn: (d: DB) => T): T => {
 // ---------------- Lịch sử nghe ----------------
 export function recordPlay(t: Track, ctx: PlayContext) {
   if (t.id === 'none') return;
+  if (historyPaused()) return; // Settings › Pause listening history (data/historyPause.ts)
   safe(undefined, (d) => {
     d.withTransactionSync(() => {
       saveTrack(d, t);

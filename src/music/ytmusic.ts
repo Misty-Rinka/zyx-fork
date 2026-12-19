@@ -161,9 +161,9 @@ function rememberClient(client: string) {
 
 // Lý do YouTube không cho phát (cần đăng nhập / bị nghi là bot / video bị chặn vùng...): "Streaming data not available"
 // không nói gì, nên hỏi thêm thông tin video để ghi vào nhật ký
-async function whyUnplayable(yt: Innertube, videoId: string): Promise<string> {
+async function whyUnplayable(yt: Innertube, videoId: string, client: (typeof CLIENTS)[number] = 'IOS'): Promise<string> {
   try {
-    const info = await withTimeout(yt.getBasicInfo(videoId, { client: 'IOS' } as any), 5000, 'hỏi lý do');
+    const info = await withTimeout(yt.getBasicInfo(videoId, { client } as any), 5000, 'hỏi lý do');
     const ps: any = (info as any).playability_status;
     if (!ps) return 'không rõ lý do';
     return [ps.status, ps.reason, ps.error_screen?.subreason?.toString?.()].filter(Boolean).join(' · ') || 'không rõ lý do';
@@ -179,10 +179,15 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
     return await getAudioOnce(videoId, log, muxed);
   } catch (e1) {
     let why = '';
+    // 16/12 (300 logs): on 1.4.0 YTMUSIC is the only client that ever gives a link, and when it gives none the IOS
+    // client asked here mostly answers "OK", which explains nothing. Ask YTMUSIC itself too (same moment, no extra
+    // wait). Its answer is only written down: what counts as a removed song is still decided on the IOS answer
+    let whyMusic = '';
     try {
       const yt = await getSession(log);
-      why = await whyUnplayable(yt, videoId);
+      [why, whyMusic] = await Promise.all([whyUnplayable(yt, videoId), whyUnplayable(yt, videoId, 'YTMUSIC')]);
     } catch {}
+    log?.(`YTMUSIC answers: ${whyMusic || 'nothing'}`);
     // Bài đã bị xoá / để riêng tư / chặn bản quyền: thử lại vô ích (log 21/11 16:40: "LOGIN_REQUIRED · This video is private"
     // → app thử thêm 7 client + tạo phiên mới mất mấy giây rồi vẫn báo lỗi). Báo ngay để trình phát chuyển bài.
     // (KHÔNG tính "Sign in to confirm you're not a bot": đó là YouTube chặn tạm, tạo phiên mới có thể hết)
@@ -195,7 +200,7 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
     try {
       return await getAudioOnce(videoId, log, muxed);
     } catch (e2) {
-      throw new Error(`${String((e2 as Error)?.message ?? e2)}\nYouTube trả lời: ${why}`);
+      throw new Error(`${String((e2 as Error)?.message ?? e2)}\nYouTube trả lời: ${why}\nYTMUSIC answers: ${whyMusic || 'nothing'}`);
     }
   }
 }
@@ -213,6 +218,8 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
   // Client chạy được lần trước lên đầu (giữ nguyên thứ tự còn lại)
   if (preferredClient) attempts.sort((a, b) => Number(b.client === preferredClient) - Number(a.client === preferredClient));
   const start = Date.now();
+  // A link whose check ran out of time (slow network), kept in case no client does better
+  let unchecked: AudioInfo | null = null;
   for (const { client, quality } of attempts) {
     if (Date.now() - start > 25000) break; // tổng cộng tối đa ~25 giây rồi báo lỗi
     const t0 = Date.now();
@@ -238,6 +245,14 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
         'kiểm tra link'
       ).catch((e) => {
         ctrl.abort();
+        // 16/12 (logs, mostly Android): on a slow network the check runs out of time, the link was thrown away, no
+        // other client had one, and the song showed "Couldn't play". No answer in time is not a refusal (a refused
+        // link answers at once with 403): keep it, and let the player try it if nothing better turns up
+        if (!unchecked && /quá/.test(String((e as Error)?.message))) {
+          try {
+            unchecked = { url, client, mime: format.mime_type, host: new URL(url).host };
+          } catch {}
+        }
         throw e;
       });
       log?.(`Client ${client}: kiểm tra link, HTTP ${probe.status}`);
@@ -251,6 +266,10 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
       log?.(`Client ${client} (${quality}): lỗi - ${msg}`);
       errors.push(`${client}/${quality}: ${msg}`);
     }
+  }
+  if (unchecked) {
+    log?.(`Client ${(unchecked as AudioInfo).client}: link check timed out and no other client has a link, playing it unchecked`);
+    return unchecked;
   }
   throw new Error('Không client nào lấy được link phát.\n' + errors.join('\n'));
 }

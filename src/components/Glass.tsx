@@ -189,11 +189,20 @@ function PopPressFill({ press, radius, fill, ink }: { press: SharedValue<number>
 // and are re-created by key.
 // 19/12: this alone did not bring Library's glass back. The cause was how the tab is first built (App.tsx, keepAll in
 // TabStage); this timing was part of the build in which the glass first drew and has not been tested without it.
+// When the pushed page a glass sits in was built (App.tsx PageGlass); null outside pushed pages
+export const PageBornCtx = createContext<{ t: number } | null>(null);
 export function useGlassArmed(epoch: string, chrome: boolean) {
   const fade = useContext(TabFadeCtx);
-  const [armed, setArmed] = useState(chrome);
+  // 19/12 (Tyson: the buttons and first rows of a playlist page jumped once after the page had slid in — why not as in
+  // Home and Library, whose glass is ready before it is seen?). A pushed page is fully opaque from its first frame (it
+  // slides in, it does not fade), so glass built together with the page gets its effect at once and is ready while the
+  // page is still off screen. Only glass built in the page's first 0.7 s: a popup or menu opened from the page later
+  // fades in, and keeps the short wait below
+  const born = useContext(PageBornCtx);
+  const instant = useRef(!chrome && !!born && Date.now() - born.t < 700).current;
+  const [armed, setArmed] = useState(chrome || instant);
   const first = useRef(true);
-  const armedRef = useRef(chrome);
+  const armedRef = useRef(chrome || instant);
   useEffect(() => {
     if (chrome) return;
     // TEST 19/12 (Tyson: any blink of the glass is not acceptable): a glass that has its effect keeps it, whatever the

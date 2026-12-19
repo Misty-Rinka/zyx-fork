@@ -61,7 +61,7 @@ import { CollectionScreen } from './src/screens/CollectionScreen';
 import { ArtistScreen } from './src/screens/ArtistScreen';
 import { FadeLayer, SwipeBack } from './src/nav/SwipeBack';
 import RAnimated, { cancelAnimation, Easing as REasing, FadeOut, makeMutable, SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { GlassInside } from './src/components/Glass';
+import { GlassInside, PageBornCtx } from './src/components/Glass';
 // one refraction canvas per tab / page (native only: the web build has no Skia lens)
 const GlassLayer: React.ComponentType<{ children: React.ReactNode; fade?: SharedValue<number>; shift?: SharedValue<number>; awake?: boolean }> =
   Platform.OS === 'web' ? ({ children }) => <>{children}</> : require('./src/components/glass/GlassLayer').GlassLayer;
@@ -188,10 +188,13 @@ function TabPane({ id, o, x, visible, active, pre, keepLayout, children }: { id:
 
 // Trang mở chồng (playlist, album...): kính bên trong dùng kính tự vẽ như trong tab (xem GlassInside trong Glass.tsx)
 function PageGlass({ children }: { children: React.ReactNode }) {
+  const born = useRef({ t: Date.now() }).current; // see useGlassArmed in Glass.tsx
   return (
-    <GlassInside>
-      <GlassLayer>{children}</GlassLayer>
-    </GlassInside>
+    <PageBornCtx.Provider value={born}>
+      <GlassInside>
+        <GlassLayer>{children}</GlassLayer>
+      </GlassInside>
+    </PageBornCtx.Provider>
   );
 }
 

@@ -5,7 +5,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, SharedValue, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, SharedValue, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { beginMotion, endMotion } from '../components/JankMonitor';
 import { useScreenSize } from '../components/ScreenSize';
@@ -57,19 +57,26 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
   const [live, setLive] = useState(true);
   const coverDone = useCallback(() => setLive(false), []);
 
+  const { theme } = useTheme();
+  const veiled = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
   const markEntered = useCallback(() => setEntered(true), []);
   const back = useCallback(() => onBack(), [onBack]);
 
   // Trượt vào
   useEffect(() => {
-    if (fade) fade.value = withTiming(0, { duration: ENTER_MS, easing: SHEET });
-    x.value = withTiming(0, { duration: ENTER_MS, easing: SHEET }, (done) => {
+    // veiled (Glass for all on iOS): a fade in two halves (screen underneath out, this page in), at an even pace so
+    // both halves can be seen, and started a moment late so building the page does not swallow the first half
+    // (recording 20/12 00:46: with the sheet curve the change read as a cut)
+    const enter = veiled ? { duration: 440, easing: Easing.linear } : { duration: ENTER_MS, easing: SHEET };
+    const wait = veiled ? 60 : 0;
+    if (fade) fade.value = withDelay(wait, withTiming(0, enter));
+    x.value = withDelay(wait, withTiming(0, enter, (done) => {
       if (!done) return;
       cover.value = withTiming(0, { duration: 180 }, (ok) => {
         if (ok) scheduleOnRN(coverDone);
       });
       scheduleOnRN(markEntered);
-    });
+    }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Trượt ra rồi đóng trang (dùng cho cả nút back và vuốt)
@@ -89,8 +96,9 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
       if (fade) fade.value = withSpring(1, { ...cfg, velocity: velocity / Math.max(1, w.value) });
       x.value = withSpring(w.value, cfg, finish);
     } else {
-      if (fade) fade.value = withTiming(1, { duration: LEAVE_MS, easing: SHEET });
-      x.value = withTiming(w.value, { duration: LEAVE_MS, easing: SHEET }, finish);
+      const out = veiled ? { duration: 400, easing: Easing.linear } : { duration: LEAVE_MS, easing: SHEET };
+      if (fade) fade.value = withTiming(1, out);
+      x.value = withTiming(w.value, out, finish);
     }
   };
   const leave = useCallback(() => {
@@ -143,8 +151,6 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
   // (Apple's glass would stop being drawn): the screen underneath first fades into the shared background under its own
   // background copy (FadeLayer below), then this page, which waits off screen until half way, fades in from under a
   // background copy of its own. The swipe from the left edge runs the same two halves backwards, with the finger
-  const { theme } = useTheme();
-  const veiled = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
   const pageStyle = useAnimatedStyle(() => ({ transform: [{ translateX: veiled ? (x.value > w.value * 0.5 ? w.value : 0) : x.value }] }));
   const pageVeil = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, (2 * x.value) / Math.max(1, w.value))) }));
   // Nền đứng yên: trang dịch sang phải bao nhiêu thì lớp nền bên trong dịch ngược lại bấy nhiêu

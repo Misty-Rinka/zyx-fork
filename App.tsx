@@ -245,6 +245,21 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
   };
   const shownRef = useRef(shown);
   const prev = useRef(shown);
+  // Glass for all on iOS: put the new tab on screen under the background copy (see the tab switch below)
+  const reveal = useRef(false);
+  const swapTo = useCallback((id: PageTab) => {
+    if (id !== shownRef.current) return; // another tab was picked meanwhile: its own fade will swap
+    for (const t of TAB_ORDER) {
+      sv[t].o.value = 1;
+      sv[t].x.value = 0;
+    }
+    reveal.current = true;
+    setVisible((v) => (v.size === 1 && v.has(id) ? new Set(v) : new Set([id])));
+    if (!shownOnce.current.has(id)) {
+      shownOnce.current.add(id);
+      bumpLiquid('tab', 60, 'screen');
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const hide = useCallback((id: PageTab) => {
     if (id === shownRef.current) return;
     setVisible((v) => {
@@ -266,19 +281,13 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
     // nothing is ever see-through above the glass, so a tab switch sends no rebuild signal at all — except the first
     // time a tab is shown, when its glass (given its effect while parked off screen) is refreshed once on screen
     if (keepAll) {
-      for (const id of TAB_ORDER) {
-        cancelAnimation(sv[id].o);
-        sv[id].o.value = 1;
-        sv[id].x.value = 0;
-      }
-      setVisible(new Set([shown]));
+      // 20/12 (Tyson: the fade must go both ways): the background copy first fades IN over the tab being left, the
+      // tabs are swapped while it is fully on, and it fades out over the new tab once that tab is on screen
       cancelAnimation(veil);
-      veil.value = 1;
-      veil.value = withTiming(0, { duration: 220, easing: REasing.out(REasing.cubic) });
-      if (!shownOnce.current.has(shown)) {
-        shownOnce.current.add(shown);
-        bumpLiquid('tab', 60, 'screen');
-      }
+      const to = shown;
+      veil.value = withTiming(1, { duration: 150, easing: REasing.in(REasing.quad) }, (done) => {
+        if (done) scheduleOnRN(swapTo, to);
+      });
       return;
     }
     const dir = Math.sign(TAB_ORDER.indexOf(shown) - TAB_ORDER.indexOf(from)) || 1;
@@ -311,6 +320,11 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
   // the shown tab has been put on screen (this render committed display: flex): now fade it in
   useLayoutEffect(() => {
     if (visible.has(shown)) startFadeIn(shown);
+    if (keepAll && reveal.current && visible.has(shown)) {
+      reveal.current = false;
+      // two frames later, so putting the tab back (unfreeze, layout) does not swallow the start of the fade
+      requestAnimationFrame(() => requestAnimationFrame(() => (veil.value = withTiming(0, { duration: 240, easing: REasing.out(REasing.quad) }))));
+    }
   }, [visible, shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

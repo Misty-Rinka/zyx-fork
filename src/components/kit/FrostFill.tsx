@@ -34,6 +34,9 @@ export function FrostFill({ radius, wash: washIn, dark, flat, sunk }: { radius: 
     return <SkinFill radius={radius} kind={sunk ? 'dn' : panel ? 'float' : 'up'} dark={dark && !panel} panelDark={dark && panel} />;
   }
   if (popMode.on) return <GlassFill radius={radius} solid={0.45} slab />;
+  // Glass for all (19/12, Tyson: Library cards stayed see-through plates while the dock was real glass): the frost
+  // becomes the same glass as every other surface (Apple's glass on iOS 26+, ColorOS 17 elsewhere)
+  if (theme.glass.material === 'all' && theme.style === 'glass' && !a11y.reduceTransparency) return <GlassFill radius={radius} solid={0.5} dark={dark} />;
   const light = !dark && isLightBg(theme.colors.bg);
   const canBlur = Platform.OS === 'ios' && !a11y.reduceTransparency && perf.frostBlur && !flat; // perf: Lab fps hunt
   const wash = canBlur ? washIn ?? (light ? 0.34 : 0.16) : flat && !a11y.reduceTransparency ? washIn ?? (light ? 0.6 : 0.4) : light ? 0.9 : 0.8; // no blur: near solid so text stays readable

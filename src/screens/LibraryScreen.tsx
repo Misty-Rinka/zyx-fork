@@ -475,6 +475,7 @@ export function LibraryScreen() {
             {(p) => (
               <>
                 <GlassFill radius={TILE_R} solid={0.5} slab press={p} sunk={dotSunk()} />
+                {probes && items.indexOf(it) === 0 && <View pointerEvents="none" style={{ position: 'absolute', right: 6, top: 16, zIndex: 5 }}><GlassProbe n={9} where="Library list, inside the first playlist tile" /></View>}
                 <CoverBox item={it} size={50} radius={TILE_R - 6} />
                 <View style={{ flex: 1, marginHorizontal: 10 }}>
                   <Text numberOfLines={1} style={[styles.tileName, { color: text }]}>{titleOf(it)}</Text>
@@ -871,6 +872,7 @@ export function LibraryScreen() {
         {/* Profile / Playlists switch (07/12); Albums and Artists moved into the filter menu of the corner pill */}
         <View style={{ paddingHorizontal: H_PAD, marginTop: 28 }}>
           <SegmentSwitch options={[t('lib.profile'), t('lib.playlists')]} index={filter === 'profile' ? 0 : 1} onChange={showSection} />
+          {probes && <View pointerEvents="none" style={{ position: 'absolute', left: H_PAD, top: -30 }}><GlassProbe n={4} where="Library list, in the switch's row" /></View>}
         </View>
 
         {/* Mục Profile: bài đăng / đăng lại / share thay cho danh sách thư viện */}
@@ -886,12 +888,15 @@ export function LibraryScreen() {
         {listControls}
         {/* Danh sách */}
         <View style={{ paddingHorizontal: H_PAD, marginTop: 16 }}>
+          {probes && <View pointerEvents="none" style={{ position: 'absolute', right: H_PAD, top: -12, zIndex: 5 }}><GlassProbe n={5} where="Library list, in the tiles' wrapper" /></View>}
           {renderItems()}
         </View>
         {!withNewTile && addRow}
         </>
         )}
+        {probes && <View pointerEvents="none" style={{ position: 'absolute', left: 16 + 64, top: probeY }}><GlassProbe n={3} where="Library list, inside the content view" /></View>}
       </Animated.View>
+      {probes && <View pointerEvents="none" style={{ position: 'absolute', left: 16 + 128, top: probeY }}><GlassProbe n={2} where="Library list, direct child of the scroll view" /></View>}
       {overlays}
     </ReorderableScrollView>
     </GlassScroll>

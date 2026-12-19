@@ -1,7 +1,9 @@
 // TEMPORARY (19/12): numbered test chips for Apple's glass inside the tabs (Glass for all, iOS).
 // Each chip is one Apple glass view (regular, tinted red so it cannot be missed on a black page) with its number on it,
 // and it gets its effect exactly as every other glass in a tab does (useGlassArmed in Glass.tsx). Chip 6 sits in Home,
-// where glass is known to draw: it must be red, or the chip itself is wrong. Chip 1 sits in Library. Remove when done.
+// where glass is known to draw: it must be red, or the chip itself is wrong. Chip 1 sits in Library at tab level (red since
+// 19:27). Chips 2, 3, 4, 5, 9 sit one layer deeper each inside Library's scroll list (see LibraryScreen): the first one
+// that is not red names the layer that stops the glass. Remove when done.
 import React, { useContext, useEffect } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { log } from '../../data/applog';

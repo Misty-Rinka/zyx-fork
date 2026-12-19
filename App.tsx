@@ -153,7 +153,7 @@ const TAB_IN = { duration: 180, easing: REasing.out(REasing.cubic) };
 const TAB_OUT = { duration: 140, easing: REasing.out(REasing.quad) };
 
 const PARKED = { left: 20000, right: -20000 } as const; // a hidden tab that keeps its size: far off screen
-function TabPane({ id, o, x, visible, active, pre, keepLayout, children }: { id: string; o: SharedValue<number>; x: SharedValue<number>; visible: boolean; active: boolean; pre?: boolean; keepLayout?: boolean; children: React.ReactNode }) {
+function TabPane({ id, o, x, visible, active, pre, keepLayout, refreeze, children }: { id: string; o: SharedValue<number>; x: SharedValue<number>; visible: boolean; active: boolean; pre?: boolean; keepLayout?: boolean; refreeze?: boolean; children: React.ReactNode }) {
   const style = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateX: x.value }] }));
   return (
     // the refraction canvas sits outside the hidden view (see GlassLayer: fade / shift / awake)
@@ -177,7 +177,11 @@ function TabPane({ id, o, x, visible, active, pre, keepLayout, children }: { id:
         <GlassInside>
           <LiquidTabCtx.Provider value={id}>
             <TabFadeCtx.Provider value={o}>
-              <Freeze freeze={!keepLayout && !visible && !pre}>{children}</Freeze>
+              {/* refreeze (TEST 20/12, Glass for all on iOS): log 00:02 — with no tab frozen, all five tabs re-rendered on every
+                  page open / close (20–60 ms each time) and hidden tabs on every data change. The hidden tabs other
+                  than Home are frozen again, still parked and first built opaque; whether Apple's glass survives
+                  the freeze is what this test is for */}
+              <Freeze freeze={(!keepLayout || !!refreeze) && !visible && !pre}>{children}</Freeze>
             </TabFadeCtx.Provider>
           </LiquidTabCtx.Provider>
         </GlassInside>
@@ -315,7 +319,7 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
         const el = render(id);
         if (!el) return null;
         return (
-          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home' || keepAll}>
+          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home' || keepAll} refreeze={keepAll && id !== 'home'}>
             <Prof id={`tab ${id}`}>{el}</Prof>
           </TabPane>
         );

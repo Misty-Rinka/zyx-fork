@@ -18,6 +18,25 @@ import { SkinFill } from './kit/SkinFill';
 import { isLens, LENS, rimShadow, type GlassMaterial } from './glass/materials';
 import { useGlassBackdrop } from './glass/backdropContext';
 import { useGlassA11y } from '../theme/a11y';
+import { useLiquidEpoch } from './glass/liquidEpoch';
+
+// Apple's own glass (iOS 26+), only for the dock and the mini player in the Liquid type (19/12, Tyson: "take the
+// native app's dock design over"). The native iOS app draws its dock with SwiftUI's glassEffect, Clear or Frosted,
+// with nothing painted over it and nothing clipping it, and there it looks clear and bends what is behind. The first
+// tries here (06/12-16/12) put a tint colour over the glass and clipped it with overflow: hidden, which is what made
+// it look like a solid lid: iOS paints a tint thickly, and a clip cuts off the bent rim. Here the glass gets its corner
+// radius through the library's own corner setting and no tint, as in the native app. (LG below stays null: the rest
+// of the app keeps its own glass.)
+const AG: typeof import('expo-glass-effect') | null = (() => {
+  if (Platform.OS !== 'ios') return null;
+  try {
+    const m = require('expo-glass-effect') as typeof import('expo-glass-effect');
+    return m.isLiquidGlassAvailable() && m.isGlassEffectAPIAvailable() ? m : null;
+  } catch {
+    return null;
+  }
+})();
+export const hasIosDockGlass = !!AG;
 // Skia only on iOS / Android (web has no refraction)
 const LensMod: typeof import('./glass/Lens') | null = Platform.OS === 'web' ? null : require('./glass/Lens');
 const Lens = LensMod?.Lens ?? null;
@@ -202,9 +221,13 @@ export function GlassFill({ sunk,
   const material: GlassMaterial = forceMaterial ?? theme.glass.material ?? 'glow';
   const dark = glassTint === 'dark';
   const real = Platform.OS !== 'web';
+  // A glass view created while something above it was see-through (a fade, the player over the screen, the app coming
+  // back) is never drawn by iOS: the dock's glass is re-created after those moments (glass/liquidEpoch.ts, 'all' only)
+  const liquidEpoch = useLiquidEpoch(true);
+  const appleDock = !!AG && real && dock && chrome && material === 'liquid' && !forceMaterial && !insideTarget && !skinMode.id && theme.style !== 'pop' && !a11y.reduceTransparency;
   // Which glass the dock really draws, written to the log once per change (16/12: "iOS glass on the dock" was switched
   // on and the dock looked the same; from a screenshot nobody can tell real iOS glass from the blurred fill)
-  const dockPath = !(dock && chrome) ? '' : skinMode.id ? 'flat style fill' : theme.style === 'pop' ? 'pop fill' : a11y.reduceTransparency ? 'solid sheet (Reduce Transparency is on)' : material === 'neon' ? 'neon' : 'self-drawn';
+  const dockPath = !(dock && chrome) ? '' : skinMode.id ? 'flat style fill' : theme.style === 'pop' ? 'pop fill' : a11y.reduceTransparency ? 'solid sheet (Reduce Transparency is on)' : material === 'neon' ? 'neon' : appleDock ? `Apple glass (${g.level > 0.5 ? 'regular' : 'clear'}, as the native app)` : 'self-drawn';
   useEffect(() => {
     if (dockPath) log('ui', `dock glass: ${dockPath} · type ${material} · blur ${Math.round(g.level * 100)} · radius ${Math.round(radius)} · src/components/Glass.tsx (GlassFill)`);
   }, [dockPath, material, g.level, radius]);
@@ -240,6 +263,19 @@ export function GlassFill({ sunk,
           SQUIRCLE,
           { borderRadius: radius, backgroundColor: forceDark ? '#1A1A1E' : theme.colors.surface, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: dark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.22)' },
         ]}
+      />
+    );
+  }
+  // ---- Liquid on iOS 26+: the dock and mini player get Apple's glass exactly as the native app draws them (see LG above):
+  // Clear, or Frosted (regular) once the Glass blur slider is past half, like the native Clear / Frosted choice
+  if (appleDock && AG) {
+    return (
+      <AG.GlassView
+        key={liquidEpoch}
+        pointerEvents="none"
+        glassEffectStyle={g.level > 0.5 ? 'regular' : 'clear'}
+        colorScheme={dark ? 'dark' : 'light'}
+        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
       />
     );
   }

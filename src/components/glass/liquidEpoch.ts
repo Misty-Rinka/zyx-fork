@@ -15,7 +15,9 @@ import { log } from '../../data/applog';
 // fade): the 'screen' counter was shared by every tab. A hidden (frozen) tab therefore saw a changed counter the moment
 // it came back and re-created all its glass right then, during the fade — and again when its own rebuild fired. Now
 // each tab has its own counter: a tab's glass is rebuilt once, after that tab has finished fading in.
-const ENABLED = false;
+// 19/12: on again, for the one glass that is real iOS glass once more: the dock and mini player in the Liquid type on
+// iOS 26+ (Glass.tsx, appleDock). They read the 'all' counter only, so tab switches and page pushes rebuild nothing.
+const ENABLED = true;
 let epoch = 0; // all glass
 let screenEpoch = 0; // glass in pages (outside the tabs)
 const tabEpoch: Record<string, number> = {}; // glass inside each tab

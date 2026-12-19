@@ -3,6 +3,7 @@ import { registerBenchScroll } from '../debug/bench';
 import { EdgeFade } from '../components/kit/EdgeFade';
 import { regionLabel } from '../data/country';
 import { GlassScroll } from '../components/glass/scrollContext';
+import { GlassProbe, probeOn } from '../components/glass/GlassProbe';
 import { SplitPane } from '../components/SplitPane';
 import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components/Glass';
 import { dotSunk } from '../components/kit/pill';
@@ -1177,6 +1178,12 @@ export function HomeScreen() {
       <Prof id="Home.bar">{pill}</Prof>
       {/* 08/12 header: Alex left, the Song / Feed switch (pill above) centred, avatar with streak right */}
       <TabHeader top={rowTop + (SWITCH_H - HEADER_H) / 2} center={<View />} right={<StreakAvatar badge={false} />} />
+      {/* TEMPORARY (19/12): the control chip for the glass test in Library (components/glass/GlassProbe.tsx) */}
+      {probeOn && theme.glass.material === 'all' && theme.style === 'glass' && (
+        <View pointerEvents="none" style={{ position: 'absolute', left: 16, top: rowTop + SWITCH_H + 12 }}>
+          <GlassProbe n={6} where="Home, tab level" />
+        </View>
+      )}
     </View>
   );
 }

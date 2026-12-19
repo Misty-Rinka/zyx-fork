@@ -29,7 +29,6 @@ import { useFrame } from '../components/layout';
 import { Reorderable } from '../components/Reorderable';
 import { ReorderableScrollView } from '../components/ReorderableScrollView';
 import { GlassProbe, probeOn } from '../components/glass/GlassProbe';
-import { GestureDetector, useManualGesture } from 'react-native-gesture-handler';
 import { ProfileFeed } from '../components/ProfileFeed';
 import { StretchyBg } from '../components/Stretchy';
 import Animated, { FadeInDown, FadeOut, useReducedMotion, useSharedValue } from 'react-native-reanimated';
@@ -267,7 +266,6 @@ export function LibraryScreen() {
   const enter = useRotateEnter();
   // TEMPORARY (19/12): glass probes, only in Glass for all on iOS (components/glass/GlassProbe.tsx)
   const probes = probeOn && theme.glass.material === 'all' && theme.style === 'glass';
-  const probeGesture = useManualGesture({});
   const probeY = pad.top + HEADER_GAP + 64;
   useRenderProbe('Thư viện', { theme, landscape, t, profile, pad, width, height, library, push, onlyDl });
   useDownloads(); // tải xong / xoá bài thì vẽ lại, danh sách lọc theo trạng thái mới
@@ -893,24 +891,14 @@ export function LibraryScreen() {
         {!withNewTile && addRow}
         </>
         )}
-        {probes && <View pointerEvents="none" style={{ position: 'absolute', left: 16, top: probeY + 44 }}><GlassProbe n={3} where="scroll content, inside the entering view" /></View>}
       </Animated.View>
-      {probes && <View pointerEvents="none" style={{ position: 'absolute', left: 16 + 64, top: probeY + 44 }}><GlassProbe n={5} where="scroll content, outside the entering view" /></View>}
       {overlays}
     </ReorderableScrollView>
     </GlassScroll>
     <TabHeader top={pad.top + HEADER_GAP} title={t('tab.library')} y={scrollY} right={undefined} />
     {probes && (
       <View pointerEvents="none" style={{ position: 'absolute', left: 16, top: probeY, flexDirection: 'row', gap: 8 }}>
-        <GlassProbe n={1} where="tab level, outside any scroll view" />
-        <ScrollView scrollEnabled={false} style={{ width: 56, height: 34, flexGrow: 0 }}>
-          <GlassProbe n={2} where="inside a plain ScrollView, no gesture detector" />
-        </ScrollView>
-        <GestureDetector gesture={probeGesture}>
-          <View collapsable={false}>
-            <GlassProbe n={4} where="inside a GestureDetector, no scroll view" />
-          </View>
-        </GestureDetector>
+        <GlassProbe n={1} where="Library, tab level" />
       </View>
     )}
     </View>

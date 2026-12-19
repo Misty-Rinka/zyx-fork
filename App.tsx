@@ -70,7 +70,7 @@ import { bumpLiquid, LiquidTabCtx, setLiquidTab } from './src/components/glass/l
 const GlassBackdropProvider: typeof import('./src/components/glass/backdrop').GlassBackdropProvider =
   Platform.OS === 'web' ? ({ children }: { children: React.ReactNode }) => <>{children}</> : require('./src/components/glass/backdrop').GlassBackdropProvider;
 import { scheduleOnRN } from 'react-native-worklets';
-import { AppBackground } from './src/components/AppBackground';
+import { AppBackground, PageBackdrop } from './src/components/AppBackground';
 import { AmbientEffect } from './src/components/AmbientLayer';
 import { musicSupported, ytmusic } from './src/music/lazy';
 import { ThemeTransition } from './src/theme/ThemeTransition';
@@ -218,6 +218,12 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const fadeInFor = useRef<PageTab | null>(shown);
+  // Glass for all on iOS: the fade between tabs is done by a copy of the app background laid OVER the tabs (a sibling
+  // above them, not a parent): at a switch it is put fully on, which hides the tab that has just come on screen, and
+  // fades out, so the new tab appears to fade in. The tabs themselves stay fully opaque, which Apple's glass needs.
+  // The copy is always mounted (at opacity 0) so its picture is already loaded when a switch happens
+  const veil = useSharedValue(0);
+  const veilStyle = useAnimatedStyle(() => ({ opacity: veil.value }));
   const shownOnce = useRef(new Set<PageTab>([shown])); // tabs that have been on screen (Glass for all: see the tab switch) // the tab whose fade-in has been started (once per switch)
   // the tab is fully opaque again: now (not on a fixed timer from the tap) its Liquid Glass can be re-created
   const fadeDone = useCallback(() => bumpLiquid('tab', 60, 'screen'), []);
@@ -259,6 +265,9 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
         sv[id].x.value = 0;
       }
       setVisible(new Set([shown]));
+      cancelAnimation(veil);
+      veil.value = 1;
+      veil.value = withTiming(0, { duration: 220, easing: REasing.out(REasing.cubic) });
       if (!shownOnce.current.has(shown)) {
         shownOnce.current.add(shown);
         bumpLiquid('tab', 60, 'screen');
@@ -308,6 +317,11 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
           </TabPane>
         );
       })}
+      {keepAll && (
+        <RAnimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, veilStyle]}>
+          <PageBackdrop />
+        </RAnimated.View>
+      )}
     </>
   );
 }

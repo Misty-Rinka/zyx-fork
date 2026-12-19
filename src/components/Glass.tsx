@@ -1,9 +1,8 @@
-import React, { createContext, useContext, useEffect } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useGlassEngine } from './glass/engine';
-import { getLogContext, log } from '../data/applog';
-let probeLogs = 0; // TEMPORARY (19/12), see the Apple glass branch in GlassFill
+import { log } from '../data/applog';
 import { BlurTargetCtx, InsideBlurTargetCtx } from './glass/blurTarget';
 import { LinearGradient } from 'expo-linear-gradient';
 import RNMaskedView from '@react-native-masked-view/masked-view';
@@ -182,6 +181,37 @@ function PopPressFill({ press, radius, fill, ink }: { press: SharedValue<number>
   );
 }
 
+// One Apple glass view (iOS 26+).
+// 19/12, found with the numbered probes in Library: a glass whose effect is first installed while its tab is still nearly
+// see-through (a tab fading in, a tab built ahead while hidden) is never drawn, and re-creating the view by key did not
+// bring it back in pages (the native view and its effect object are reused). Home's glass was fine only because Home is
+// on screen, fully opaque, when the app starts. So glass inside pages now starts with NO effect and gets its real one a
+// moment later, when the page is opaque; and after every rebuild signal (liquidEpoch.ts: tab shown, page pushed, app
+// back) the effect is taken off for two frames and put back, which makes iOS build a new effect at full opacity.
+// The dock and mini player (chrome) never fade and keep the simple way: re-created by key.
+function AppleGlass({ radius, tint, dark, regular, epoch, chrome }: { radius: number; tint?: string; dark: boolean; regular: boolean; epoch: string; chrome: boolean }) {
+  const [armed, setArmed] = useState(chrome);
+  const first = useRef(true);
+  useEffect(() => {
+    if (chrome) return;
+    setArmed(false);
+    const id = setTimeout(() => setArmed(true), first.current ? 380 : 34);
+    first.current = false;
+    return () => clearTimeout(id);
+  }, [epoch, chrome]);
+  if (!AG) return null;
+  return (
+    <AG.GlassView
+      key={chrome ? epoch : undefined}
+      pointerEvents="none"
+      glassEffectStyle={armed ? (regular ? 'regular' : 'clear') : 'none'}
+      tintColor={tint}
+      colorScheme={dark ? 'dark' : 'light'}
+      style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+    />
+  );
+}
+
 export function GlassFill({ sunk,
   radius = 0,
   solid = 0,
@@ -276,20 +306,7 @@ export function GlassFill({ sunk,
   // ---- Liquid on iOS 26+: the dock and mini player get Apple's glass exactly as the native app draws them (see LG above):
   // Clear, or Frosted (regular) once the Glass blur slider is past half, like the native Clear / Frosted choice
   if ((appleDock || appleAll) && AG) {
-    return (
-      <AG.GlassView
-        key={liquidEpoch}
-        pointerEvents="none"
-        glassEffectStyle={g.level > 0.5 ? 'regular' : 'clear'}
-        tintColor={tint}
-        colorScheme={dark ? 'dark' : 'light'}
-        // TEMPORARY (19/12): the first sizes of in-page Apple glass go to the log (a 0x0 glass has nothing to draw)
-        onLayout={chrome ? undefined : (e) => {
-          if (probeLogs++ < 40) log('ui', `apple glass in page: laid out ${Math.round(e.nativeEvent.layout.width)}x${Math.round(e.nativeEvent.layout.height)} · key ${liquidEpoch} · radius ${Math.round(radius)} · ${getLogContext() || '?'} · src/components/Glass.tsx (GlassFill)`);
-        }}
-        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
-      />
-    );
+    return <AppleGlass radius={radius} tint={tint} dark={dark} regular={g.level > 0.5} epoch={liquidEpoch} chrome={chrome} />;
   }
   // ---- Neon: gần như trong suốt (nhoè rất nhẹ + lớp tối mỏng), chỉ có viền phát sáng màu đèn (chọn trong Theme Studio).
   // Quầng sáng toả RA NGOÀI nên lớp viền nằm ngoài khung cắt (không overflow: hidden), còn lớp nhoè nằm trong khung cắt

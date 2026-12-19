@@ -196,6 +196,11 @@ function PageGlass({ children }: { children: React.ReactNode }) {
 }
 
 function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab) => React.ReactNode; pre?: PageTab | null }) {
+  // TEST 19/12 (Glass for all, iOS): Library is kept exactly as Home is — never display: none, never frozen, parked off
+  // screen while hidden. Log 19:27 vs 19:52: Apple's glass in Library drew when the tab was built on screen and did not
+  // when it had been built ahead while hidden, with the same effect timing both times
+  const { theme } = useTheme();
+  const keepLibrary = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
   const sv = {
     home: { o: useSharedValue(shown === 'home' ? 1 : 0), x: useSharedValue(0) },
     search: { o: useSharedValue(shown === 'search' ? 1 : 0), x: useSharedValue(0) },
@@ -272,7 +277,7 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
         const el = render(id);
         if (!el) return null;
         return (
-          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home'}>
+          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home' || (id === 'library' && keepLibrary)}>
             <Prof id={`tab ${id}`}>{el}</Prof>
           </TabPane>
         );

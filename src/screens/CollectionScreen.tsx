@@ -537,7 +537,9 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
             </FadeBottom>
           </View>
           <View style={[styles.luxShadow, { width: coverSide, height: coverSide }]}>
-            <View style={{ width: coverSide, height: coverSide, borderRadius: 14, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: surface, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' }}>
+            {/* The hairline edge is for dark pages only. On a light page the picture sits inside the edge, so the light
+                surface colour showed through it as a white line along the four sides (Tyson 20/12) */}
+            <View style={[{ width: coverSide, height: coverSide, borderRadius: 14, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: !info.thumb && page.source === 'liked' ? '#5B3CC4' : surface }, theme.colors.glassTint === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' } : null]}>
               {info.thumb ? (
               <SmartImage url={info.thumb} size={Math.round(coverSide * PixelRatio.get())} style={StyleSheet.absoluteFill} />
             ) : page.source === 'liked' ? (

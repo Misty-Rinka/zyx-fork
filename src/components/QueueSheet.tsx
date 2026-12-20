@@ -1,5 +1,5 @@
 import { skinMode } from '../theme/skin';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +24,17 @@ import { getPlayHistory, HeardItem, useDbVersion } from '../data/db';
 import { timeAgo } from '../data/social';
 
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
+
+// Is a queue sheet open? The player's hold-to-pick gesture is off meanwhile: holding a song here is for reordering
+let openCount = 0;
+const openListeners = new Set<() => void>();
+const subscribeOpen = (l: () => void) => {
+  openListeners.add(l);
+  return () => {
+    openListeners.delete(l);
+  };
+};
+export const useQueueOpen = () => useSyncExternalStore(subscribeOpen, () => openCount > 0);
 const EDGE_H = 34; // how tall the blurred strip under the header is
 
 // Colours: white on dark glass normally; in Pop the sheet is a flat outlined card in the theme's card colour,
@@ -94,6 +105,15 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
     closed.value = CLOSED;
   }, [HALF, CLOSED]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!visible) return;
+    openCount++;
+    openListeners.forEach((l) => l());
+    return () => {
+      openCount--;
+      openListeners.forEach((l) => l());
+    };
+  }, [visible]);
   // Mở: từ đáy trượt lên nửa màn hình. Đóng: trượt hẳn xuống
   useEffect(() => {
     if (!sheetH) return;

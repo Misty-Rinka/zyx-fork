@@ -7,7 +7,9 @@ import { ActivityIndicator, Animated, Easing, Platform, Pressable, StatusBar, St
 import { Text } from '../components/T';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../theme/ThemeProvider';
+import { PlayerLookScope, useTheme } from '../theme/ThemeProvider';
+import { GestureDetector, useLongPressGesture, usePanGesture } from 'react-native-gesture-handler';
+import * as Haptics from 'expo-haptics';
 import { useCoverTint } from '../theme/coverTint';
 import { useT } from '../i18n';
 import { usePlayerPick, useProgress } from '../player/PlayerProvider';
@@ -18,7 +20,7 @@ import { Slider } from '../components/Slider';
 import { LyricsView } from '../components/LyricsView';
 import { useLyrics } from '../music/lyrics';
 import { audio, musicSupported } from '../music/lazy';
-import { QueueSheet } from '../components/QueueSheet';
+import { QueueSheet, useQueueOpen } from '../components/QueueSheet';
 import { useSongMenu } from '../components/useSongMenu';
 import { liveSleepTimer, sleepLeftMinutes, useSleepTimerSheet } from '../components/sleepTimerSheet';
 import { useSleepTimer } from '../player/sleepTimer';
@@ -263,33 +265,195 @@ const layoutMemo = { blockH: 52, slotW: 0, infoH: 0, headerH: 0 };
 const posMemo = { ax: 0, ay: 0, lx: 0, ly: 0, ok: false };
 
 
+// ---- Hold the player to pick its look (20/12, as in ZYX iOS: PlayerHost.swift) ----
+// Holding the player for 0.45 s zooms it out to 64 % with the other looks beside it, like holding the iPhone lock
+// screen to change the wallpaper. Swipe to look, tap the card in the middle to use that look, tap a card at the side
+// to bring it to the middle. Works in every style.
+// While listening only the picked look exists. The others are built when the hold lands, during the zoom out (which
+// runs on the UI thread, so it stays smooth while they are being built), and are removed again when a look is chosen.
+// Every card is a real player on the song that is playing; touches inside the cards are off while the picker is open.
+type Look = 'classic' | 'vinyl' | 'halo';
+const PICK_SHRINK = 0.36; // cards at 64 % of the screen
+const PICK_GAP = 22;
+const PICK_LIFT = 0.035; // the cards sit a little above the middle (room for the dots)
+const PICK_SPRING = { duration: 420, dampingRatio: 0.86 };
+const LOOK_NAME = { classic: 'settings.playerClassic', vinyl: 'settings.playerVinyl', halo: 'settings.playerHalo' } as const;
+
+// The ink of the player's own glyphs lives in module variables (FG, SOFT, POP…) that the look reads while it renders.
+// Each card sets them for its own look right before that look renders (React renders a card's subtree before the
+// next card), so two looks side by side each get their own ink.
+function setInk(theme: PlayerTheme & { colors: { glassTint: string } }, look: Look, tint: ReturnType<typeof useCoverTint>) {
+  const th = { ...theme, player: { ...theme.player, look } };
+  POP = theme.style === 'pop' && look !== 'vinyl';
+  POP_DARK = POP && (tint ? tint.pop.dark : theme.colors.glassTint === 'dark');
+  SKL = !POP && !!skinMode.id && !playerSkinDark(th);
+  LIGHT = (POP && !POP_DARK) || SKL;
+  const sk = SKL ? playerSkin(th) : null;
+  FG = sk ? sk.ink : POP && !POP_DARK ? '#111111' : '#FFFFFF';
+  SOFT = sk ? sk.soft : POP && !POP_DARK ? 'rgba(17,17,17,0.62)' : 'rgba(255,255,255,0.65)';
+}
+
+function LookCard({ look, i, picking, live, zoom, page, drag, w, h, onClose }: { look: Look; i: number; picking: boolean; live: boolean; zoom: { value: number }; page: { value: number }; drag: { value: number }; w: number; h: number; onClose: () => void }) {
+  const { theme } = useTheme();
+  const tint = useCoverTint();
+  // re-render together with the look inside on everything that changes its glyphs, so the ink above is set again first
+  usePlayerPick('track', 'isPlaying', 'shuffle', 'repeat', 'liked', 'loading', 'failed');
+  setInk(theme, look, tint);
+  const st = useAnimatedStyle(() => {
+    const z = zoom.value;
+    const k = 1 - PICK_SHRINK * z;
+    const step = w * k + PICK_GAP * z;
+    const pos = page.value - drag.value / Math.max(step, 1);
+    return {
+      borderRadius: 44 * z,
+      transform: [{ translateX: z > 0.001 ? (i - pos) * step : 0 }, { translateY: -h * PICK_LIFT * z }, { scale: k }],
+    };
+  });
+  return (
+    <RAnimated.View pointerEvents={live ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, picking && { overflow: 'hidden', backgroundColor: '#151515', borderCurve: 'continuous' }, st]}>
+      <PlayerLookScope look={look}>
+        {look === 'vinyl' ? (
+          <VinylNowPlaying onClose={onClose} />
+        ) : look === 'halo' ? (
+          <HaloNowPlaying
+            onClose={onClose}
+            lyricsIcon={(c) => <LyricsIcon on={false} color={c} />}
+            queueIcon={(c) => <QueueIcon color={c} />}
+            shuffleIcon={(c) => <Ionicons name="shuffle" size={ICON} color={c} />}
+            repeatIcon={(mode, c) => <RepeatIcon mode={mode} color={c} />}
+          />
+        ) : (
+          <ClassicNowPlaying onClose={onClose} />
+        )}
+      </PlayerLookScope>
+    </RAnimated.View>
+  );
+}
+
 // Màn player: chọn bố cục. Kiểu Đĩa than (màn dọc) là một component RIÊNG chỉ có đúng những gì nó cần — trước đây nó nằm chung
 // trong player thường nên mỗi lần vẽ lại phải chạy cả ~30 hook / hiệu ứng của bố cục thường (~50ms trên luồng JS mỗi lần)
 export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
-  const { theme } = useTheme();
+  const { theme, setPlayerLook } = useTheme();
   const win = useScreenSize();
-  // Đĩa than dùng cả khi xoay ngang (đĩa trái · lời phải, VinylPlayer tự đổi bố cục) → xoay máy không bị đổi sang player thường
-  const tint = useCoverTint();
-  POP = theme.style === 'pop' && theme.player.look !== 'vinyl';
-  POP_DARK = POP && (tint ? tint.pop.dark : theme.colors.glassTint === 'dark');
-  SKL = !POP && !!skinMode.id && !playerSkinDark(theme);
-  LIGHT = (POP && !POP_DARK) || SKL;
-  const sk = SKL ? playerSkin(theme) : null;
-  FG = sk ? sk.ink : POP && !POP_DARK ? '#111111' : '#FFFFFF';
-  SOFT = sk ? sk.soft : POP && !POP_DARK ? 'rgba(17,17,17,0.62)' : 'rgba(255,255,255,0.65)';
-  if (theme.player.look === 'vinyl') return <VinylNowPlaying onClose={onClose} />;
-  // Halo (12/12) is an upright layout; sideways the classic player takes over
-  if (IS_LAB && theme.player.look === 'halo' && win.height > win.width)
-    return (
-      <HaloNowPlaying
-        onClose={onClose}
-        lyricsIcon={(c) => <LyricsIcon on={false} color={c} />}
-        queueIcon={(c) => <QueueIcon color={c} />}
-        shuffleIcon={(c) => <Ionicons name="shuffle" size={ICON} color={c} />}
-        repeatIcon={(mode, c) => <RepeatIcon mode={mode} color={c} />}
-      />
-    );
-  return <ClassicNowPlaying onClose={onClose} />;
+  const t = useT();
+  const stage = usePlayerTransition();
+  const queueOpen = useQueueOpen(); // holding a song in the queue reorders it: no picker then
+  const sheetOpen = useSheetOpen();
+  const upright = win.height > win.width;
+  // Halo (12/12) is an upright layout and Lab only: sideways it is not offered and the classic player takes its place.
+  // Đĩa than dùng cả khi xoay ngang (đĩa trái · lời phải, VinylPlayer tự đổi bố cục)
+  const looks = useMemo<Look[]>(() => (IS_LAB && upright ? ['classic', 'vinyl', 'halo'] : ['classic', 'vinyl']), [upright]);
+  const picked = (theme.player.look ?? 'classic') as Look;
+  const sel = Math.max(0, looks.indexOf(picked));
+  const [picking, setPicking] = useState(false);
+  const [mid, setMid] = useState(sel); // the card in the middle (its name, the dots)
+  const zoom = useSharedValue(0);
+  const page = useSharedValue(sel);
+  const drag = useSharedValue(0);
+  const W = win.width;
+  const H = win.height;
+  const n = looks.length;
+  useEffect(() => {
+    if (!picking) page.value = sel; // closed: the picked look is the one in the middle
+  }, [sel, picking]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the phone was turned, or the player was closed, with the picker open: shut it at once
+  useEffect(() => {
+    if (!picking) return;
+    zoom.value = 0;
+    drag.value = 0;
+    setPicking(false);
+  }, [upright, stage.active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const open = useCallback(() => {
+    page.value = sel;
+    drag.value = 0;
+    setMid(sel);
+    setPicking(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    zoom.value = withSpring(1, PICK_SPRING);
+    crumb('player: giữ lâu → mở bộ chọn kiểu player');
+  }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const go = (i: number) => {
+    const to = Math.max(0, Math.min(n - 1, i));
+    if (to !== mid) Haptics.selectionAsync().catch(() => {});
+    setMid(to);
+    page.value = withSpring(to, { duration: 350, dampingRatio: 0.86 });
+  };
+  const choose = (i: number) => {
+    const look = looks[Math.max(0, Math.min(n - 1, i))];
+    if (look !== picked) {
+      setPlayerLook(look);
+      crumb(`player: đổi kiểu → ${look}`);
+    }
+    zoom.value = withSpring(0, PICK_SPRING, (done) => {
+      if (done) scheduleOnRN(setPicking, false);
+    });
+  };
+  const hold = useLongPressGesture({
+    enabled: !picking && stage.active && !stage.moving && !queueOpen && !sheetOpen,
+    minDuration: 450,
+    maxDistance: 12,
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(open);
+    },
+  });
+  const settle = (to: number) => setMid(to);
+  const pan = usePanGesture({
+    enabled: picking,
+    activeOffsetX: [-8, 8],
+    onUpdate: (e) => {
+      'worklet';
+      drag.value = e.translationX;
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      const step = W * (1 - PICK_SHRINK) + PICK_GAP;
+      const at = page.value - e.translationX / step;
+      const to = Math.max(0, Math.min(n - 1, Math.round(at - (e.velocityX * 0.12) / step)));
+      page.value = at;
+      drag.value = 0;
+      page.value = withSpring(to, { duration: 350, dampingRatio: 0.86 });
+      scheduleOnRN(settle, to);
+    },
+  });
+  const chrome = useAnimatedStyle(() => ({ opacity: zoom.value }));
+  const cardW = W * (1 - PICK_SHRINK);
+  const cardH = H * (1 - PICK_SHRINK);
+  const midY = H / 2 - H * PICK_LIFT;
+
+  return (
+    <GestureDetector gesture={hold}>
+      <View collapsable={false} style={[{ flex: 1 }, picking && { backgroundColor: '#000000' }]}>
+        {looks.map((look, i) => (i === sel || picking ? <LookCard key={look} look={look} i={i} picking={picking} live={!picking && i === sel} zoom={zoom} page={page} drag={drag} w={W} h={H} onClose={onClose} /> : null))}
+        {picking && (
+          <RAnimated.View style={[StyleSheet.absoluteFill, chrome]}>
+            <GestureDetector gesture={pan}>
+              <Pressable
+                style={StyleSheet.absoluteFill}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('settings.playerLook')}: ${t(LOOK_NAME[looks[mid]])}`}
+                onPress={(e) => {
+                  const x = e.nativeEvent.pageX;
+                  if (x < W / 2 - cardW / 2) go(mid - 1);
+                  else if (x > W / 2 + cardW / 2) go(mid + 1);
+                  else choose(mid);
+                }}
+              />
+            </GestureDetector>
+            <Text pointerEvents="none" numberOfLines={1} style={{ position: 'absolute', left: 0, right: 0, top: midY - cardH / 2 - 34, textAlign: 'center', color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '700' }}>
+              {t(LOOK_NAME[looks[mid]])}
+            </Text>
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: midY + cardH / 2 + 18, flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+              {looks.map((l, i) => (
+                <View key={l} style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: i === mid ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.35)' }} />
+              ))}
+            </View>
+          </RAnimated.View>
+        )}
+      </View>
+    </GestureDetector>
+  );
 }
 
 // The player's colours in the flat styles (11/12): the player lies on the palette's own background, so it follows the

@@ -469,6 +469,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
+// One player look shown beside the others (the hold-to-pick view in NowPlayingScreen, 20/12): everything under it
+// reads the theme as if that look were the one picked
+export function PlayerLookScope({ look, children }: { look: NonNullable<Theme['player']['look']>; children: React.ReactNode }) {
+  const ctx = useContext(ThemeContext);
+  const value = useMemo(
+    () => (ctx && (ctx.theme.player.look ?? 'classic') !== look ? { ...ctx, theme: { ...ctx.theme, player: { ...ctx.theme.player, look } } } : ctx),
+    [ctx, look]
+  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
 export function useTheme() {
   const ctx = useContext(ThemeContext);
   if (!ctx) throw new Error('useTheme must be used inside ThemeProvider');

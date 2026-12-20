@@ -10,7 +10,7 @@ import { holdPortrait, releasePortrait } from '../data/images';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 const TILE_R = 16; // Home's playlist box corner (HomeScreen CHIP_R)
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
@@ -207,7 +207,6 @@ export function LibraryScreen() {
   // The Profile tab's posts are not shown in this layout for now (where they go is undecided). Pop, Dot, Material and
   // the sideways layout keep the earlier Library
   const lib2 = theme.style === 'glass' && !landscape;
-  const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
     if (lib2 && filter !== 'playlist' && filter !== 'album' && filter !== 'artist') setFilter('playlist');
   }, [lib2, filter]);
@@ -685,10 +684,6 @@ export function LibraryScreen() {
 
     </>
   );
-  const toggleSearch = () => {
-    if (searchOpen) setQuery('');
-    setSearchOpen(!searchOpen);
-  };
   const openLib2Menu = () =>
     actions.openActions({ title: t('lib.filter') }, [
       {
@@ -704,8 +699,11 @@ export function LibraryScreen() {
       { label: t('lib.layout'), icon: LAYOUT_ICON[layout], run: cycleLayout },
     ] as SheetAction[]);
   const COVER2_H = 150;
+  // 20/12 (Tyson's approved mock, option A): the three kinds are round icon buttons, so the search field can be long
+  // and always on show. The one that is picked is filled with the accent
   const chip2 = (f: 'playlist' | 'album' | 'artist', label: string) => {
     const on = filter === f;
+    const fg = on ? theme.colors.onAccent : text;
     return (
       <Tap
         key={f}
@@ -718,11 +716,11 @@ export function LibraryScreen() {
         }}
         accessibilityLabel={label}
         accessibilityState={{ selected: on }}
-        style={styles.chip2}
+        style={styles.round2}
       >
         <GlassFill radius={20} solid={0.5} slab />
-        {on && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: withAlpha(text, 0.18) }]} />}
-        <Text numberOfLines={1} style={{ color: on ? text : textSecondary, fontSize: 14, fontWeight: '700' }}>{label}</Text>
+        {on && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: theme.colors.accent }]} />}
+        {f === 'artist' ? <MaterialCommunityIcons name="account-music" size={21} color={fg} /> : <MaterialIcons name={f === 'playlist' ? 'queue-music' : 'library-music'} size={21} color={fg} />}
       </Tap>
     );
   };
@@ -769,41 +767,32 @@ export function LibraryScreen() {
         </View>
       </View>
       <View style={{ paddingHorizontal: H_PAD, marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={[styles.field2, { flex: 1, minWidth: 0, height: 40, borderRadius: 20, paddingRight: 4 }]}>
+          <GlassFill radius={20} solid={0.5} slab />
+          <Ionicons name="search" size={17} color={textSecondary} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t('lib.searchPlaceholder')}
+            placeholderTextColor={textSecondary}
+            returnKeyType="search"
+            autoCorrect={false}
+            style={{ flex: 1, minWidth: 0, color: text, fontSize: 15, paddingVertical: 0 }}
+          />
+          {query.length > 0 && (
+            <Tap kind="row" radius={12} onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="clear">
+              <Ionicons name="close-circle" size={18} color={textSecondary} />
+            </Tap>
+          )}
+          {/* filter and sort live at the end of the field */}
+          <Tap kind="row" radius={16} onPress={openLib2Menu} hitSlop={6} accessibilityLabel={t('lib.filter')} style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="options-outline" size={20} color={sort !== 'recents' || onlyDl ? theme.colors.accentText : text} />
+          </Tap>
+        </View>
         {chip2('playlist', t('lib.playlists'))}
         {chip2('album', t('lib.albums'))}
         {chip2('artist', t('lib.artists'))}
-        <Tap kind="button" radius={20} onPress={toggleSearch} accessibilityLabel={t('lib.searchPlaceholder')} accessibilityState={{ selected: searchOpen }} style={styles.round2}>
-          <GlassFill radius={20} solid={0.5} slab />
-          <Ionicons name={searchOpen ? 'close' : 'search'} size={19} color={text} />
-        </Tap>
-        <Tap kind="button" radius={20} onPress={openLib2Menu} accessibilityLabel={t('lib.filter')} style={styles.round2}>
-          <GlassFill radius={20} solid={0.5} slab />
-          <Ionicons name="options-outline" size={20} color={sort !== 'recents' || onlyDl ? theme.colors.accentText : text} />
-        </Tap>
       </View>
-      {searchOpen && (
-        <View style={{ paddingHorizontal: H_PAD, marginTop: 10 }}>
-          <View style={styles.field2}>
-            <GlassFill radius={21} solid={0.5} slab />
-            <Ionicons name="search" size={17} color={textSecondary} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              autoFocus
-              placeholder={t('lib.searchPlaceholder')}
-              placeholderTextColor={textSecondary}
-              returnKeyType="search"
-              autoCorrect={false}
-              style={{ flex: 1, color: text, fontSize: 15, paddingVertical: 0 }}
-            />
-            {query.length > 0 && (
-              <Tap kind="button" radius={12} onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="clear">
-                <Ionicons name="close-circle" size={18} color={textSecondary} />
-              </Tap>
-            )}
-          </View>
-        </View>
-      )}
     </>
   );
   const overlays = (
@@ -1038,7 +1027,6 @@ export function LibraryScreen() {
 const styles = StyleSheet.create({
   flatField: { flex: 1, height: 42, borderRadius: 21, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  chip2: { flex: 1, minWidth: 0, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   round2: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   field2: { height: 42, borderRadius: 21, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
   avatar2: { width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)' },

@@ -771,7 +771,7 @@ export function LibraryScreen() {
           </View>
         </View>
       </View>
-      <View style={{ paddingHorizontal: H_PAD, marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ paddingHorizontal: H_PAD, marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: popMode.on ? 14 : 8, marginBottom: popMode.on ? 6 : 0 }}>
         <View style={[styles.field2, { flex: 1, minWidth: 0, height: 40, borderRadius: 20, paddingRight: 4 }]}>
           {/* Dot: a field is pressed in, the round buttons beside it are raised */}
           <GlassFill radius={20} solid={0.5} slab sunk={skinMode.id === 'dot'} />
@@ -779,7 +779,7 @@ export function LibraryScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder={t('lib.searchPlaceholder')}
+            placeholder={t('tab.search')}
             placeholderTextColor={textSecondary}
             returnKeyType="search"
             autoCorrect={false}

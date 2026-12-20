@@ -9,6 +9,9 @@ import { useTheme } from './ThemeProvider';
 export const DISPLAY_FONT = 'ZyxDisplay';
 // Same family at width 62 (condensed), weight 900: poster headlines on the welcome screens (27/11)
 export const CONDENSED_FONT = 'ZyxCondensed';
+// Hand-drawn face of the Beach player (21/12): Itim Regular as published (SIL OFL 1.1, licence in
+// assets/fonts/OFL-Itim.txt), under our own name. Has Vietnamese.
+export const HAND_FONT = 'ZyxHand';
 
 let ready = false;
 export const fontsLoaded = () => ready;
@@ -36,6 +39,7 @@ export function loadFonts() {
   Font.loadAsync({
     [DISPLAY_FONT]: require('../../assets/fonts/ZyxDisplay.ttf'),
     [CONDENSED_FONT]: require('../../assets/fonts/ZyxCondensed.ttf'),
+    [HAND_FONT]: require('../../assets/fonts/ZyxHand.ttf'),
     // Dot: Handjet (dot-matrix, has Vietnamese). Material: Google Sans Flex. Both SIL OFL 1.1 (licences next to the
     // files), made into static files under our own names, Latin + Vietnamese only
     'ZyxDot-Regular': require('../../assets/fonts/ZyxDot-Regular.ttf'),

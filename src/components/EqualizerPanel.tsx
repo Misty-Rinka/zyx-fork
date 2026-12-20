@@ -21,7 +21,11 @@ const tick = () => {
   Haptics.selectionAsync().catch(() => {});
 };
 
-export function EqualizerPanel({ text, soft, accent, onAccent }: { text: string; soft: string; accent: string; onAccent: string }) {
+// dark: the panel behind is dark (the glass sheet, a dark Dot / Material panel); false on Pop and the light skins.
+// accent / onAccent: the fill and the text of what is picked (Dot passes black / white, it has no accent colour)
+export function EqualizerPanel({ text, soft, accent, onAccent, dark = true }: { text: string; soft: string; accent: string; onAccent: string; dark?: boolean }) {
+  const n = (a: number) => (dark ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`);
+  const knob = dark ? '#FFFFFF' : text;
   const t = useT();
   const eq = useEq();
   const [w, setW] = useState(0);
@@ -35,9 +39,9 @@ export function EqualizerPanel({ text, soft, accent, onAccent }: { text: string;
 
   // kind="row": with Glass for all a painted "button" becomes Apple glass, which is not drawn inside this fading sheet
   const seg = (items: { key: string; label: string; on: boolean; run: () => void }[], filled: boolean) => (
-    <View style={styles.frame}>
+    <View style={[styles.frame, { backgroundColor: dark ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.08)' }]}>
       {items.map((it) => (
-        <Tap key={it.key} kind="row" radius={17} haptic="select" onPress={it.run} accessibilityLabel={it.label} accessibilityState={{ selected: it.on }} style={[styles.cell, it.on && { backgroundColor: filled ? accent : 'rgba(255,255,255,0.22)' }]}>
+        <Tap key={it.key} kind="row" radius={17} haptic="select" onPress={it.run} accessibilityLabel={it.label} accessibilityState={{ selected: it.on }} style={[styles.cell, it.on && { backgroundColor: filled ? accent : dark ? 'rgba(255,255,255,0.22)' : '#FFFFFF' }]}>
           <Text numberOfLines={1} style={{ color: it.on ? (filled ? onAccent : text) : soft, fontSize: 13, fontWeight: '700' }}>{it.label}</Text>
         </Tap>
       ))}
@@ -77,13 +81,13 @@ export function EqualizerPanel({ text, soft, accent, onAccent }: { text: string;
         <View style={{ height: H, marginTop: simple ? 0 : 6 }}>
           {w > 0 && simple && (
             <Svg width={w} height={H} style={StyleSheet.absoluteFill}>
-              <Line x1={0} x2={w} y1={PAD} y2={PAD} stroke="rgba(255,255,255,0.10)" strokeWidth={1} />
-              <Line x1={0} x2={w} y1={H - PAD} y2={H - PAD} stroke="rgba(255,255,255,0.10)" strokeWidth={1} />
-              <Line x1={0} x2={w} y1={H / 2} y2={H / 2} stroke="rgba(255,255,255,0.22)" strokeWidth={1} />
+              <Line x1={0} x2={w} y1={PAD} y2={PAD} stroke={n(0.1)} strokeWidth={1} />
+              <Line x1={0} x2={w} y1={H - PAD} y2={H - PAD} stroke={n(0.1)} strokeWidth={1} />
+              <Line x1={0} x2={w} y1={H / 2} y2={H / 2} stroke={n(0.22)} strokeWidth={1} />
               <Path d={area} fill={accent} opacity={0.16} />
               <Path d={line} fill="none" stroke={accent} strokeWidth={3} strokeLinecap="round" />
               {gains.map((g, i) => (
-                <Circle key={i} cx={col * (i + 0.5)} cy={H / 2 - g * K} r={8} fill="#FFFFFF" stroke={accent} strokeWidth={3} />
+                <Circle key={i} cx={col * (i + 0.5)} cy={H / 2 - g * K} r={8} fill={dark ? '#FFFFFF' : onAccent} stroke={accent} strokeWidth={3} />
               ))}
             </Svg>
           )}
@@ -93,9 +97,9 @@ export function EqualizerPanel({ text, soft, accent, onAccent }: { text: string;
                 const h = Math.abs(g) * K;
                 return (
                   <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-                    <View style={{ width: 12, height: H, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.12)' }}>
+                    <View style={{ width: 12, height: H, borderRadius: 6, backgroundColor: n(0.12) }}>
                       <View style={{ position: 'absolute', left: 0, width: 12, top: g >= 0 ? H / 2 - h : H / 2, height: h, borderRadius: 6, backgroundColor: accent }} />
-                      <View style={[styles.thumb, { top: H / 2 - g * K - 10 }]} />
+                      <View style={[styles.thumb, { top: H / 2 - g * K - 10, backgroundColor: knob }]} />
                     </View>
                   </View>
                 );
@@ -179,8 +183,8 @@ function BandZone({ i, h, k, label, value }: { i: number; h: number; k: number; 
 }
 
 const styles = StyleSheet.create({
-  frame: { flexDirection: 'row', padding: 3, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.28)' },
+  frame: { flexDirection: 'row', padding: 3, borderRadius: 20 },
   cell: { flex: 1, minWidth: 0, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  thumb: { position: 'absolute', left: -4, width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF', boxShadow: '0px 2px 6px rgba(0,0,0,0.35)' },
+  thumb: { position: 'absolute', left: -4, width: 20, height: 20, borderRadius: 10, boxShadow: '0px 2px 6px rgba(0,0,0,0.35)' },
   mark: { position: 'absolute', right: 0, fontSize: 11 },
 });

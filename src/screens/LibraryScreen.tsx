@@ -11,6 +11,7 @@ import RNMaskedView from '@react-native-masked-view/masked-view';
 const TILE_R = 16; // Home's playlist box corner (HomeScreen CHIP_R)
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 import { Ionicons, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
+import { skinMode } from '../theme/skin';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
@@ -163,7 +164,8 @@ export function LibraryScreen() {
   };
   const pad = useContentInsets();
   const { width, height } = useFrame();
-  const avatarFrame = useAvatarFrame(); // avatar frame worn (data/frames.ts)
+  const wornFrame = useAvatarFrame(); // avatar frame worn (data/frames.ts)
+  const avatarFrame = skinMode.id ? null : wornFrame; // Dot and Material show no avatar frames
   const scrollY = useSharedValue(0); // để ảnh bìa giãn ra khi kéo quá đầu trang
   useDockCollapse(scrollY); // dock Apple Music: cuộn xuống thì thu dock
 
@@ -206,7 +208,8 @@ export function LibraryScreen() {
   // glass chips (Playlist, Album, Artist) with a search button and one filter-and-sort button; glass tiles below.
   // The Profile tab's posts are not shown in this layout for now (where they go is undecided). Pop, Dot, Material and
   // the sideways layout keep the earlier Library
-  const lib2 = theme.style === 'glass' && !landscape;
+  // 20/12 (Tyson): the new layout is for every style now (was Glass only); sideways keeps the old one
+  const lib2 = !landscape;
   useEffect(() => {
     if (lib2 && filter !== 'playlist' && filter !== 'album' && filter !== 'artist') setFilter('playlist');
   }, [lib2, filter]);
@@ -703,7 +706,9 @@ export function LibraryScreen() {
   // and always on show. The one that is picked is filled with the accent
   const chip2 = (f: 'playlist' | 'album' | 'artist', label: string) => {
     const on = filter === f;
-    const fg = on ? theme.colors.onAccent : text;
+    // the picked one: Pop = accent with its ink outline, Dot = black / white (no accent colour there), else the accent
+    const onFill = popMode.on ? { backgroundColor: theme.colors.accent, borderWidth: popMode.line, borderColor: popMode.ink } : skinMode.id === 'dot' ? { backgroundColor: text } : { backgroundColor: theme.colors.accent };
+    const fg = !on ? text : popMode.on ? popMode.ink : skinMode.id === 'dot' ? theme.colors.bg : theme.colors.onAccent;
     return (
       <Tap
         key={f}
@@ -719,7 +724,7 @@ export function LibraryScreen() {
         style={styles.round2}
       >
         <GlassFill radius={20} solid={0.5} slab />
-        {on && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: theme.colors.accent }]} />}
+        {on && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20 }, onFill]} />}
         {f === 'artist' ? <MaterialCommunityIcons name="account-music" size={21} color={fg} /> : <MaterialIcons name={f === 'playlist' ? 'queue-music' : 'library-music'} size={21} color={fg} />}
       </Tap>
     );
@@ -768,7 +773,8 @@ export function LibraryScreen() {
       </View>
       <View style={{ paddingHorizontal: H_PAD, marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={[styles.field2, { flex: 1, minWidth: 0, height: 40, borderRadius: 20, paddingRight: 4 }]}>
-          <GlassFill radius={20} solid={0.5} slab />
+          {/* Dot: a field is pressed in, the round buttons beside it are raised */}
+          <GlassFill radius={20} solid={0.5} slab sunk={skinMode.id === 'dot'} />
           <Ionicons name="search" size={17} color={textSecondary} />
           <TextInput
             value={query}

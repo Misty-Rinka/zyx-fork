@@ -32,6 +32,7 @@ import { Tap } from './Tap';
 
 const STOPS: FxSpeed[] = ['slowed', 'normal', 'spedUp', 'nightcore'];
 const PRESETS = [15, 30, 45, 60];
+const ONE_SHEET = true; // 20/12: the one-sheet layout in every style (see Stack)
 const SLEEP_MENU_H = 7 * 38 + 12; // seven rows and the popup's padding
 
 // open / close from anywhere (the player's headset button)
@@ -182,14 +183,24 @@ function Stack() {
       ? { backgroundColor: L.float, boxShadow: L.floatShadow }
       : { backgroundColor: 'rgba(38,38,44,0.97)', boxShadow: '0px 16px 40px rgba(0,0,0,0.45)' };
 
-  // Glass look (20/12, Tyson's approved mock): everything in ONE dark glass sheet, like the queue: 8D, sleep timer,
-  // speed, then Equalizer. Turning the equalizer on makes the sheet taller and shows its controls (EqualizerPanel).
-  // Pop, Dot and Material keep their tile stack below for now (their looks were approved separately; no equalizer yet).
-  if (!pop && !sk) {
-    const line = 'rgba(255,255,255,0.14)';
+  // 20/12 (Tyson's approved mock, then "the same in the other themes"): everything in ONE sheet, like the queue: 8D,
+  // sleep timer, speed, then Equalizer. Turning the equalizer on makes the sheet taller and shows its controls.
+  // Glass = a dark glass sheet. Pop = a white sheet with the ink outline and hard shadow. Dot and Material = the
+  // style's floating surface. The tile stack further down is the layout before this one, kept until this has been
+  // tried on phones in every style.
+  if (ONE_SHEET) {
+    const dk = !pop && (!sk || skinMode.dark); // the sheet is dark
+    const n = (a: number) => (dk ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`);
+    const line = n(0.14);
+    // what is on: Dot has no accent colour (black / white with a red dot), Pop = accent with ink text
+    const onBg = dotSk ? C.text : accent;
+    const onFg = dotSk ? C.bg : pop ? ink : onAccent;
+    const sheetSkin = pop ? { backgroundColor: '#FFFFFF', borderWidth: 2.5, borderColor: ink, boxShadow: `4px 4px 0px ${ink}` } : sk ? { backgroundColor: L.float, boxShadow: L.floatShadow } : null;
     const sw = (on: boolean) => (
-      <View style={[styles.gSw, { backgroundColor: on ? accent : 'rgba(255,255,255,0.22)' }]}>
-        <View style={[styles.gKnob, { transform: [{ translateX: on ? 20 : 0 }] }]} />
+      <View style={[styles.gSw, { backgroundColor: on ? onBg : n(0.22) }, pop && { borderWidth: 2, borderColor: ink, padding: 1 }]}>
+        <View style={[styles.gKnob, { transform: [{ translateX: on ? 20 : 0 }], backgroundColor: on ? onFg : dk ? '#FFFFFF' : pop ? ink : '#FFFFFF' }, dotSk && on && { alignItems: 'center', justifyContent: 'center' }]}>
+          {dotSk && on && <View style={[styles.red, { backgroundColor: C.accentText }]} />}
+        </View>
       </View>
     );
     const presetName = t(`eq.${eq.preset[eq.kind]}` as const);
@@ -198,13 +209,13 @@ function Stack() {
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }, scrimStyle]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.close')} />
         </Animated.View>
-        <SheetIn drag={drag} out={out} reduced={reduced} h={winH} style={[styles.sheet, { bottom: insets.bottom + 12, maxHeight: winH - insets.top - insets.bottom - 36 }]}>
+        <SheetIn drag={drag} out={out} reduced={reduced} h={winH} style={[styles.sheet, sheetSkin, pop && { overflow: 'visible' }, { bottom: insets.bottom + 12, maxHeight: winH - insets.top - insets.bottom - 36 }]}>
           <GlassNow>
-          <DarkGlass radius={34} />
+          {!pop && !sk && <DarkGlass radius={34} />}
           <GestureDetector gesture={pan}>
             <View collapsable={false}>
               <View style={styles.handleZone}>
-                <View style={[styles.handle, { backgroundColor: 'rgba(255,255,255,0.4)' }]} />
+                <View style={[styles.handle, { backgroundColor: n(0.4) }]} />
               </View>
               <View style={styles.gHead}>
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -259,10 +270,11 @@ function Stack() {
                 onSelect={(i) => {
                   if (STOPS[i] !== speed) setFxSpeed(STOPS[i]);
                 }}
-                fill={accent}
-                thumb="#FFFFFF"
-                track="rgba(255,255,255,0.3)"
-                dot="rgba(255,255,255,0.6)"
+                fill={pop ? ink : dotSk ? C.text : accent}
+                thumb={dotSk ? L.knob : matSk ? accent : '#FFFFFF'}
+                track={pop ? 'rgba(27,27,27,0.25)' : dotSk ? L.dn : matSk ? L.tonal : 'rgba(255,255,255,0.3)'}
+                dot={pop ? 'rgba(27,27,27,0.4)' : sk ? C.textSecondary : 'rgba(255,255,255,0.6)'}
+                skin={dotSk ? { kind: 'dot', grooveShadow: L.dnShadow, knobShadow: L.knobShadow } : matSk ? { kind: 'material', gap: L.float } : undefined}
               />
               <View style={{ marginHorizontal: 12, height: 16 }}>
                 {STOPS.map((_, i) => {
@@ -286,7 +298,7 @@ function Stack() {
             </Tap>
             {eq.on && (
               <Animated.View entering={reduced ? undefined : FadeIn.duration(260).delay(80)}>
-                <EqualizerPanel text={text} soft={textSecondary} accent={accent} onAccent={onAccent} />
+                <EqualizerPanel text={text} soft={textSecondary} accent={onBg} onAccent={onFg} dark={dk} />
               </Animated.View>
             )}
           </ScrollView>
@@ -298,9 +310,9 @@ function Stack() {
             <Pressable style={StyleSheet.absoluteFill} onPress={() => setSleepOpen(false)} accessibilityLabel={t('common.close')} />
             <MenuPop reduced={reduced} style={[styles.sleepMenu, menuSkin, { right: 24, top: menuTop, bottom: undefined, width: 180 }]}>
               {sleepOpts.map((o) => (
-                <Tap key={String(o.v)} kind="row" radius={13} haptic="select" onPress={() => pickSleep(o.v)} accessibilityState={{ selected: o.on }} style={[styles.sleepRow, o.on && { backgroundColor: 'rgba(255,255,255,0.12)' }]}>
-                  <Text style={{ color: text, fontSize: 14, fontWeight: '600' }}>{o.label}</Text>
-                  {o.on && <Ionicons name="checkmark" size={16} color={text} />}
+                <Tap key={String(o.v)} kind="row" radius={13} haptic="select" onPress={() => pickSleep(o.v)} accessibilityState={{ selected: o.on }} style={[styles.sleepRow, o.on && { backgroundColor: pop ? '#FFE45C' : dotSk ? L.dn : matSk ? L.tonal : 'rgba(255,255,255,0.12)' }]}>
+                  <Text style={{ color: pop ? ink : text, fontSize: 14, fontWeight: '600' }}>{o.label}</Text>
+                  {o.on && <Ionicons name="checkmark" size={16} color={pop ? ink : text} />}
                 </Tap>
               ))}
             </MenuPop>

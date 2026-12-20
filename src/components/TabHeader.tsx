@@ -8,7 +8,7 @@
 import { skinMode } from '../theme/skin';
 import { usePerfFlags } from '../debug/perfFlags';
 import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
 import { Text } from './T';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,9 +18,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode } from '../theme/pop';
 import { AlexButton } from './AlexMessage';
+import { IS_LAB } from '../data/variant';
 import { GlassFill, glassShadow } from './Glass';
 import { Tap } from './Tap';
 
+// the app icon's letters cut out of their tile (from assets/app-icons/zxal-teal-android-fg.png)
+const ZXAL = require('../../assets/zxal-mark.png');
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 
 export const HEADER_H = 52;
@@ -72,7 +75,8 @@ export function TabHeader({ top, title, right, center, y }: { top: number; title
           </Text>
         )}
       </View>
-      <AlexButton size={44} />
+      {/* ZYX Lab (20/12, Tyson): Alex is hidden; the ZX AL lettering, with no tile behind it, takes his corner */}
+      {IS_LAB ? <Image source={ZXAL} accessibilityLabel="ZYX" style={{ width: 44, height: 44 }} /> : <AlexButton size={44} />}
       <View style={{ flex: 1 }} />
       <View>{right}</View>
     </View>

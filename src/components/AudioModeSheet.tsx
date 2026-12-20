@@ -565,7 +565,7 @@ const styles = StyleSheet.create({
 });
 
 // Dark see-through glass for the tiles: one static blur per tile (never animated) plus a light edge
-function DarkGlass({ radius }: { radius: number }) {
+export function DarkGlass({ radius }: { radius: number }) {
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
       {/* flat="panel": in Dot and Material there is no blur, and the default dim layer left the tiles see-through, so the

@@ -154,7 +154,8 @@ export const popShadowOffset = (radius: number) => Math.max(3, Math.round(popMod
 // Square buttons app-wide (Tyson 04/12): icon buttons are rounded squares, not circles. Corner radius for a button of this size
 // Theme Studio → Button shape: 'round' makes the same buttons fully round (shapeMode lives in theme/pop.ts, set by ThemeProvider next to setPopMode)
 export { shapeMode };
-export const squareRadius = (size: number) => (shapeMode.round ? Math.round(size / 2) : Math.round(size * 0.3));
+// Pop is always square (Tyson 20/12: its player buttons were designed square; a Round picked for Glass leaked into it)
+export const squareRadius = (size: number) => (shapeMode.round && !popMode.on ? Math.round(size / 2) : Math.round(size * 0.3));
 // Press look for those buttons. Pop: the button drops by its shadow offset onto its hard shadow — pass the same `pressed`
 // to its GlassFill so the shadow is hidden while pressed. Glass (or a button without a Pop shadow): a small shrink.
 // Use with Pressable's style/children callbacks: style={({ pressed }) => [..., pressLook(pressed, radius)]}

@@ -161,7 +161,9 @@ export function HomeSwitcher({
   const shell = pop
     ? // borderCurve circular: the hard shadow is drawn with round corners, and on a squircle (the bar's default) a
       // thin light gap showed between the outline and its shadow (Tyson 20/12)
-      { backgroundColor: theme.colors.surface, borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink, borderCurve: 'circular' as const, boxShadow: popMode.offset ? `${popMode.offset}px ${popMode.offset}px 0px ${popMode.shadow}` : undefined }
+      // 20/12 (second try): the bar's width is animated, and a boxShadow on it was drawn at another size than the
+      // outline (the shadow stuck out at the top left). Shadow and face are now two layers inside the bar (popLayers)
+      null
     : mat
       ? null
       : glassShadow(0.6, theme.colors.glassTint !== 'dark');
@@ -169,6 +171,12 @@ export function HomeSwitcher({
   const bar = (
     <GestureDetector gesture={pan}>
       <Animated.View style={[styles.bar, shell, barStyle]}>
+        {pop && (
+          <>
+            {!!popMode.offset && <View pointerEvents="none" style={{ position: 'absolute', left: popMode.offset, top: popMode.offset, right: -popMode.offset, bottom: -popMode.offset, borderRadius: H / 2, backgroundColor: popMode.shadow }} />}
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: H / 2, backgroundColor: theme.colors.surface, borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink }]} />
+          </>
+        )}
         {!pop && !mat && (
           <View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, overflow: 'hidden' }]}>
             <GlassFill radius={H / 2} solid={0.5} slab dock sunk />

@@ -19,6 +19,7 @@ import { Cover } from './Cover';
 import { Reorderable } from './Reorderable';
 import { ReorderableScrollView } from './ReorderableScrollView';
 import { Tap } from './Tap';
+import { DarkGlass } from './AudioModeSheet';
 import { getPlayHistory, HeardItem, useDbVersion } from '../data/db';
 import { timeAgo } from '../data/social';
 
@@ -264,7 +265,9 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
       <GestureDetector gesture={bodyPan}>
       <Animated.View style={[styles.sheet, { height: sheetH, width: Math.min(box.width - 16, 520) }, sheetStyle]}>
         {/* Kính trong suốt, mờ nhẹ phần player phía sau */}
-        <FrostFill radius={32} wash={0.72} dark={!POP} /> {/* 11/12 (Tyson): frosted (was glass) */}
+        {/* 20/12 (Tyson): in Glass the sheet was too see-through (the player's buttons showed between the songs): it gets
+            the Audio mode sheet's dark glass panel. Pop, Dot and Material keep their own fill */}
+        {POP || skinMode.id ? <FrostFill radius={32} wash={0.72} dark={!POP} /> : <DarkGlass radius={32} />}
         {/* Thanh trên: kéo lên / xuống */}
         <GestureDetector gesture={headerPan}>
         <View collapsable={false} style={{ paddingHorizontal: PAD, paddingBottom: 8 }}>

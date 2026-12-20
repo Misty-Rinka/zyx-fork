@@ -744,7 +744,8 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
       </CtlBtn>
       <CtlBtn
         onPress={togglePlay}
-        style={[{ width: PLAY * k, height: PLAY * k, alignItems: 'center', justifyContent: 'center' }, POP && popPlay(k), matPlay && { ...matPlay, width: PLAY * 1.5 * k, height: PLAY * k }]}
+        style={[{ width: PLAY * k, height: PLAY * k, alignItems: 'center', justifyContent: 'center' }, POP && popPlay(k), // landscape: the controls are one narrow column, a pill lying down stuck out of it on both sides (Tyson 20/12)
+          matPlay && (landscape ? { ...matPlay, width: PLAY * k, height: PLAY * 1.3 * k } : { ...matPlay, width: PLAY * 1.5 * k, height: PLAY * k })]}
         pop={POP ? { off: 5, color: POP_DARK ? '#000000' : 'rgba(0,0,0,0.3)' } : undefined}
       >
         {loading ? (

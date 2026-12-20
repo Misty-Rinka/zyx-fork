@@ -159,7 +159,9 @@ export function HomeSwitcher({
 
   const hi = pop ? 'rgba(0,0,0,0.08)' : theme.colors.glassTint === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.07)';
   const shell = pop
-    ? { backgroundColor: theme.colors.surface, borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink, boxShadow: popMode.offset ? `${popMode.offset}px ${popMode.offset}px 0px ${popMode.shadow}` : undefined }
+    ? // borderCurve circular: the hard shadow is drawn with round corners, and on a squircle (the bar's default) a
+      // thin light gap showed between the outline and its shadow (Tyson 20/12)
+      { backgroundColor: theme.colors.surface, borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink, borderCurve: 'circular' as const, boxShadow: popMode.offset ? `${popMode.offset}px ${popMode.offset}px 0px ${popMode.shadow}` : undefined }
     : mat
       ? null
       : glassShadow(0.6, theme.colors.glassTint !== 'dark');

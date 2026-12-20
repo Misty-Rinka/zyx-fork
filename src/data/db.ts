@@ -200,6 +200,21 @@ export function getPlayDays(limit = 400): string[] {
   );
 }
 
+// The songs heard, newest first, one row per play (Queue › History, 20/12). Only the newest `limit` are read: the
+// table itself keeps everything (Wrap, streak and the mixes count on it), the list just stops there.
+export interface HeardItem { track: Track; playedAt: number; ctx: PlayContext }
+export function getPlayHistory(limit = 50): HeardItem[] {
+  return safe([], (d) =>
+    d
+      .getAllSync<{ played_at: number; ctx_kind: ContextKind; ctx_id: string; ctx_title: string; ctx_thumb: string | null } & TrackRow>(
+        `SELECT h.played_at, h.ctx_kind, h.ctx_id, h.ctx_title, h.ctx_thumb, t.id, t.title, t.artist, t.album, t.duration, t.thumb
+         FROM play_history h JOIN tracks t ON t.id = h.track_id ORDER BY h.played_at DESC LIMIT ?`,
+        [limit]
+      )
+      .map((r) => ({ track: rowToTrack(r), playedAt: r.played_at, ctx: { kind: r.ctx_kind, id: r.ctx_id, title: r.ctx_title, thumb: r.ctx_thumb ?? undefined } }))
+  );
+}
+
 // Những thứ vừa nghe, mỗi playlist/album/mix chỉ hiện một lần (lần nghe gần nhất).
 // Bài nghe lẻ (từ Search) thì hiện chính bài đó.
 export function getRecent(limit = 12): RecentItem[] {

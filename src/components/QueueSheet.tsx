@@ -19,6 +19,8 @@ import { Cover } from './Cover';
 import { Reorderable } from './Reorderable';
 import { ReorderableScrollView } from './ReorderableScrollView';
 import { Tap } from './Tap';
+import { getPlayHistory, HeardItem, useDbVersion } from '../data/db';
+import { timeAgo } from '../data/social';
 
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 const EDGE_H = 34; // how tall the blurred strip under the header is
@@ -31,6 +33,7 @@ let POP = false;
 const PAD = 16;
 const SHOW_WHY = false;
 const ROW_H = 60;
+const HISTORY_MAX = 50; // Queue › History shows this many songs, newest first (Tyson 20/12)
 const PAGE = 40; // số bài chờ dựng mỗi lần // mỗi bài trong hàng đợi cao đúng chừng này (ảnh 48 + đệm 6 trên dưới)
 
 // Lò xo mềm, không nảy quá đà: mở / kéo lên xem hết / thả về đều trượt êm
@@ -48,7 +51,7 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
   const { theme } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
-  const { queue, index, jumpTo, removeFromQueue, reorderUpNext, autoplay, setAutoplay, radioLoading, loadMoreSuggestions } = usePlayerPick('queue', 'index', 'jumpTo', 'removeFromQueue', 'reorderUpNext', 'autoplay', 'setAutoplay', 'radioLoading', 'loadMoreSuggestions');
+  const { queue, index, jumpTo, removeFromQueue, reorderUpNext, autoplay, setAutoplay, radioLoading, loadMoreSuggestions, playNow } = usePlayerPick('queue', 'index', 'jumpTo', 'removeFromQueue', 'reorderUpNext', 'autoplay', 'setAutoplay', 'radioLoading', 'loadMoreSuggestions', 'playNow');
   const accent = theme.colors.accent;
   POP = theme.style === 'pop';
   FG = POP ? theme.colors.text : '#FFFFFF';
@@ -77,6 +80,13 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
   }, [visible]);
   // Tấm đang mở (hoặc đang trượt): danh sách chờ chỉ cập nhật khi tấm mở
   const [glass, setGlass] = useState(visible);
+  // Queue › History (20/12): the songs heard, newest on top, read from the play history only while that tab is open
+  const [tab, setTab] = useState<'next' | 'history'>('next');
+  const dbVersion = useDbVersion();
+  const heard = useMemo<HeardItem[]>(() => (glass && tab === 'history' ? getPlayHistory(HISTORY_MAX + 1) : []), [glass, tab, dbVersion]);
+  useEffect(() => {
+    if (!visible) setTab('next');
+  }, [visible]);
 
   useEffect(() => {
     half.value = HALF;
@@ -224,6 +234,21 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
   );
 
   const current = queue[index] as QueueItem | undefined;
+  // the song playing is already in its own tile: its fresh entry is not repeated at the top of History
+  const heardRows = (heard[0] && current && heard[0].track.id === current.id ? heard.slice(1) : heard).slice(0, HISTORY_MAX);
+  const dayOf = (at: number) => {
+    const d = new Date(at);
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86400000);
+    return days <= 0 ? t('queue.today') : days === 1 ? t('queue.yesterday') : `${d.getDate()}/${d.getMonth() + 1}`;
+  };
+  const seg = (id: 'next' | 'history', label: string) => {
+    const on = tab === id;
+    return (
+      <Tap kind="row" radius={17} onPress={() => setTab(id)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[styles.seg, on && (POP ? { backgroundColor: accent, borderWidth: 2, borderColor: theme.colors.border } : { backgroundColor: 'rgba(255,255,255,0.22)' })]}>
+        <Text style={{ color: on ? (POP ? theme.colors.onAccent : FG) : SOFT, fontSize: 13, fontWeight: '700' }}>{label}</Text>
+      </Tap>
+    );
+  };
   const tileSkin = POP ? { backgroundColor: theme.colors.surface, borderWidth: 2.5, borderColor: theme.colors.border } : { backgroundColor: popupFill(false) };
   if (!armed && !inModal) return <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setBox(e.nativeEvent.layout)} />;
   if (inModal && !visible && !glass) return null;
@@ -249,6 +274,10 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
             <Text style={{ color: SOFT, fontSize: 14, fontWeight: '700', marginRight: 10 }}>{t('queue.autoplay')}</Text>
             <Switch value={autoplay} onValueChange={setAutoplay} trackColor={{ true: accent, false: POP ? theme.colors.switchOff : '#3A3A3A' }} />
           </View>
+          <View style={[styles.segs, POP ? { borderWidth: 2, borderColor: theme.colors.border } : { backgroundColor: 'rgba(0,0,0,0.28)' }]}>
+            {seg('next', t('queue.next'))}
+            {seg('history', t('queue.tab.history'))}
+          </View>
         </View>
         </GestureDetector>
 
@@ -259,12 +288,35 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
           reorderingOut={reordering}
           nativeGesture={listNative}
           // Scrolled to the bottom: show the next page of the queue, or (at the very end) load more suggestions
-          onNearEnd={() => (allNext > upNext.length ? setLimit((l) => l + PAGE) : loadMoreSuggestions())} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: insets.bottom + 32 }}>
+          onNearEnd={() => (tab === 'history' ? undefined : allNext > upNext.length ? setLimit((l) => l + PAGE) : loadMoreSuggestions())} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: insets.bottom + 32 }}>
           <View style={[styles.tile, tileSkin, { paddingVertical: 10, paddingLeft: 10 }]}>
             {current ? row(current, true) : <Text style={{ color: SOFT, padding: 6 }}>{t('queue.nothing')}</Text>}
           </View>
 
-          <View style={[styles.tile, tileSkin, { marginTop: 10, paddingHorizontal: 8 }]}>
+          {tab === 'history' && (
+            <View style={[styles.tile, tileSkin, { marginTop: 10, paddingHorizontal: 8 }]}>
+              {heardRows.length === 0 && <Text style={{ color: SOFT, fontSize: 14, padding: 8 }}>{t('queue.history.empty')}</Text>}
+              {heardRows.map((h, i) => {
+                const day = dayOf(h.playedAt);
+                const head = i === 0 || dayOf(heardRows[i - 1].playedAt) !== day;
+                return (
+                  <View key={`${h.playedAt}-${h.track.id}`}>
+                    {head && <Text style={[styles.section, { color: SOFT, marginTop: i === 0 ? 0 : 10 }]}>{day}</Text>}
+                    <Tap kind="row" radius={12} onPress={() => playNow(h.track, h.ctx)}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <View style={{ flex: 1 }}>{row(h.track as QueueItem, false)}</View>
+                        <Text style={{ color: SOFT, fontSize: 12, marginLeft: 8, marginRight: 6, fontVariant: ['tabular-nums'] }}>{timeAgo(h.playedAt, theme.language)}</Text>
+                      </View>
+                    </Tap>
+                  </View>
+                );
+              })}
+              {heard.length > HISTORY_MAX && (
+                <Text style={{ color: SOFT, fontSize: 11.5, lineHeight: 16, paddingHorizontal: 8, paddingTop: 12, paddingBottom: 2, textAlign: 'center' }}>{t('queue.history.older')}</Text>
+              )}
+            </View>
+          )}
+          <View style={[styles.tile, tileSkin, { marginTop: 10, paddingHorizontal: 8 }, tab === 'history' && { display: 'none' }]}>
           <Text style={[styles.section, { color: SOFT }]}>{t('queue.next')}</Text>
           {upNext.length === 0 && !radioLoading && (
             <Text style={{ color: SOFT, fontSize: 14 }}>
@@ -344,6 +396,8 @@ const styles = StyleSheet.create({
   },
   edgeBlur: { position: 'absolute', top: 0, left: 0, right: 0, height: EDGE_H },
   tile: { borderRadius: 26, borderCurve: 'continuous', paddingVertical: 10 },
+  segs: { flexDirection: 'row', padding: 3, borderRadius: 20, marginTop: 12 },
+  seg: { flex: 1, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   x: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginLeft: 6 },
   edge: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,

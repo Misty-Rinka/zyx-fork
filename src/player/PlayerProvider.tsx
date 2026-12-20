@@ -105,6 +105,7 @@ interface PlayerContextValue {
   queue: QueueItem[];
   index: number; // vị trí bài đang phát trong queue
   playNext: (t: Track) => void; // chèn ngay sau bài đang phát
+  playNow: (t: Track, ctx?: PlayContext) => void; // put right after the current song and play it at once (Queue › History)
   addToQueue: (t: Track) => void; // thêm vào cuối phần người dùng tự thêm (trước các bài radio)
   removeFromQueue: (qid: string) => void;
   reorderUpNext: (qids: string[]) => void; // thứ tự mới của các bài phía sau bài đang phát
@@ -344,11 +345,41 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // (Trước đây mỗi lần bấm đều nạp bài, ghi lịch sử, đổi màn hình khoá... → bấm nhanh là luồng JS khựng tới 8 giây)
   const lastGo = useRef(0);
   const goTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The trail (20/12, Tyson + Discord): Previous used to mean "the song above this one in the queue", so with shuffle
+  // on it never went back to the song just heard, and Next after it picked a new random song. Now every change of song
+  // leaves the song left behind on `trail`; Previous walks back along it (the song left goes to `ahead`), and Next
+  // first walks forward along `ahead` before anything new is picked. Any other jump clears `ahead`.
+  const trail = useRef<string[]>([]);
+  const ahead = useRef<string[]>([]);
+  const navMode = useRef<'back' | 'fwd' | null>(null);
+  const leaveSong = (fromQid: string | undefined, toQid: string | undefined) => {
+    const mode = navMode.current;
+    navMode.current = null;
+    if (!fromQid || fromQid === toQid) return;
+    if (mode === 'back') ahead.current.push(fromQid);
+    else {
+      trail.current.push(fromQid);
+      if (trail.current.length > 200) trail.current.splice(0, trail.current.length - 200);
+      if (mode !== 'fwd') ahead.current = [];
+    }
+  };
+  // newest entry of a list that is still in the queue and is not the song playing
+  const popKnown = (list: string[]) => {
+    const q = queueRef.current;
+    const cur = q[indexRef.current]?.qid;
+    while (list.length) {
+      const id = list.pop()!;
+      const k = id === cur ? -1 : q.findIndex((x) => x.qid === id);
+      if (k >= 0) return k;
+    }
+    return -1;
+  };
   const goTo = useCallback(
     (i: number) => {
       const q = queueRef.current;
       if (q.length === 0) return;
       const n = ((i % q.length) + q.length) % q.length;
+      leaveSong(q[indexRef.current]?.qid, q[n]?.qid);
       indexRef.current = n;
       setIndex(n);
       progressRef.current = 0; // the saved session must not pair the new song with the old song's position
@@ -394,6 +425,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       commitQueue([...q.slice(0, i + 1), enqueue(t, single(t)), ...q.slice(i + 1)]);
     },
     [playTrack, commitQueue]
+  );
+
+  const playNow = useCallback(
+    (t: Track, ctx?: PlayContext) => {
+      const q = queueRef.current;
+      if (q.length === 0) return playTrack(t, undefined, ctx);
+      const i = indexRef.current;
+      commitQueue([...q.slice(0, i + 1), enqueue(t, ctx ?? single(t)), ...q.slice(i + 1)]);
+      goTo(i + 1);
+    },
+    [playTrack, commitQueue, goTo]
   );
 
   const addToQueue = useCallback(
@@ -676,9 +718,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
   advanceRef.current = advance;
   const next = useCallback(() => {
+    // after Previous: Next goes forward again to the song that was left, not to a new pick
+    const k = popKnown(ahead.current);
+    if (k >= 0) {
+      flog('bấm Bài sau → về lại bài vừa rời', 'music');
+      navMode.current = 'fwd';
+      goTo(k);
+      return;
+    }
     flog('bấm Bài sau', 'music');
     advance(false);
-  }, [advance]);
+  }, [advance, goTo]);
 
   const toggleShuffle = useCallback(() => {
     shuffleRef.current = !shuffleRef.current;
@@ -709,8 +759,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const p = audio().getPlayer();
     flog('bấm Bài trước', 'music');
     pausedAt.current = null; // back to the start on purpose
-    if (p.currentTime > 3) p.seekTo(0);
-    else goTo(indexRef.current - 1);
+    if (p.currentTime > 3) {
+      p.seekTo(0);
+      return;
+    }
+    // the song really heard before this one; with nothing on the trail (app just opened), the one above in the queue
+    const k = popKnown(trail.current);
+    flog(k >= 0 ? 'Bài trước → bài vừa nghe' : 'Bài trước → bài phía trên trong hàng đợi (chưa có lịch sử)', 'music');
+    navMode.current = 'back';
+    goTo(k >= 0 ? k : indexRef.current - 1);
   }, [goTo]);
 
   const togglePlay = useCallback(() => {
@@ -951,6 +1008,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const k = q.findIndex((x) => x.qid === key);
       if (k < 0) return;
       const t = q[k];
+      leaveSong(q[indexRef.current]?.qid, t.qid);
       ++reqId.current; // bỏ qua mọi lần tải đang dở
       loadingRef.current = false;
       setLoading(false);
@@ -1056,12 +1114,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     () => ({
       track, isPlaying, duration, loading, failed, togglePlay, pause, next, prev, seekTo, playTrack,
       shuffle, repeat, toggleShuffle, cycleRepeat, liked, toggleLike,
-      queue, index, playNext, addToQueue, removeFromQueue, reorderUpNext, jumpTo, autoplay, setAutoplay, radioLoading, loadMoreSuggestions,
+      queue, index, playNext, playNow, addToQueue, removeFromQueue, reorderUpNext, jumpTo, autoplay, setAutoplay, radioLoading, loadMoreSuggestions,
       dockRef, playerRef, emergeFrom, setEmergeFrom,
     }),
     [
       track, isPlaying, duration, loading, failed, togglePlay, pause, next, prev, seekTo, playTrack, shuffle, repeat, toggleShuffle,
-      cycleRepeat, liked, toggleLike, queue, index, playNext, addToQueue, removeFromQueue, reorderUpNext, jumpTo, autoplay,
+      cycleRepeat, liked, toggleLike, queue, index, playNext, playNow, addToQueue, removeFromQueue, reorderUpNext, jumpTo, autoplay,
       setAutoplay, radioLoading, loadMoreSuggestions, emergeFrom,
     ]
   );

@@ -89,10 +89,19 @@ half4 main(float2 p) {
   float edge = shape - run * reach + (fbm(float2(u * 0.03, t * 0.35)) - 0.5) * 22.0;
   float d = s - edge;
 
-  // sand: dry is left alone, the strip the waves reach stays darker (wet)
-  float wet = smoothstep(0.0, 16.0, s - (shape - reach - 10.0));
+  // sand: dry is left alone. The strip the waves reach is wet: an uneven upper line with a thin trace of old foam on
+  // it, darkest right behind the water, and there the film of water left on the sand still mirrors the sky
+  float hi = shape - reach - 12.0 + (fbm(float2(u * 0.05, 9.0)) - 0.5) * 26.0;
+  float wet = smoothstep(0.0, 30.0, s - hi);
   if (d < -1.0) {
-    return half4(0.0, 0.0, 0.0, wet * 0.26);
+    float near = 1.0 - smoothstep(0.0, reach + 46.0, -d);
+    float k = wet * (0.1 + 0.24 * near);
+    float film = wet * pow(near, 3.0) * (0.1 + 0.1 * noise(p * 0.05 + float2(t * 0.1, 0.0)));
+    float grain = film * smoothstep(0.86, 1.0, hash(floor(p * 0.9))) * 1.6;
+    float line = (1.0 - smoothstep(0.0, 2.5, abs(s - hi - 4.0))) * smoothstep(0.45, 0.7, noise(float2(u * 0.09, 5.0))) * 0.22;
+    float la = clamp(film + grain + line, 0.0, 1.0);
+    float3 sky = mix(float3(1.0), shallow, 0.25);
+    return half4(sky * la, la + k * (1.0 - la));
   }
 
   float depth = smoothstep(0.0, 320.0, d);

@@ -9,7 +9,7 @@ import { Stagger } from '../components/Stagger';
 import { loadTrendingSummed, parseTrendingId } from '../data/trending';
 import { FadeBottom } from '../components/FadeBottom';
 import { ActivityIndicator, Image, PixelRatio, ScrollView, Share, StyleSheet, View } from 'react-native';
-import { Text } from '../components/T';
+import { Text, TextInput } from '../components/T';
 import { FrostFill } from '../components/kit/FrostFill';
 import { GlassFill, glassShadow, squareRadius } from '../components/Glass';
 import { Tap } from '../components/Tap';
@@ -93,10 +93,14 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     setAz(next);
     kvSet(sortKey, next);
   };
+  // 20/12: the search field of the page (title or artist); what it finds is what the page shows and plays
+  const [q, setQ] = useState('');
   const rows = useMemo(() => {
-    const shown = onlyDl ? allRows.filter((r) => isDownloaded(r.id)) : allRows;
+    const dl = onlyDl ? allRows.filter((r) => isDownloaded(r.id)) : allRows;
+    const needle = q.trim().toLowerCase();
+    const shown = needle ? dl.filter((r) => r.title.toLowerCase().includes(needle) || r.artist.toLowerCase().includes(needle)) : dl;
     return az ? [...shown].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })) : shown;
-  }, [allRows, onlyDl, dlVer, az]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allRows, onlyDl, dlVer, az, q]); // eslint-disable-line react-hooks/exhaustive-deps
   // Nút tải cả danh sách (bên phải nút Phát): xanh lá khi mọi bài đã tải; đang tải thì hiện số bài đã xong / tổng
   const dlKey = `${page.source}:${page.id}`;
   const batch = batchOf(dlKey);
@@ -368,6 +372,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     </>
   );
   const mat = skinMode.id === 'material';
+  const allGlass = theme.glass.material === 'all' && theme.style === 'glass' && !skinMode.id; // Glass for all: the field is glass too
   const plainEdge = { borderWidth: 1, borderColor: textSecondary + '66' };
   // Material: a second-rank button is tonal (no outline); a chip is outlined until it is on, then tonal with a tick
   const tonal = mat ? { backgroundColor: skinMode.look.tonal, borderRadius: 26 } : plainEdge;
@@ -376,11 +381,11 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const luxActions = (
     <>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 20 }}>
-        <Tap kind="button" radius={14} haptic="light" onPress={() => playAll(false)} disabled={!rows.length} style={[styles.luxBtn, { backgroundColor: accent, opacity: rows.length ? 1 : 0.4 }, mat ? { borderRadius: 18 } : null]}>
+        <Tap kind="button" radius={24} haptic="light" onPress={() => playAll(false)} disabled={!rows.length} style={[styles.luxBtn, { backgroundColor: accent, opacity: rows.length ? 1 : 0.4 }, mat ? { borderRadius: 18 } : null]}>
           <Ionicons name="play" size={18} color={theme.colors.onAccent} />
           <Text style={{ color: theme.colors.onAccent, fontSize: 16, fontWeight: '600' }}>{t('col.play')}</Text>
         </Tap>
-        <Tap kind="button" radius={14} shadow="fill" haptic="light" onPress={() => playAll(true)} disabled={!rows.length} accessibilityLabel={t('artist.shuffle')} style={[styles.luxBtn, tonal, { opacity: rows.length ? 1 : 0.4 }]}>
+        <Tap kind="button" radius={24} shadow="fill" haptic="light" onPress={() => playAll(true)} disabled={!rows.length} accessibilityLabel={t('artist.shuffle')} style={[styles.luxBtn, tonal, { opacity: rows.length ? 1 : 0.4 }]}>
           {() => (
             <>
               {/* 11/12 (Tyson): no glass, a thin outline */}
@@ -390,23 +395,24 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           )}
         </Tap>
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 12, marginBottom: 12 }}>
-        <Tap kind="button" radius={18} shadow="fill" haptic="light" onPress={toggleAz} disabled={!allRows.length} accessibilityLabel={t('col.sortAz')} accessibilityState={{ selected: az }} style={[chip, chipSkin(az), { opacity: allRows.length ? 1 : 0.4 }]}>
-          {() => (
-            <>
-              <Ionicons name={mat && az ? 'checkmark' : 'swap-vertical'} size={16} color={az ? accentText : textSecondary} />
-              <Text style={{ color: az ? accentText : text, fontSize: 13, fontWeight: '500' }}>A–Z</Text>
-            </>
+      {/* 20/12 (Tyson's mock): a search field on the left, then A–Z and Download as round icon buttons */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, marginBottom: 12 }}>
+        <View style={[styles.find, allGlass ? null : mat ? { backgroundColor: skinMode.look.tonal } : plainEdge]}>
+          {allGlass && <GlassFill radius={20} solid={0.5} slab />}
+          <Ionicons name="search" size={17} color={textSecondary} />
+          <TextInput value={q} onChangeText={setQ} placeholder={t('col.searchIn')} placeholderTextColor={textSecondary} returnKeyType="search" autoCorrect={false} style={{ flex: 1, minWidth: 0, color: text, fontSize: 15, paddingVertical: 0 }} />
+          {q.length > 0 && (
+            <Tap kind="row" radius={12} onPress={() => setQ('')} hitSlop={8} accessibilityLabel="clear">
+              <Ionicons name="close-circle" size={18} color={textSecondary} />
+            </Tap>
           )}
+        </View>
+        <Tap kind="button" radius={20} shadow="fill" haptic="light" onPress={toggleAz} disabled={!allRows.length} accessibilityLabel={t('col.sortAz')} accessibilityState={{ selected: az }} style={[styles.round40, chipSkin(az), { borderRadius: 20, opacity: allRows.length ? 1 : 0.4 }]}>
+          {() => <Ionicons name={mat && az ? 'checkmark' : 'swap-vertical'} size={19} color={az ? accentText : text} />}
         </Tap>
-        {/* Download the whole list: not yet → arrow; running → "done/total" (tap to stop); all in → green (tap to remove) */}
-        <Tap kind="button" radius={18} shadow="fill" onPress={onDownloadAll} disabled={!allRows.length} accessibilityLabel={t(allDl ? 'col.dlDone' : batch ? 'col.dlStop' : 'col.dlAll')} style={[chip, chipSkin(allDl), { opacity: allRows.length ? 1 : 0.4 }]}>
-          {() => (
-            <>
-              {batch ? <ActivityIndicator size="small" color={accentText} /> : <Ionicons name={allDl ? 'arrow-down-circle' : 'arrow-down-circle-outline'} size={18} color={allDl ? DL_GREEN : textSecondary} />}
-              <Text style={{ color: text, fontSize: 13, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{batch ? `${batch.done + batch.failed}/${batch.total}` : t(allDl ? 'col.chipDlDone' : 'col.chipDl')}</Text>
-            </>
-          )}
+        {/* Download the whole list: not yet → arrow; running → spinner (tap to stop); all in → green (tap to remove) */}
+        <Tap kind="button" radius={20} shadow="fill" onPress={onDownloadAll} disabled={!allRows.length} accessibilityLabel={batch ? `${t('col.dlStop')} ${batch.done + batch.failed}/${batch.total}` : t(allDl ? 'col.dlDone' : 'col.dlAll')} style={[styles.round40, chipSkin(allDl), { borderRadius: 20, opacity: allRows.length ? 1 : 0.4 }]}>
+          {() => (batch ? <ActivityIndicator size="small" color={accentText} /> : <Ionicons name={allDl ? 'arrow-down-circle' : 'arrow-down-circle-outline'} size={21} color={allDl ? DL_GREEN : text} />)}
         </Tap>
       </View>
     </>
@@ -857,7 +863,9 @@ const styles = StyleSheet.create({
     width: 42, height: 42, alignItems: 'center', justifyContent: 'center',
   },
   title: { fontSize: 28, fontWeight: '700', textAlign: 'center' },
-  luxBtn: { flex: 1, height: 48, borderRadius: 14, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, overflow: 'hidden' },
+  find: { flex: 1, minWidth: 0, height: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
+  round40: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  luxBtn: { flex: 1, height: 48, borderRadius: 24, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, overflow: 'hidden' },
   luxShadow: { borderRadius: 14, shadowColor: '#000000', shadowOpacity: 0.5, shadowRadius: 28, shadowOffset: { width: 0, height: 20 }, elevation: 16 },
   owner: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   ownerThumb: { width: 26, height: 26, borderRadius: 13 },

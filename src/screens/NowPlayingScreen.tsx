@@ -296,7 +296,8 @@ function setInk(theme: PlayerTheme & { colors: { glassTint: string } }, look: Lo
   SOFT = sk ? sk.soft : POP && !POP_DARK ? 'rgba(17,17,17,0.62)' : 'rgba(255,255,255,0.65)';
 }
 
-function LookCard({ look, i, picking, live, zoom, page, drag, w, h, onClose }: { look: Look; i: number; picking: boolean; live: boolean; zoom: { value: number }; page: { value: number }; drag: { value: number }; w: number; h: number; onClose: () => void }) {
+// memo: the host re-renders on every page of the picker (the name, the dots); a card only when its own props change
+const LookCard = React.memo(function LookCard({ look, i, picking, live, zoom, page, drag, w, h, onClose }: { look: Look; i: number; picking: boolean; live: boolean; zoom: { value: number }; page: { value: number }; drag: { value: number }; w: number; h: number; onClose: () => void }) {
   const { theme } = useTheme();
   const tint = useCoverTint();
   // re-render together with the look inside on everything that changes its glyphs, so the ink above is set again first
@@ -333,7 +334,7 @@ function LookCard({ look, i, picking, live, zoom, page, drag, w, h, onClose }: {
       </PlayerLookScope>
     </RAnimated.View>
   );
-}
+});
 
 // Màn player: chọn bố cục. Kiểu Đĩa than (màn dọc) là một component RIÊNG chỉ có đúng những gì nó cần — trước đây nó nằm chung
 // trong player thường nên mỗi lần vẽ lại phải chạy cả ~30 hook / hiệu ứng của bố cục thường (~50ms trên luồng JS mỗi lần)
@@ -352,6 +353,19 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
   const sel = Math.max(0, looks.indexOf(picked));
   const [picking, setPicking] = useState(false);
   const [mid, setMid] = useState(sel); // the card in the middle (its name, the dots)
+  // the other looks are built one at a time after the hold lands (nearest to the picked one first): all of them in
+  // one go froze the app for ~200 ms right as the zoom started (log 20/12 21:57)
+  const [built, setBuilt] = useState(0);
+  const order = useMemo(() => looks.map((_, i) => i).filter((i) => i !== sel).sort((a, b) => Math.abs(a - sel) - Math.abs(b - sel)), [looks, sel]);
+  useEffect(() => {
+    if (!picking) {
+      setBuilt(0);
+      return;
+    }
+    if (built >= order.length) return;
+    const id = setTimeout(() => setBuilt((b) => b + 1), built === 0 ? 30 : 110);
+    return () => clearTimeout(id);
+  }, [picking, built, order.length]);
   const zoom = useSharedValue(0);
   const page = useSharedValue(sel);
   const drag = useSharedValue(0);
@@ -386,13 +400,18 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
   };
   const choose = (i: number) => {
     const look = looks[Math.max(0, Math.min(n - 1, i))];
+    // the new look goes into the theme only once the zoom has ended: a theme change re-renders every screen
+    // (~200 ms of JS, log 20/12 21:58), which used to land in the middle of the zoom
+    zoom.value = withSpring(0, PICK_SPRING, () => {
+      scheduleOnRN(finish, look);
+    });
+  };
+  const finish = (look: Look) => {
     if (look !== picked) {
       setPlayerLook(look);
       crumb(`player: đổi kiểu → ${look}`);
     }
-    zoom.value = withSpring(0, PICK_SPRING, (done) => {
-      if (done) scheduleOnRN(setPicking, false);
-    });
+    setPicking(false);
   };
   const hold = useLongPressGesture({
     enabled: !picking && stage.active && !stage.moving && !queueOpen && !sheetOpen,
@@ -430,7 +449,7 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
   return (
     <GestureDetector gesture={hold}>
       <View collapsable={false} style={[{ flex: 1 }, picking && { backgroundColor: '#000000' }]}>
-        {looks.map((look, i) => (i === sel || picking ? <LookCard key={look} look={look} i={i} picking={picking} live={!picking && i === sel} zoom={zoom} page={page} drag={drag} w={W} h={H} onClose={onClose} /> : null))}
+        {looks.map((look, i) => (i === sel || (picking && order.indexOf(i) < built) ? <LookCard key={look} look={look} i={i} picking={picking} live={!picking && i === sel} zoom={zoom} page={page} drag={drag} w={W} h={H} onClose={onClose} /> : null))}
         {picking && (
           <RAnimated.View style={[StyleSheet.absoluteFill, chrome]}>
             <GestureDetector gesture={pan}>

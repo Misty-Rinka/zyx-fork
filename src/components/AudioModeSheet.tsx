@@ -271,7 +271,7 @@ function Stack() {
                   if (STOPS[i] !== speed) setFxSpeed(STOPS[i]);
                 }}
                 fill={pop ? ink : dotSk ? C.text : accent}
-                thumb={dotSk ? L.knob : matSk ? accent : '#FFFFFF'}
+                thumb={pop ? accent : dotSk ? L.knob : matSk ? accent : '#FFFFFF'}
                 track={pop ? 'rgba(27,27,27,0.25)' : dotSk ? L.dn : matSk ? L.tonal : 'rgba(255,255,255,0.3)'}
                 dot={pop ? 'rgba(27,27,27,0.4)' : sk ? C.textSecondary : 'rgba(255,255,255,0.6)'}
                 skin={dotSk ? { kind: 'dot', grooveShadow: L.dnShadow, knobShadow: L.knobShadow } : matSk ? { kind: 'material', gap: L.float } : undefined}

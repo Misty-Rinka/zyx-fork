@@ -706,6 +706,7 @@ export function LibraryScreen() {
   // and always on show. The one that is picked is filled with the accent
   const chip2 = (f: 'playlist' | 'album' | 'artist', label: string) => {
     const on = filter === f;
+    const r = popMode.on ? squareRadius(40) : 20; // Pop: Theme Studio → Button shape decides square or round
     // the picked one: Pop = accent with its ink outline, Dot = black / white (no accent colour there), else the accent
     const onFill = popMode.on ? { backgroundColor: theme.colors.accent, borderWidth: popMode.line, borderColor: popMode.ink } : skinMode.id === 'dot' ? { backgroundColor: text } : { backgroundColor: theme.colors.accent };
     const fg = !on ? text : popMode.on ? popMode.ink : skinMode.id === 'dot' ? theme.colors.bg : theme.colors.onAccent;
@@ -713,7 +714,7 @@ export function LibraryScreen() {
       <Tap
         key={f}
         kind="button"
-        radius={20}
+        radius={r}
         haptic="select"
         onPress={() => {
           setHoldH(listH.current);
@@ -721,10 +722,10 @@ export function LibraryScreen() {
         }}
         accessibilityLabel={label}
         accessibilityState={{ selected: on }}
-        style={styles.round2}
+        style={[styles.round2, { borderRadius: r }]}
       >
-        <GlassFill radius={20} solid={0.5} slab />
-        {on && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20 }, onFill]} />}
+        <GlassFill radius={r} solid={0.5} slab />
+        {on && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: r }, onFill]} />}
         {f === 'artist' ? <MaterialCommunityIcons name="account-music" size={21} color={fg} /> : <MaterialIcons name={f === 'playlist' ? 'queue-music' : 'library-music'} size={21} color={fg} />}
       </Tap>
     );

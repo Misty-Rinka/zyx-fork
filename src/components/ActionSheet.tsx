@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { popMode } from '../theme/pop';
 import { useTheme } from '../theme/ThemeProvider';
 import { StringKey, useT } from '../i18n';
 import { getToastImpl, setToastImpl } from './toastBridge';
@@ -545,10 +546,10 @@ function ChipsRow({ a, colors, onClose }: { a: SheetAction; colors: Colors; onCl
                 c.run();
                 if (a.closeOnPick) onClose();
               }}
-              style={[{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: on ? colors.accent : popupFill(isLightBg(colors.bg)) }, matChip(on)]}
+              style={[{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: on ? colors.accent : popupFill(isLightBg(colors.bg)) }, matChip(on), popMode.on && { borderWidth: 2, borderColor: popMode.ink, backgroundColor: on ? colors.accent : '#FFFFFF' }]}
             >
               {isMat() && on && <Ionicons name="checkmark" size={14} color={colors.text} />}
-              <Text style={{ color: on ? (isMat() ? colors.text : colors.onAccent) : colors.text, fontWeight: '700', fontSize: 13 }}>{c.label}</Text>
+              <Text style={{ color: popMode.on ? popMode.ink : on ? (isMat() ? colors.text : colors.onAccent) : colors.text, fontWeight: '700', fontSize: 13 }}>{c.label}</Text>
             </Tap>
           );
         })}
@@ -557,11 +558,14 @@ function ChipsRow({ a, colors, onClose }: { a: SheetAction; colors: Colors; onCl
   );
 }
 
+// Pop (20/12, Tyson: the Filter sheet looked unfinished in Pop): a tile is an outlined card, like every Pop surface
+const popEdge = () => (popMode.on ? { borderWidth: 2, borderColor: popMode.ink, backgroundColor: '#FFFFFF' } : null);
+
 function BentoTile({ a, colors, onClose, wide, dark }: { a: SheetAction; colors: Colors; onClose: () => void; wide: boolean; dark: boolean }) {
   const fill = popupFill(!dark && isLightBg(colors.bg)); // lighter than the frosted panel (11/12)
   if (a.chips) {
     return (
-      <View style={[styles.tile, styles.tileWide, { backgroundColor: fill, paddingHorizontal: 0, paddingVertical: 4, height: undefined }]}>
+      <View style={[styles.tile, styles.tileWide, { backgroundColor: fill, paddingHorizontal: 0, paddingVertical: 4, height: undefined }, popEdge()]}>
         <ChipsRow a={a} colors={colors} onClose={onClose} />
       </View>
     );
@@ -584,13 +588,15 @@ function BentoTile({ a, colors, onClose, wide, dark }: { a: SheetAction; colors:
         wide && styles.tileWide,
         { backgroundColor: a.destructive ? 'rgba(229,72,77,0.14)' : fill },
         a.on && { borderWidth: 1.5, borderColor: colors.accentText },
+        popEdge(),
+        popMode.on && a.on && { backgroundColor: colors.accent },
         wide && { flexDirection: 'row', alignItems: 'center', height: 60, gap: 12 },
       ]}
     >
       {a.busy ? (
         <ActivityIndicator color={colors.textSecondary} />
       ) : (
-        <Ionicons name={a.icon} size={24} color={a.on ? colors.accentText : a.destructive ? DANGER : colors.text} />
+        <Ionicons name={a.icon} size={24} color={popMode.on && !a.destructive ? popMode.ink : a.on ? colors.accentText : a.destructive ? DANGER : colors.text} />
       )}
       <Text numberOfLines={2} style={[styles.tileLabel, { color }, wide && { flex: 1 }]}>{a.label}</Text>
     </Tap>

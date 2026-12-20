@@ -8,10 +8,10 @@
 // Opening, the pieces rise one after another. Dragging the stack down, each piece follows the finger a little more
 // than the one above it; let go past 180 pt (or flick) and it closes. The Log tile moved to Settings → Audio log.
 import { EASE_OUT as EASE } from '../theme/motion';
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, TurboModuleRegistry, useWindowDimensions, View } from 'react-native';
 import { Text } from './T';
-import Animated, { Easing, SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, LinearTransition, SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +22,7 @@ import { popMode } from '../theme/pop';
 import { skinMode } from '../theme/skin';
 import { FxSpeed, setEqOn, setFxMode, setFxSpeed, useEq, useFxMode, useFxSpeed } from '../player/fxEngine';
 import { EqualizerPanel } from './EqualizerPanel';
+import { GlassNow } from './Glass';
 import { cancelSleepTimer, sleepAtEndOfTrack, sleepMinutes, useSleepTimer } from '../player/sleepTimer';
 import { useActionSheet } from './ActionSheet';
 import { DetentSlider } from './DetentSlider';
@@ -64,6 +65,8 @@ function Stack() {
   const mode = useFxMode();
   const speed = useFxSpeed();
   const eq = useEq();
+  const sleepRow = useRef<React.ComponentRef<typeof View>>(null);
+  const [menuBottom, setMenuBottom] = useState(0); // where the sleep popup sits (Glass sheet): its bottom edge, from the screen's bottom
   const { height: winH } = useWindowDimensions();
   const sleep = liveSleepTimer(useSleepTimer());
   const [, tick] = useState(0);
@@ -194,7 +197,8 @@ function Stack() {
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }, scrimStyle]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.close')} />
         </Animated.View>
-        <Piece i={0} drag={drag} out={out} reduced={reduced} style={[styles.sheet, { bottom: insets.bottom + 12, maxHeight: winH - insets.top - insets.bottom - 36 }]}>
+        <SheetIn drag={drag} out={out} reduced={reduced} h={winH} style={[styles.sheet, { bottom: insets.bottom + 12, maxHeight: winH - insets.top - insets.bottom - 36 }]}>
+          <GlassNow>
           <DarkGlass radius={34} />
           <GestureDetector gesture={pan}>
             <View collapsable={false}>
@@ -219,21 +223,27 @@ function Stack() {
               </View>
               {sw(eight)}
             </Tap>
-            <Tap kind="row" radius={14} onPress={() => setSleepOpen((o) => !o)} accessibilityLabel={`${t('sleep.tile')}, ${sleepSub}`} accessibilityState={{ expanded: sleepOpen }} style={[styles.gRow, { borderBottomColor: sleepOpen ? 'transparent' : line }]}>
+            <Tap
+              ref={sleepRow}
+              kind="row"
+              radius={14}
+              onPress={() => {
+                if (sleepOpen) return setSleepOpen(false);
+                // the popup's bottom edge lines up with this row's bottom edge
+                sleepRow.current?.measureInWindow((_x, y, _w, h) => {
+                  setMenuBottom(Math.max(insets.bottom + 12, winH - (y + h)));
+                  setSleepOpen(true);
+                });
+              }}
+              accessibilityLabel={`${t('sleep.tile')}, ${sleepSub}`}
+              accessibilityState={{ expanded: sleepOpen }}
+              style={[styles.gRow, { borderBottomColor: line }]}
+            >
               <Ionicons name={sleepOn ? 'moon' : 'moon-outline'} size={21} color={text} />
               <Text style={{ flex: 1, color: text, fontSize: 16, fontWeight: '700' }}>{t('sleep.tile')}</Text>
               <Text numberOfLines={1} style={{ color: sleepOn ? text : textSecondary, fontSize: 14, fontWeight: sleepOn ? '700' : '500', maxWidth: 150 }}>{sleepOn ? sleepSub : sleepShort}</Text>
               <Ionicons name={sleepOpen ? 'chevron-up' : 'chevron-down'} size={14} color={textSecondary} />
             </Tap>
-            {sleepOpen && (
-              <View style={[styles.gChips, { borderBottomColor: line }]}>
-                {sleepOpts.map((o) => (
-                  <Tap key={String(o.v)} kind="row" radius={17} haptic="select" onPress={() => pickSleep(o.v)} accessibilityState={{ selected: o.on }} style={[styles.gChip, { backgroundColor: o.on ? accent : 'rgba(255,255,255,0.14)' }]}>
-                    <Text style={{ color: o.on ? onAccent : text, fontSize: 13, fontWeight: '700' }}>{o.label}</Text>
-                  </Tap>
-                ))}
-              </View>
-            )}
             <View style={{ paddingTop: 14, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
                 <Ionicons name="speedometer-outline" size={22} color={text} />
@@ -272,9 +282,28 @@ function Stack() {
               </View>
               {sw(eq.on)}
             </Tap>
-            {eq.on && <EqualizerPanel text={text} soft={textSecondary} accent={accent} onAccent={onAccent} />}
+            {eq.on && (
+              <Animated.View entering={reduced ? undefined : FadeIn.duration(260).delay(80)}>
+                <EqualizerPanel text={text} soft={textSecondary} accent={accent} onAccent={onAccent} />
+              </Animated.View>
+            )}
           </ScrollView>
-        </Piece>
+          </GlassNow>
+        </SheetIn>
+        {/* the sleep timer's list of times: a small popup over the sheet, as before the one-sheet layout (Tyson 20/12) */}
+        {sleepOpen && (
+          <>
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setSleepOpen(false)} accessibilityLabel={t('common.close')} />
+            <Animated.View entering={reduced ? undefined : FadeIn.duration(140)} style={[styles.sleepMenu, menuSkin, { right: 24, bottom: menuBottom, width: 190 }]}>
+              {sleepOpts.map((o) => (
+                <Tap key={String(o.v)} kind="row" radius={13} haptic="select" onPress={() => pickSleep(o.v)} accessibilityState={{ selected: o.on }} style={[styles.sleepRow, o.on && { backgroundColor: 'rgba(255,255,255,0.12)' }]}>
+                  <Text style={{ color: text, fontSize: 14, fontWeight: '600' }}>{o.label}</Text>
+                  {o.on && <Ionicons name="checkmark" size={16} color={text} />}
+                </Tap>
+              ))}
+            </Animated.View>
+          </>
+        )}
       </GestureHandlerRootView>
     );
   }
@@ -430,6 +459,22 @@ function Stack() {
   );
 }
 
+// The Glass look's single sheet: slides up from below the screen and back down, never fades. Apple's glass on the
+// output chip (Glass for all) is not drawn under a fade and used to appear about half a second late; with a slide and
+// GlassNow it is there from the first frame. When the equalizer opens or closes, the sheet's height change glides.
+function SheetIn({ drag, out, reduced, h, style, children }: { drag: SharedValue<number>; out: SharedValue<number>; reduced: boolean; h: number; style?: object; children: React.ReactNode }) {
+  const enter = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    if (!reduced) enter.value = withTiming(1, { duration: 420, easing: EASE });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const a = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - enter.value) * h + drag.value + out.value * h }] }));
+  return (
+    <Animated.View layout={reduced ? undefined : LinearTransition.duration(320).easing(EASE)} style={[style, a]}>
+      {children}
+    </Animated.View>
+  );
+}
+
 // One piece of the stack: rises in on open (staggered), follows a downward drag with a lag that grows down the stack,
 // falls away on close
 function Piece({ i, drag, out, reduced, style, children }: { i: number; drag: SharedValue<number>; out: SharedValue<number>; reduced: boolean; style?: object; children: React.ReactNode }) {
@@ -454,8 +499,6 @@ const styles = StyleSheet.create({
   gRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   gSw: { width: 52, height: 32, borderRadius: 16, padding: 3 },
   gKnob: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF' },
-  gChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  gChip: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   handleZone: { height: 30, alignItems: 'center', justifyContent: 'center' },
   handle: { width: 44, height: 5, borderRadius: 3 },
   pill: { height: 66, borderRadius: 33, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 8, paddingRight: 16 },

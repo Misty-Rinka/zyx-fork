@@ -4,11 +4,12 @@
 //  - the Audio mode pill: names only what is changed from the normal sound (8D, speed), never "Normal · Original"
 //  - 8D tile with a switch, Sleep timer tile with a corner pill ("Off ▼") that opens a small list of times
 //  - Speed tile: the app's stepped slider (4 stops, labels under them)
+// 20/12: in the Glass look all of this is one glass sheet, with the Equalizer under Speed (see the block in Stack).
 // Opening, the pieces rise one after another. Dragging the stack down, each piece follows the finger a little more
 // than the one above it; let go past 180 pt (or flick) and it closes. The Log tile moved to Settings → Audio log.
 import { EASE_OUT as EASE } from '../theme/motion';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, TurboModuleRegistry, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, TurboModuleRegistry, useWindowDimensions, View } from 'react-native';
 import { Text } from './T';
 import Animated, { Easing, SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
@@ -19,7 +20,8 @@ import { useT } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode } from '../theme/pop';
 import { skinMode } from '../theme/skin';
-import { FxSpeed, setFxMode, setFxSpeed, useFxMode, useFxSpeed } from '../player/fxEngine';
+import { FxSpeed, setEqOn, setFxMode, setFxSpeed, useEq, useFxMode, useFxSpeed } from '../player/fxEngine';
+import { EqualizerPanel } from './EqualizerPanel';
 import { cancelSleepTimer, sleepAtEndOfTrack, sleepMinutes, useSleepTimer } from '../player/sleepTimer';
 import { useActionSheet } from './ActionSheet';
 import { DetentSlider } from './DetentSlider';
@@ -61,6 +63,8 @@ function Stack() {
   const [sleepOpen, setSleepOpen] = useState(false);
   const mode = useFxMode();
   const speed = useFxSpeed();
+  const eq = useEq();
+  const { height: winH } = useWindowDimensions();
   const sleep = liveSleepTimer(useSleepTimer());
   const [, tick] = useState(0);
   useEffect(() => {
@@ -173,6 +177,107 @@ function Stack() {
     : sk
       ? { backgroundColor: L.float, boxShadow: L.floatShadow }
       : { backgroundColor: 'rgba(38,38,44,0.97)', boxShadow: '0px 16px 40px rgba(0,0,0,0.45)' };
+
+  // Glass look (20/12, Tyson's approved mock): everything in ONE dark glass sheet, like the queue: 8D, sleep timer,
+  // speed, then Equalizer. Turning the equalizer on makes the sheet taller and shows its controls (EqualizerPanel).
+  // Pop, Dot and Material keep their tile stack below for now (their looks were approved separately; no equalizer yet).
+  if (!pop && !sk) {
+    const line = 'rgba(255,255,255,0.14)';
+    const sw = (on: boolean) => (
+      <View style={[styles.gSw, { backgroundColor: on ? accent : 'rgba(255,255,255,0.22)' }]}>
+        <View style={[styles.gKnob, { transform: [{ translateX: on ? 20 : 0 }] }]} />
+      </View>
+    );
+    const presetName = t(`eq.${eq.preset[eq.kind]}` as const);
+    return (
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }, scrimStyle]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.close')} />
+        </Animated.View>
+        <Piece i={0} drag={drag} out={out} reduced={reduced} style={[styles.sheet, { bottom: insets.bottom + 12, maxHeight: winH - insets.top - insets.bottom - 36 }]}>
+          <DarkGlass radius={34} />
+          <GestureDetector gesture={pan}>
+            <View collapsable={false}>
+              <View style={styles.handleZone}>
+                <View style={[styles.handle, { backgroundColor: 'rgba(255,255,255,0.4)' }]} />
+              </View>
+              <View style={styles.gHead}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: text, fontSize: 20, fontWeight: '800' }}>{t('fx.title')}</Text>
+                  <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12 }}>{summary}</Text>
+                </View>
+                <OutputChip fg={text} />
+              </View>
+            </View>
+          </GestureDetector>
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 6 }}>
+            <Tap kind="row" radius={14} haptic="select" onPress={() => setFxMode(eight ? 'off' : '8d')} accessibilityRole="switch" accessibilityLabel={t('am.8d')} accessibilityState={{ checked: eight }} style={[styles.gRow, { borderBottomColor: line }]}>
+              <Ionicons name="radio-outline" size={22} color={text} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: text, fontSize: 16, fontWeight: '700' }}>{t('am.8d')}</Text>
+                {eight && <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12 }}>{t('am.8dSub')}</Text>}
+              </View>
+              {sw(eight)}
+            </Tap>
+            <Tap kind="row" radius={14} onPress={() => setSleepOpen((o) => !o)} accessibilityLabel={`${t('sleep.tile')}, ${sleepSub}`} accessibilityState={{ expanded: sleepOpen }} style={[styles.gRow, { borderBottomColor: sleepOpen ? 'transparent' : line }]}>
+              <Ionicons name={sleepOn ? 'moon' : 'moon-outline'} size={21} color={text} />
+              <Text style={{ flex: 1, color: text, fontSize: 16, fontWeight: '700' }}>{t('sleep.tile')}</Text>
+              <Text numberOfLines={1} style={{ color: sleepOn ? text : textSecondary, fontSize: 14, fontWeight: sleepOn ? '700' : '500', maxWidth: 150 }}>{sleepOn ? sleepSub : sleepShort}</Text>
+              <Ionicons name={sleepOpen ? 'chevron-up' : 'chevron-down'} size={14} color={textSecondary} />
+            </Tap>
+            {sleepOpen && (
+              <View style={[styles.gChips, { borderBottomColor: line }]}>
+                {sleepOpts.map((o) => (
+                  <Tap key={String(o.v)} kind="row" radius={17} haptic="select" onPress={() => pickSleep(o.v)} accessibilityState={{ selected: o.on }} style={[styles.gChip, { backgroundColor: o.on ? accent : 'rgba(255,255,255,0.14)' }]}>
+                    <Text style={{ color: o.on ? onAccent : text, fontSize: 13, fontWeight: '700' }}>{o.label}</Text>
+                  </Tap>
+                ))}
+              </View>
+            )}
+            <View style={{ paddingTop: 14, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+                <Ionicons name="speedometer-outline" size={22} color={text} />
+                <Text style={{ flex: 1, color: text, fontSize: 16, fontWeight: '700' }}>{t('am.speed')}</Text>
+                <Text style={{ color: textSecondary, fontSize: 14 }}>{speed === 'slowedReverb' ? t('fx.speed.slowedReverb') : stopLabel(index)}</Text>
+              </View>
+              <DetentSlider
+                count={STOPS.length}
+                index={index}
+                labels={STOPS.map((_, i) => stopLabel(i))}
+                onSelect={(i) => {
+                  if (STOPS[i] !== speed) setFxSpeed(STOPS[i]);
+                }}
+                fill={accent}
+                thumb="#FFFFFF"
+                track="rgba(255,255,255,0.3)"
+                dot="rgba(255,255,255,0.6)"
+              />
+              <View style={{ marginHorizontal: 12, height: 16 }}>
+                {STOPS.map((_, i) => {
+                  const lastI = STOPS.length - 1;
+                  const edge = i === 0 ? { left: -12, textAlign: 'left' as const } : i === lastI ? { right: -12, textAlign: 'right' as const } : { left: `${(i / lastI) * 100}%` as const, marginLeft: -32, textAlign: 'center' as const };
+                  return (
+                    <Text key={STOPS[i]} numberOfLines={1} style={[{ position: 'absolute', top: 0, width: 64, fontSize: 12, fontWeight: '600', color: text, opacity: i === index ? 1 : 0.6 }, edge]}>
+                      {stopLabel(i)}
+                    </Text>
+                  );
+                })}
+              </View>
+            </View>
+            <Tap kind="row" radius={14} haptic="select" onPress={() => setEqOn(!eq.on)} accessibilityRole="switch" accessibilityLabel={t('eq.title')} accessibilityState={{ checked: eq.on }} style={[styles.gRow, { borderBottomColor: 'transparent' }]}>
+              <Ionicons name="options-outline" size={22} color={text} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: text, fontSize: 16, fontWeight: '700' }}>{t('eq.title')}</Text>
+                {eq.on && <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12 }}>{presetName}</Text>}
+              </View>
+              {sw(eq.on)}
+            </Tap>
+            {eq.on && <EqualizerPanel text={text} soft={textSecondary} accent={accent} onAccent={onAccent} />}
+          </ScrollView>
+        </Piece>
+      </GestureHandlerRootView>
+    );
+  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -344,6 +449,13 @@ function Piece({ i, drag, out, reduced, style, children }: { i: number; drag: Sh
 
 const styles = StyleSheet.create({
   stack: { position: 'absolute', left: 12, right: 12, gap: 10 },
+  sheet: { position: 'absolute', left: 12, right: 12, borderRadius: 34, borderCurve: 'continuous', overflow: 'hidden' },
+  gHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 6 },
+  gRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  gSw: { width: 52, height: 32, borderRadius: 16, padding: 3 },
+  gKnob: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF' },
+  gChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+  gChip: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   handleZone: { height: 30, alignItems: 'center', justifyContent: 'center' },
   handle: { width: 44, height: 5, borderRadius: 3 },
   pill: { height: 66, borderRadius: 33, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 8, paddingRight: 16 },

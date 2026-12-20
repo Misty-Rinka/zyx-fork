@@ -61,7 +61,8 @@ let speed: FxSpeed = 'normal';
 const rate = () => SPEED_RATE[speed];
 const reverbOn = () => speed === 'slowedReverb';
 // Bộ hiệu ứng chạy khi có chế độ âm thanh HOẶC đang đổi tốc độ
-export const engineOn = () => mode !== 'off' || speed !== 'normal';
+// (20/12) ... or the equalizer changes the sound (eqLive, further down)
+export const engineOn = () => mode !== 'off' || speed !== 'normal' || eqLive;
 AsyncStorage.getItem(SPEED_KEY)
   .then((v) => {
     if (v && v !== 'normal' && (FX_SPEEDS as string[]).includes(v) && fxSupported()) {
@@ -288,6 +289,166 @@ export function useFxMode(): FxMode {
   );
 }
 
+// ---------- Equalizer (20/12, asked for by users; Tyson's approved mock) ----------
+// Two looks over one set of filters: Simple = 6 wide bands (drawn as a curve), Advanced = 10 octave bands (columns).
+// Each look keeps its own preset and its own Custom gains; only the look that is picked is heard.
+// Where it sits: sources → input → [10 peaking filters] → eqPre → every effect chain (8D, reverb) → master. It is in front
+// of the chains and outside them, so turning 8D on or off (a chain rebuild and morph) never touches it, and speed (the
+// source's own playback rate) is upstream of it. A band at 0 dB passes the sound unchanged.
+// eqPre turns the whole signal down by the largest boost, so a +12 dB band cannot push loud passages into clipping.
+// The engine runs for the equalizer only while it is on AND some band is not 0 (Flat = the main player alone, no cost).
+export type EqKind = 'simple' | 'advanced';
+export type EqPreset = 'flat' | 'bass' | 'vocal' | 'custom';
+export const EQ_PRESETS: EqPreset[] = ['flat', 'bass', 'vocal', 'custom'];
+export const EQ_FREQS: Record<EqKind, number[]> = {
+  simple: [60, 150, 400, 1000, 2400, 15000],
+  advanced: [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
+};
+export const EQ_MAX = 12; // dB either way
+const EQ_Q: Record<EqKind, number> = { simple: 0.9, advanced: 1.4 };
+const EQ_READY: Record<EqKind, Record<Exclude<EqPreset, 'custom'>, number[]>> = {
+  simple: { flat: [0, 0, 0, 0, 0, 0], bass: [6, 4, 1, 0, 0, 0], vocal: [-2, -1, 1, 3, 3, 1] },
+  advanced: { flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], bass: [7, 6, 4, 2, 0, 0, 0, 0, 0, 0], vocal: [-2, -2, -1, 0, 2, 3, 3, 2, 1, 0] },
+};
+export interface EqState {
+  on: boolean;
+  kind: EqKind;
+  preset: Record<EqKind, EqPreset>;
+  custom: Record<EqKind, number[]>;
+}
+const EQ_KEY = 'zyx:eq';
+let eq: EqState = { on: false, kind: 'simple', preset: { simple: 'flat', advanced: 'flat' }, custom: { simple: [...EQ_READY.simple.flat], advanced: [...EQ_READY.advanced.flat] } };
+let eqLive = false; // what engineOn() reads; follows the picks once they settle
+export const eqGains = (st: EqState, kind: EqKind = st.kind): number[] => {
+  const p = st.preset[kind];
+  return p === 'custom' ? st.custom[kind] : EQ_READY[kind][p];
+};
+const eqWanted = () => eq.on && eqGains(eq).some((v) => v !== 0);
+AsyncStorage.getItem(EQ_KEY)
+  .then((v) => {
+    if (!v) return;
+    const o = JSON.parse(v) as Partial<EqState>;
+    const kinds: EqKind[] = ['simple', 'advanced'];
+    const ok = kinds.every((k) => Array.isArray(o.custom?.[k]) && o.custom![k].length === EQ_FREQS[k].length && o.custom![k].every((n) => typeof n === 'number' && Math.abs(n) <= EQ_MAX) && EQ_PRESETS.includes(o.preset?.[k] as EqPreset));
+    if (!ok || (o.kind !== 'simple' && o.kind !== 'advanced')) return;
+    eq = { on: !!o.on && fxSupported(), kind: o.kind, preset: o.preset as EqState['preset'], custom: o.custom as EqState['custom'] };
+    eqLive = eqWanted();
+    applyEq();
+    modeListeners.forEach((l) => l());
+  })
+  .catch(() => {});
+
+type EqNode = ReturnType<Ctx['createBiquadFilter']>;
+let eqNodes: EqNode[] = [];
+let eqPre: Node | null = null;
+function buildEq(c: Ctx, from: Node): Node {
+  eqNodes = [];
+  let prev: Node = from;
+  for (let i = 0; i < EQ_FREQS.advanced.length; i++) {
+    const f = c.createBiquadFilter();
+    f.type = 'peaking';
+    f.frequency.value = EQ_FREQS.advanced[i];
+    f.Q.value = EQ_Q.advanced;
+    f.gain.value = 0;
+    prev.connect(f);
+    prev = f;
+    eqNodes.push(f);
+  }
+  eqPre = c.createGain();
+  prev.connect(eqPre);
+  return eqPre;
+}
+// Set the filters to the current picks. Gains glide (~0.1 s) so dragging a band never clicks
+function applyEq() {
+  const c = ctx;
+  if (!c || !eqNodes.length || !eqPre) return;
+  const freqs = EQ_FREQS[eq.kind];
+  const g = eqGains(eq);
+  const now = c.currentTime;
+  const glide = (p: { value: number; setTargetAtTime?: (v: number, t: number, k: number) => unknown }, v: number) => {
+    try {
+      if (p.setTargetAtTime) p.setTargetAtTime(v, now, 0.03);
+      else p.value = v;
+    } catch {
+      p.value = v;
+    }
+  };
+  let peak = 0;
+  eqNodes.forEach((n, i) => {
+    const used = i < freqs.length;
+    const db = eq.on && used ? g[i] : 0;
+    if (used) {
+      n.frequency.value = freqs[i];
+      n.Q.value = EQ_Q[eq.kind];
+    }
+    glide(n.gain, db);
+    if (db > peak) peak = db;
+  });
+  glide(eqPre.gain, Math.pow(10, -peak / 20));
+}
+let eqTimer: ReturnType<typeof setTimeout> | null = null;
+function eqChanged(next: EqState) {
+  eq = next;
+  applyEq();
+  modeListeners.forEach((l) => l());
+  if (eqTimer) clearTimeout(eqTimer);
+  // once the taps / the drag settle: remember the picks, and start or stop the engine if that is now needed
+  eqTimer = setTimeout(() => {
+    eqTimer = null;
+    AsyncStorage.setItem(EQ_KEY, JSON.stringify(eq)).catch(() => {});
+    const want = eqWanted();
+    if (want === eqLive) return;
+    const wasOn = engineOn();
+    eqLive = want;
+    flog(want ? `equalizer bật (${eq.kind} · ${eq.preset[eq.kind]})` : 'equalizer tắt');
+    if (wasOn === engineOn()) return; // 8D or a speed keeps the engine running either way
+    const live = wasOn && mix > 0.5 && !!source && source.id === curId;
+    if (!live) {
+      swellNext = engineOn();
+      transTok++;
+      if (duck !== 1) rampDuck(1, 0.5);
+      applyMode();
+      return;
+    }
+    transition(() => applyMode(true)); // back to the main player, smoothly
+  }, SETTLE_MS);
+}
+export const getEq = () => eq;
+export function useEq(): EqState {
+  return useSyncExternalStore(
+    (l) => {
+      modeListeners.add(l);
+      return () => {
+        modeListeners.delete(l);
+      };
+    },
+    () => eq
+  );
+}
+export function setEqOn(on: boolean) {
+  if (on && !fxSupported()) {
+    showToast('fx.needBuild');
+    return;
+  }
+  if (on !== eq.on) eqChanged({ ...eq, on });
+}
+export function setEqKind(kind: EqKind) {
+  if (kind !== eq.kind) eqChanged({ ...eq, kind });
+}
+export function setEqPreset(preset: EqPreset) {
+  if (preset !== eq.preset[eq.kind]) eqChanged({ ...eq, preset: { ...eq.preset, [eq.kind]: preset } });
+}
+// Dragging a band of a ready-made preset starts Custom from that preset's shape (Tyson 20/12)
+export function setEqBand(i: number, db: number) {
+  const k = eq.kind;
+  const v = Math.max(-EQ_MAX, Math.min(EQ_MAX, Math.round(db * 2) / 2));
+  const cur = eqGains(eq);
+  if (cur[i] === v) return;
+  const custom = [...cur];
+  custom[i] = v;
+  eqChanged({ ...eq, preset: { ...eq.preset, [k]: 'custom' }, custom: { ...eq.custom, [k]: custom } });
+}
+
 // ---------- Nhật ký (để dò lỗi "đang nghe thì mất tiếng") ----------
 // Ghi lại trạng thái bộ hiệu ứng khoảng 2 giây một lần + các sự kiện; người dùng gửi từ bảng Chế độ âm thanh
 const LOG: string[] = [];
@@ -378,7 +539,8 @@ export function fxPrefetch(id: string | null) {
 
 // ---------- Âm thanh ----------
 let ctx: Ctx | null = null;
-let input: Node | null = null; // nguồn → input → (chuỗi hiệu ứng) → master → duckNode → loa
+let input: Node | null = null; // nguồn → input → equalizer → feed → (chuỗi hiệu ứng) → master → duckNode → loa
+let feed: Node | null = null; // what every effect chain reads from: the equalizer's output
 let master: Node | null = null;
 let duckNode: Node | null = null;
 let chain: { key: string; exit: Node; stop: () => void } | null = null;
@@ -393,6 +555,8 @@ function context(): Ctx | null {
     if (Platform.OS === 'ios') A.AudioManager.disableSessionManagement();
     ctx = new A.AudioContext();
     input = ctx.createGain();
+    feed = buildEq(ctx, input);
+    applyEq();
     master = ctx.createGain();
     master.gain.value = 0;
     duckNode = ctx.createGain();
@@ -454,7 +618,7 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
   const entry = c.createGain();
   const exit = c.createGain();
   exit.gain.value = startGain;
-  input!.connect(entry);
+  feed!.connect(entry);
   exit.connect(master!);
   let inp: Node = entry;
   const out = exit;
@@ -582,7 +746,7 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
         } catch {}
       });
       try {
-        (input as any)?.disconnect(entry);
+        (feed as any)?.disconnect(entry);
       } catch {}
       [entry, exit, inp].forEach((n) => {
         try {

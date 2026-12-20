@@ -207,7 +207,7 @@ function sanitize(t: Theme): Theme {
     },
     player: {
       lyricLook: (['glow', 'karaoke', 'bounce', 'space'] as const).includes(t.player.lyricLook) ? t.player.lyricLook : 'glow',
-      look: t.player.look === 'vinyl' || t.player.look === 'halo' ? t.player.look : 'classic',
+      look: t.player.look === 'vinyl' || t.player.look === 'halo' || t.player.look === 'beach' ? t.player.look : 'classic',
       haloBg: (['album', 'dot', 'material', 'pop', 'black', 'white'] as const).includes(t.player.haloBg as never) ? t.player.haloBg : 'album',
     },
     library: {

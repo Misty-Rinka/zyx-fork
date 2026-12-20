@@ -685,7 +685,7 @@ export function LibraryScreen() {
     </>
   );
   const openLib2Menu = () =>
-    actions.openActions({ title: t('lib.filter') }, [
+    actions.openActions({ title: t('lib.filter'), icon: 'filter' }, [
       {
         label: t('lib.sort'),
         icon: 'swap-vertical',
@@ -786,7 +786,7 @@ export function LibraryScreen() {
           )}
           {/* filter and sort live at the end of the field */}
           <Tap kind="row" radius={16} onPress={openLib2Menu} hitSlop={6} accessibilityLabel={t('lib.filter')} style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="options-outline" size={20} color={sort !== 'recents' || onlyDl ? theme.colors.accentText : text} />
+            <Ionicons name="filter" size={20} color={sort !== 'recents' || onlyDl ? theme.colors.accentText : text} />
           </Tap>
         </View>
         {chip2('playlist', t('lib.playlists'))}

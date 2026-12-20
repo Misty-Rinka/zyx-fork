@@ -32,6 +32,7 @@ import { Tap } from './Tap';
 
 const STOPS: FxSpeed[] = ['slowed', 'normal', 'spedUp', 'nightcore'];
 const PRESETS = [15, 30, 45, 60];
+const SLEEP_MENU_H = 7 * 38 + 12; // seven rows and the popup's padding
 
 // open / close from anywhere (the player's headset button)
 let shown = false;
@@ -66,7 +67,7 @@ function Stack() {
   const speed = useFxSpeed();
   const eq = useEq();
   const sleepRow = useRef<React.ComponentRef<typeof View>>(null);
-  const [menuBottom, setMenuBottom] = useState(0); // where the sleep popup sits (Glass sheet): its bottom edge, from the screen's bottom
+  const [menuTop, setMenuTop] = useState(0); // where the sleep popup sits (Glass sheet): its top edge on screen
   const { height: winH } = useWindowDimensions();
   const sleep = liveSleepTimer(useSleepTimer());
   const [, tick] = useState(0);
@@ -229,9 +230,10 @@ function Stack() {
               radius={14}
               onPress={() => {
                 if (sleepOpen) return setSleepOpen(false);
-                // the popup's bottom edge lines up with this row's bottom edge
-                sleepRow.current?.measureInWindow((_x, y, _w, h) => {
-                  setMenuBottom(Math.max(insets.bottom + 12, winH - (y + h)));
+                // the popup drops down from this row, over it (like a pull-down menu); near the screen's bottom it is
+                // moved up just enough to fit
+                sleepRow.current?.measureInWindow((_x, y) => {
+                  setMenuTop(Math.max(insets.top + 8, Math.min(y + 6, winH - insets.bottom - 12 - SLEEP_MENU_H)));
                   setSleepOpen(true);
                 });
               }}
@@ -294,14 +296,14 @@ function Stack() {
         {sleepOpen && (
           <>
             <Pressable style={StyleSheet.absoluteFill} onPress={() => setSleepOpen(false)} accessibilityLabel={t('common.close')} />
-            <Animated.View entering={reduced ? undefined : FadeIn.duration(140)} style={[styles.sleepMenu, menuSkin, { right: 24, bottom: menuBottom, width: 190 }]}>
+            <MenuPop reduced={reduced} style={[styles.sleepMenu, menuSkin, { right: 24, top: menuTop, bottom: undefined, width: 180 }]}>
               {sleepOpts.map((o) => (
                 <Tap key={String(o.v)} kind="row" radius={13} haptic="select" onPress={() => pickSleep(o.v)} accessibilityState={{ selected: o.on }} style={[styles.sleepRow, o.on && { backgroundColor: 'rgba(255,255,255,0.12)' }]}>
                   <Text style={{ color: text, fontSize: 14, fontWeight: '600' }}>{o.label}</Text>
                   {o.on && <Ionicons name="checkmark" size={16} color={text} />}
                 </Tap>
               ))}
-            </Animated.View>
+            </MenuPop>
           </>
         )}
       </GestureHandlerRootView>
@@ -457,6 +459,16 @@ function Stack() {
       </View>
     </GestureHandlerRootView>
   );
+}
+
+// The sleep timer's popup: grows out of its top right corner (where the row's value sits) while it fades in, 160 ms
+function MenuPop({ reduced, style, children }: { reduced: boolean; style?: object; children: React.ReactNode }) {
+  const v = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    if (!reduced) v.value = withTiming(1, { duration: 160, easing: EASE });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const a = useAnimatedStyle(() => ({ opacity: v.value, transform: [{ scale: 0.92 + 0.08 * v.value }] }));
+  return <Animated.View style={[style, { transformOrigin: 'top right' }, a]}>{children}</Animated.View>;
 }
 
 // The Glass look's single sheet: slides up from below the screen and back down, never fades. Apple's glass on the

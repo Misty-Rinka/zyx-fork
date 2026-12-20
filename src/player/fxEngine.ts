@@ -1086,6 +1086,7 @@ function applyMode(instant = false) {
   }
   const c = context();
   if (!c) return;
+  let morphed = false;
   if (chain?.key !== chainKey() && Date.now() < morphUntil) {
     // A morph is still running: never stack a third chain on it (its gain would jump mid-ramp → a click).
     // Come back when it ends; whatever is picked by then is what gets built
@@ -1111,6 +1112,7 @@ function applyMode(instant = false) {
       chain = nw;
       morphUntil = Date.now() + MORPH * 1000;
       flog(`morph ${old.key} → ${nw.key}`);
+      morphed = true;
       setTimeout(() => old.stop(), MORPH * 1000 + 300);
     } else {
       old?.stop();
@@ -1118,7 +1120,10 @@ function applyMode(instant = false) {
     }
   }
   if (curId && source?.id !== curId && !(loadingId === curId && loadingTok === loadToken)) loadTrack(curId);
-  sync(true);
+  // A morph keeps the same source playing and only crossfades two chains, so the source must not be restarted here:
+  // the forced re-seek (log: "tua lại: lệch 0.03s" right after every morph) cut the waveform and crackled for a moment
+  // each time 8D was switched (Tyson 20/12). A real drift is still caught by the regular 0.5 s sync
+  sync(!morphed);
 }
 
 // Mở lại nguồn của bài đang phát (tiếng tạm về trình phát chính trong lúc mở)

@@ -1,10 +1,10 @@
 // Beach player (20/12, Tyson's idea): the song's cover is the sand, lying across the top left of the screen; the sea,
 // in the cover's colour, runs up it from the bottom right. The lyric sits on the water in three rows that stay where
-// they are, and every word bobs and leans as the swells pass under it, like floats on a line.
+// they are, level and straight; each letter leans over as a swell reaches it and stands up again behind it.
 //   sand   the cover picture (a plain RN image)
 //   sea    one Skia shader over the whole screen (beachWater.ts), clear over the sand
-//   words  one animated view per word, moved by the same swell formula as the shader, so a word rises exactly when
-//          the bright crest in the water reaches it
+//   words  one animated view per letter, turned by the same swell formula as the shader, so a letter leans exactly
+//          when the bright crest in the water reaches it
 // Upright only, Lab only (NowPlayingScreen offers it). No time bar yet and nothing special for songs without lyrics
 // (they show the title and the artist on the water): both are still to be designed.
 // Motion: the water and the words run on the UI thread from one clock. It stops while the player is closed or
@@ -27,7 +27,7 @@ import { playClock, usePlayerPick } from '../player/PlayerProvider';
 import { useLyrics } from '../music/lyrics';
 import { useCoverTint } from '../theme/coverTint';
 import { useT } from '../i18n';
-import { SWELL_LENGTH, WATER_SKSL, shoreOf, swellPhase } from './beachWater';
+import { WATER_SKSL, shoreOf, swellPhase } from './beachWater';
 
 let effect: ReturnType<typeof Skia.RuntimeEffect.Make> | undefined;
 const water = () => (effect === undefined ? (effect = Skia.RuntimeEffect.Make(WATER_SKSL)) : effect);
@@ -39,28 +39,50 @@ const rgb = (hex: string | undefined, fallback: number[]) => {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
 const mix = (a: number[], b: number[], k: number) => a.map((v, i) => v + (b[i] - v) * k);
-const K = (2 * Math.PI) / SWELL_LENGTH;
 
-// One word afloat. It stays in its place in the row; the swell lifts it and tips it along its slope
-function Word({ text, big, time, lift, ox, oy, rowY, toX, toY }: { text: string; big: boolean; time: SharedValue<number>; lift: SharedValue<number>; ox: number; oy: number; rowY: SharedValue<number>; toX: number; toY: number }) {
+// One letter on the water. It keeps its place and its baseline: the row stays a straight, level line. When a swell
+// reaches it, it leans over with the push of the water (turning about its foot) and stands up again once the crest
+// has passed, so the lean runs along the row with the wave (Tyson 20/12: level rows, no bobbing)
+const LEAN = 0.24; // radians at the crest, about 14°
+function Letter({ ch, big, time, lift, ox, oy, rowY, wx, wy, toX, toY }: { ch: string; big: boolean; time: SharedValue<number>; lift: SharedValue<number>; ox: number; oy: number; rowY: SharedValue<number>; wx: SharedValue<number>; wy: SharedValue<number>; toX: number; toY: number }) {
   const cx = useSharedValue(0);
-  const cy = useSharedValue(0);
   const st = useAnimatedStyle(() => {
-    const ph = swellPhase(ox + cx.value, oy + rowY.value + cy.value, time.value, toX, toY);
-    const a = lift.value * (big ? 1 : 0.8);
-    return { transform: [{ translateY: -a * Math.sin(ph) }, { rotate: `${-a * K * toX * Math.cos(ph)}rad` }] };
+    const ph = swellPhase(ox + wx.value + cx.value, oy + rowY.value + wy.value, time.value, toX, toY);
+    const crest = Math.max(0, Math.sin(ph));
+    // the water moves towards the sand (up and to the left): the letter's head goes that way
+    return { transform: [{ rotate: `${(toX < 0 ? -1 : 1) * LEAN * lift.value * crest * crest}rad` }] };
   });
   return (
     <Animated.View
       onLayout={(e) => {
         const l = e.nativeEvent.layout;
         cx.value = l.x + l.width / 2;
-        cy.value = l.y + l.height / 2;
       }}
-      style={st}
+      style={[{ transformOrigin: '50% 100%' }, st]}
     >
-      <Text style={big ? styles.big : styles.small}>{text}</Text>
+      <Text style={big ? styles.big : styles.small}>{ch}</Text>
     </Animated.View>
+  );
+}
+
+// A word: its letters side by side, kept together when the row wraps
+function Word({ text, big, time, lift, ox, oy, rowY, toX, toY }: { text: string; big: boolean; time: SharedValue<number>; lift: SharedValue<number>; ox: number; oy: number; rowY: SharedValue<number>; toX: number; toY: number }) {
+  const wx = useSharedValue(0);
+  const wy = useSharedValue(0);
+  const letters = useMemo(() => Array.from(text.normalize('NFC')), [text]);
+  return (
+    <View
+      onLayout={(e) => {
+        const l = e.nativeEvent.layout;
+        wx.value = l.x;
+        wy.value = l.y + l.height / 2;
+      }}
+      style={{ flexDirection: 'row' }}
+    >
+      {letters.map((ch, i) => (
+        <Letter key={`${i}${ch}`} ch={ch} big={big} time={time} lift={lift} ox={ox} oy={oy} rowY={rowY} wx={wx} wy={wy} toX={toX} toY={toY} />
+      ))}
+    </View>
   );
 }
 
@@ -129,10 +151,10 @@ export function BeachNowPlaying({
   // ---- one clock for the water and the words
   const time = useSharedValue(0);
   const calm = useSharedValue(isPlaying ? 1 : 0.35);
-  const lift = useSharedValue(reduced ? 0 : 5);
+  const lift = useSharedValue(reduced ? 0 : 1); // 0…1: how much of the full lean the letters take
   useEffect(() => {
     calm.value = withTiming(isPlaying ? 1 : 0.35, { duration: 900 });
-    lift.value = withTiming(reduced ? 0 : isPlaying ? 5 : 2, { duration: 900 });
+    lift.value = withTiming(reduced ? 0 : isPlaying ? 1 : 0.4, { duration: 900 });
   }, [isPlaying, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
   const frame = useFrameCallback((info) => {
     'worklet';
@@ -258,8 +280,9 @@ const shadow = { textShadowColor: 'rgba(0,0,0,0.35)', textShadowOffset: { width:
 const styles = StyleSheet.create({
   grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.7)' },
   row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 7, rowGap: 2, marginVertical: 5 },
-  big: { color: '#FFFFFF', fontSize: 25, fontWeight: '800', lineHeight: 31, ...shadow },
-  small: { color: 'rgba(255,255,255,0.55)', fontSize: 16, fontWeight: '700', lineHeight: 22, ...shadow },
+  // a little see-through: the water shows faintly through the words
+  big: { color: 'rgba(255,255,255,0.82)', fontSize: 25, fontWeight: '800', lineHeight: 31, ...shadow },
+  small: { color: 'rgba(255,255,255,0.42)', fontSize: 16, fontWeight: '700', lineHeight: 22, ...shadow },
   btn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { color: '#FFFFFF', fontSize: 17, fontWeight: '800', ...shadow },

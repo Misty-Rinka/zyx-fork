@@ -23,7 +23,8 @@ const tick = () => {
 
 // dark: the panel behind is dark (the glass sheet, a dark Dot / Material panel); false on Pop and the light skins.
 // accent / onAccent: the fill and the text of what is picked (Dot passes black / white, it has no accent colour)
-export function EqualizerPanel({ text, soft, accent, onAccent, dark = true }: { text: string; soft: string; accent: string; onAccent: string; dark?: boolean }) {
+// ink: Pop only. Frames and the picked cell get the ink outline, the curve is drawn in ink, the dots are accent with an ink ring
+export function EqualizerPanel({ text, soft, accent, onAccent, dark = true, ink }: { text: string; soft: string; accent: string; onAccent: string; dark?: boolean; ink?: string }) {
   const n = (a: number) => (dark ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`);
   const knob = dark ? '#FFFFFF' : text;
   const t = useT();
@@ -39,10 +40,10 @@ export function EqualizerPanel({ text, soft, accent, onAccent, dark = true }: { 
 
   // kind="row": with Glass for all a painted "button" becomes Apple glass, which is not drawn inside this fading sheet
   const seg = (items: { key: string; label: string; on: boolean; run: () => void }[], filled: boolean) => (
-    <View style={[styles.frame, { backgroundColor: dark ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.08)' }]}>
+    <View style={[styles.frame, { backgroundColor: ink ? '#FFFFFF' : dark ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.08)' }, !!ink && { borderWidth: 2, borderColor: ink }]}>
       {items.map((it) => (
-        <Tap key={it.key} kind="row" radius={17} haptic="select" onPress={it.run} accessibilityLabel={it.label} accessibilityState={{ selected: it.on }} style={[styles.cell, it.on && { backgroundColor: filled ? accent : dark ? 'rgba(255,255,255,0.22)' : '#FFFFFF' }]}>
-          <Text numberOfLines={1} style={{ color: it.on ? (filled ? onAccent : text) : soft, fontSize: 13, fontWeight: '700' }}>{it.label}</Text>
+        <Tap key={it.key} kind="row" radius={17} haptic="select" onPress={it.run} accessibilityLabel={it.label} accessibilityState={{ selected: it.on }} style={[styles.cell, it.on && { backgroundColor: filled || ink ? accent : dark ? 'rgba(255,255,255,0.22)' : '#FFFFFF' }, it.on && !!ink && { borderWidth: 2, borderColor: ink }]}>
+          <Text numberOfLines={1} style={{ color: it.on ? (filled || ink ? onAccent : text) : soft, fontSize: 13, fontWeight: '700' }}>{it.label}</Text>
         </Tap>
       ))}
     </View>
@@ -85,9 +86,9 @@ export function EqualizerPanel({ text, soft, accent, onAccent, dark = true }: { 
               <Line x1={0} x2={w} y1={H - PAD} y2={H - PAD} stroke={n(0.1)} strokeWidth={1} />
               <Line x1={0} x2={w} y1={H / 2} y2={H / 2} stroke={n(0.22)} strokeWidth={1} />
               <Path d={area} fill={accent} opacity={0.16} />
-              <Path d={line} fill="none" stroke={accent} strokeWidth={3} strokeLinecap="round" />
+              <Path d={line} fill="none" stroke={ink ?? accent} strokeWidth={3} strokeLinecap="round" />
               {gains.map((g, i) => (
-                <Circle key={i} cx={col * (i + 0.5)} cy={H / 2 - g * K} r={8} fill={dark ? '#FFFFFF' : onAccent} stroke={accent} strokeWidth={3} />
+                <Circle key={i} cx={col * (i + 0.5)} cy={H / 2 - g * K} r={8} fill={ink ? accent : dark ? '#FFFFFF' : onAccent} stroke={ink ?? accent} strokeWidth={3} />
               ))}
             </Svg>
           )}
@@ -97,7 +98,7 @@ export function EqualizerPanel({ text, soft, accent, onAccent, dark = true }: { 
                 const h = Math.abs(g) * K;
                 return (
                   <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-                    <View style={{ width: 12, height: H, borderRadius: 6, backgroundColor: n(0.12) }}>
+                    <View style={[{ width: 12, height: H, borderRadius: 6, backgroundColor: n(0.12) }, !!ink && { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: ink }]}>
                       <View style={{ position: 'absolute', left: 0, width: 12, top: g >= 0 ? H / 2 - h : H / 2, height: h, borderRadius: 6, backgroundColor: accent }} />
                       <View style={[styles.thumb, { top: H / 2 - g * K - 10, backgroundColor: knob }]} />
                     </View>

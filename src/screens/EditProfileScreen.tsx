@@ -10,6 +10,7 @@ import { Alert, Image, Platform, ScrollView, StyleSheet, View } from 'react-nati
 import { Text, TextInput } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
+import { popMode } from '../theme/pop';
 import { useT, type StringKey } from '../i18n';
 import { useNav } from '../nav/Nav';
 import { useAnimatedBack } from '../nav/SwipeBack';
@@ -123,7 +124,7 @@ export function EditProfileScreen() {
         {/* 20/12 (Tyson's approved mock): the header is Library's own (cover, avatar over its lower left, name beside it)
             and the pictures are changed right on it; the two picture rows that used to sit below are gone */}
         <View style={{ marginTop: 12 }}>
-          <Tap kind="card" radius={28} onPress={() => setMenu('cover')} accessibilityLabel={t('profile.addCover')} style={{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: profile.wallColor }}>
+          <Tap kind="card" radius={28} onPress={() => setMenu('cover')} accessibilityLabel={t('profile.addCover')} style={[{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: profile.wallColor }, popMode.on && { borderWidth: popMode.line, borderColor: popMode.ink, borderCurve: 'circular' }]}>
             {!!profile.cover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
           </Tap>
           <View pointerEvents="none" style={[styles.cam, { right: 12, top: 12, width: 40, height: 40, borderRadius: 20 }]}>
@@ -131,7 +132,7 @@ export function EditProfileScreen() {
             <Ionicons name="camera-outline" size={19} color={text} />
           </View>
           <Tap kind="button" radius={48} onPress={() => setMenu('avatar')} accessibilityLabel={t('profile.addAvatar')} style={{ position: 'absolute', left: 24, top: COVER2_H - 62, width: 96, height: 96 }}>
-            <View style={[styles.avatar, { backgroundColor: profile.avatarColor }, frame ? { borderWidth: 0 } : null]}>
+            <View style={[styles.avatar, { backgroundColor: profile.avatarColor }, popMode.on && { borderColor: popMode.ink }, frame ? { borderWidth: 0 } : null]}>
               <View style={[StyleSheet.absoluteFill, { borderRadius: 48, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }]}>
                 {profile.avatar ? <Image source={{ uri: profile.avatar }} resizeMode="cover" style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#FFFFFF', fontSize: 36, fontWeight: '800' }}>{initial}</Text>}
               </View>

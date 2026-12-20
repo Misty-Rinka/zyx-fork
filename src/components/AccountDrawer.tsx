@@ -123,6 +123,8 @@ export function DrawerPush({ children }: { children: React.ReactNode }) {
         {children}
         {/* the pushed app goes a little darker; inside the rounded shape, so the corners stay clean */}
         {on && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.12)' }, dim]} />}
+        {/* Pop: the app's edge beside the panel is an ink line, like every Pop surface (an overlay, so nothing re-lays out) */}
+        {on && theme.style === 'pop' && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRightWidth: popMode.line, borderColor: popMode.ink, borderTopRightRadius: 34, borderBottomRightRadius: 34 }]} />}
       </Animated.View>
     </View>
   );

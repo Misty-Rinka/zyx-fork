@@ -197,8 +197,8 @@ function Stack() {
     const onFg = dotSk ? C.bg : pop ? ink : onAccent;
     const sheetSkin = pop ? { backgroundColor: '#FFFFFF', borderWidth: 2.5, borderColor: ink, boxShadow: `4px 4px 0px ${ink}` } : sk ? { backgroundColor: L.float, boxShadow: L.floatShadow } : null;
     const sw = (on: boolean) => (
-      <View style={[styles.gSw, { backgroundColor: on ? onBg : n(0.22) }, pop && { borderWidth: 2, borderColor: ink, padding: 1 }]}>
-        <View style={[styles.gKnob, { transform: [{ translateX: on ? 20 : 0 }], backgroundColor: on ? onFg : dk ? '#FFFFFF' : pop ? ink : '#FFFFFF' }, dotSk && on && { alignItems: 'center', justifyContent: 'center' }]}>
+      <View style={[styles.gSw, { backgroundColor: pop ? (on ? ink : '#FFFFFF') : on ? onBg : n(0.22) }, pop && { borderWidth: 2, borderColor: ink, padding: 1 }]}>
+        <View style={[styles.gKnob, { transform: [{ translateX: on ? 20 : 0 }], backgroundColor: pop ? (on ? accent : ink) : on ? onFg : '#FFFFFF' }, dotSk && on && { alignItems: 'center', justifyContent: 'center' }]}>
           {dotSk && on && <View style={[styles.red, { backgroundColor: C.accentText }]} />}
         </View>
       </View>
@@ -298,7 +298,7 @@ function Stack() {
             </Tap>
             {eq.on && (
               <Animated.View entering={reduced ? undefined : FadeIn.duration(260).delay(80)}>
-                <EqualizerPanel text={text} soft={textSecondary} accent={onBg} onAccent={onFg} dark={dk} />
+                <EqualizerPanel text={text} soft={textSecondary} accent={onBg} onAccent={onFg} dark={dk} ink={pop ? ink : undefined} />
               </Animated.View>
             )}
           </ScrollView>

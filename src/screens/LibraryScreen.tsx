@@ -735,7 +735,7 @@ export function LibraryScreen() {
         {/* the page title (the name) floats over this spot: TabHeader below */}
         <View style={{ height: HEADER_H }} />
         <View style={{ marginTop: 14 }}>
-          <View style={{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: profile.wallColor }}>
+          <View style={[{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: profile.wallColor }, popMode.on && { borderWidth: popMode.line, borderColor: popMode.ink, borderCurve: 'circular' }]}>
             {hasCover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
             {hasCover && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />}
             <Text numberOfLines={1} style={[{ position: 'absolute', left: 24 + 96 + 12, right: 14, bottom: 12, color: hasCover ? '#FFFFFF' : text, fontSize: 14, fontWeight: '600' }, heroShadow]}>
@@ -743,7 +743,7 @@ export function LibraryScreen() {
             </Text>
           </View>
           <Tap kind="button" radius={48} onPress={() => setMeOpen(true)} accessibilityLabel={profile.name} style={{ position: 'absolute', left: 24, top: COVER2_H - 62, width: 96, height: 96 }}>
-            <View style={[styles.avatar2, { backgroundColor: profile.avatarColor }, avatarFrame ? { borderWidth: 0 } : null]}>
+            <View style={[styles.avatar2, { backgroundColor: profile.avatarColor }, popMode.on && { borderColor: popMode.ink }, avatarFrame ? { borderWidth: 0 } : null]}>
               <View style={[StyleSheet.absoluteFill, { borderRadius: 48, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }]}>
                 {profile.avatar ? (
                   <Image source={{ uri: profile.avatar }} resizeMode="cover" style={StyleSheet.absoluteFill} />

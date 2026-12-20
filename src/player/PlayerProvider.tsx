@@ -433,6 +433,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // Bài nào không có trong danh sách mới (phòng hờ) thì giữ ở cuối
       const rest = q.slice(i + 1).filter((x) => !qids.includes(x.qid));
       commitQueue([...head, ...moved, ...rest]);
+      // Dragging songs in the queue means the listener wants this exact order: shuffle turns itself off (Tyson 20/12)
+      if (shuffleRef.current) {
+        shuffleRef.current = false;
+        shuffleNext.current = null;
+        setShuffle(false);
+        flog('queue: order changed by hand → shuffle off', 'music');
+      }
     },
     [commitQueue]
   );

@@ -337,11 +337,11 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
               onReorder={reorderUpNext}
               estimatedHeight={ROW_H}
               renderItem={({ item }) => (
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
                   <Tap kind="row" radius={12} style={{ flex: 1 }} onPress={() => jumpTo(item.qid)}>
                     {row(item, false)}
                   </Tap>
-                  <Tap kind="button" radius={16} onPress={() => removeFromQueue(item.qid)} hitSlop={8} accessibilityLabel={t('queue.remove')} style={[styles.x, POP ? { borderWidth: 2, borderColor: theme.colors.border } : { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+                  <Tap kind="button" radius={14} onPress={() => removeFromQueue(item.qid)} hitSlop={8} accessibilityLabel={t('queue.remove')} style={[styles.x, POP ? { borderWidth: 2, borderColor: theme.colors.border } : { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
                     <Ionicons name="close" size={14} color={FG} />
                   </Tap>
                 </View>
@@ -398,7 +398,8 @@ const styles = StyleSheet.create({
   tile: { borderRadius: 26, borderCurve: 'continuous', paddingVertical: 10 },
   segs: { flexDirection: 'row', padding: 3, borderRadius: 20, marginTop: 12 },
   seg: { flex: 1, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  x: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginLeft: 6 },
+  // 20/12 (Tyson): a rounded square as tall as the song's row, not a small circle
+  x: { width: 46, borderRadius: 14, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', marginLeft: 6, marginVertical: 1.5 },
   edge: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     borderTopLeftRadius: 20,

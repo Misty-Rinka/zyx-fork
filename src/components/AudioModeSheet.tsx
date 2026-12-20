@@ -22,6 +22,8 @@ import { popMode } from '../theme/pop';
 import { skinMode } from '../theme/skin';
 import { FxSpeed, setEqOn, setFxMode, setFxSpeed, useEq, useFxMode, useFxSpeed } from '../player/fxEngine';
 import { EqualizerPanel } from './EqualizerPanel';
+import { HallPanel } from './HallPanel';
+import Svg, { Path as SvgPath } from 'react-native-svg';
 import { GlassNow } from './Glass';
 import { cancelSleepTimer, sleepAtEndOfTrack, sleepMinutes, useSleepTimer } from '../player/sleepTimer';
 import { useActionSheet } from './ActionSheet';
@@ -106,9 +108,10 @@ function Stack() {
 
   const pop = popMode.on;
   const eight = mode === '8d';
+  const hallOn = mode === 'hall'; // Concert hall: heard alone, so 8D, Speed and the equalizer are dimmed while it is on
   const index = Math.max(0, STOPS.indexOf(speed));
   const stopLabel = (i: number) => t(`fx.speed.${STOPS[i]}` as const);
-  const summary = [eight ? t('am.8dOn') : '', speed !== 'normal' ? (speed === 'slowedReverb' ? t('fx.speed.slowedReverb') : stopLabel(index)) : ''].filter(Boolean).join(' · ') || t('am.normal');
+  const summary = [hallOn ? t('am.hall') : '', eight ? t('am.8dOn') : '', speed !== 'normal' ? (speed === 'slowedReverb' ? t('fx.speed.slowedReverb') : stopLabel(index)) : ''].filter(Boolean).join(' · ') || t('am.normal');
   const { accent, onAccent } = theme.colors;
   // Glass looks: dark see-through tiles with white text whatever the app's light / dark mode (Tyson 07/12: white
   // tiles over the player looked wrong in light mode). Pop: white tiles with ink, as before
@@ -227,14 +230,31 @@ function Stack() {
             </View>
           </GestureDetector>
           <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 6 }}>
-            <Tap kind="row" radius={14} haptic="select" onPress={() => setFxMode(eight ? 'off' : '8d')} accessibilityRole="switch" accessibilityLabel={t('am.8d')} accessibilityState={{ checked: eight }} style={[styles.gRow, { borderBottomColor: line }]}>
+            <Tap kind="row" radius={14} haptic="select" disabled={hallOn} onPress={() => setFxMode(eight ? 'off' : '8d')} accessibilityRole="switch" accessibilityLabel={t('am.8d')} accessibilityState={{ checked: eight, disabled: hallOn }} style={[styles.gRow, { borderBottomColor: line }, hallOn && { opacity: 0.45 }]}>
               <Ionicons name="radio-outline" size={22} color={text} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ color: text, fontSize: 16, fontWeight: '700' }}>{t('am.8d')}</Text>
                 {eight && <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12 }}>{t('am.8dSub')}</Text>}
+                {hallOn && <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12 }}>{t('am.hallLock')}</Text>}
               </View>
               {sw(eight)}
             </Tap>
+            <Tap kind="row" radius={14} haptic="select" onPress={() => setFxMode(hallOn ? 'off' : 'hall')} accessibilityRole="switch" accessibilityLabel={t('am.hall')} accessibilityState={{ checked: hallOn }} style={[styles.gRow, { borderBottomColor: hallOn ? 'transparent' : line }]}>
+              {/* a stage with its curtains drawn aside (own drawing: the icon sets have nothing like it) */}
+              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                <SvgPath d="M3 4h18M3 4v13M21 4v13M12 4c-1 4-4 6-9 6.5M12 4c1 4 4 6 9 6.5M2 17h20M7 20.5h10" stroke={text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: text, fontSize: 16, fontWeight: '700' }}>{t('am.hall')}</Text>
+                {hallOn && <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12 }}>{t('am.hallSub')}</Text>}
+              </View>
+              {sw(hallOn)}
+            </Tap>
+            {hallOn && (
+              <Animated.View entering={reduced ? undefined : FadeIn.duration(260).delay(80)} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line }}>
+                <HallPanel text={text} soft={textSecondary} accent={onBg} onAccent={onFg} dark={dk} ink={pop ? ink : undefined} />
+              </Animated.View>
+            )}
             <Tap
               ref={sleepRow}
               kind="row"
@@ -257,11 +277,11 @@ function Stack() {
               <Text numberOfLines={1} style={{ color: sleepOn ? text : textSecondary, fontSize: 14, fontWeight: sleepOn ? '700' : '500', maxWidth: 150 }}>{sleepOn ? sleepSub : sleepShort}</Text>
               <Ionicons name={sleepOpen ? 'chevron-up' : 'chevron-down'} size={14} color={textSecondary} />
             </Tap>
-            <View style={{ paddingTop: 14, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line }}>
+            <View pointerEvents={hallOn ? 'none' : 'auto'} style={[{ paddingTop: 14, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line }, hallOn && { opacity: 0.45 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
                 <Ionicons name="speedometer-outline" size={22} color={text} />
                 <Text style={{ flex: 1, color: text, fontSize: 16, fontWeight: '700' }}>{t('am.speed')}</Text>
-                <Text style={{ color: textSecondary, fontSize: 14 }}>{speed === 'slowedReverb' ? t('fx.speed.slowedReverb') : stopLabel(index)}</Text>
+                <Text style={{ color: textSecondary, fontSize: 14 }}>{hallOn ? t('am.hallLock') : speed === 'slowedReverb' ? t('fx.speed.slowedReverb') : stopLabel(index)}</Text>
               </View>
               <DetentSlider
                 count={STOPS.length}
@@ -288,15 +308,15 @@ function Stack() {
                 })}
               </View>
             </View>
-            <Tap kind="row" radius={14} haptic="select" onPress={() => setEqOn(!eq.on)} accessibilityRole="switch" accessibilityLabel={t('eq.title')} accessibilityState={{ checked: eq.on }} style={[styles.gRow, { borderBottomColor: 'transparent' }]}>
+            <Tap kind="row" radius={14} haptic="select" disabled={hallOn} onPress={() => setEqOn(!eq.on)} accessibilityRole="switch" accessibilityLabel={t('eq.title')} accessibilityState={{ checked: eq.on, disabled: hallOn }} style={[styles.gRow, { borderBottomColor: 'transparent' }, hallOn && { opacity: 0.45 }]}>
               <Ionicons name="options-outline" size={22} color={text} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ color: text, fontSize: 16, fontWeight: '700' }}>{t('eq.title')}</Text>
-                {eq.on && <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12 }}>{presetName}</Text>}
+                {hallOn ? <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12 }}>{t('am.hallLock')}</Text> : eq.on && <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12 }}>{presetName}</Text>}
               </View>
-              {sw(eq.on)}
+              {sw(eq.on && !hallOn)}
             </Tap>
-            {eq.on && (
+            {eq.on && !hallOn && (
               <Animated.View entering={reduced ? undefined : FadeIn.duration(260).delay(80)}>
                 <EqualizerPanel text={text} soft={textSecondary} accent={onBg} onAccent={onFg} dark={dk} ink={pop ? ink : undefined} />
               </Animated.View>

@@ -47,7 +47,8 @@ const modeListeners = new Set<() => void>();
 AsyncStorage.getItem(MODE_KEY)
   .then((v) => {
     // 'hall' was taken out of the sound sheet (05/12, kept in the engine): a saved 'hall' starts as off
-    if (v === '8d') {
+    // 20/12: 'hall' is back in the sheet as Concert hall
+    if (v === '8d' || v === 'hall') {
       mode = v;
       uiMode = v;
       modeListeners.forEach((l) => l());
@@ -58,8 +59,10 @@ AsyncStorage.getItem(MODE_KEY)
 // ---------- Tốc độ (Slowed / Sped up), áp cho mọi bài tới khi tắt ----------
 const SPEED_KEY = 'zyx:fxSpeed';
 let speed: FxSpeed = 'normal';
-const rate = () => SPEED_RATE[speed];
-const reverbOn = () => speed === 'slowedReverb';
+// Concert hall (mode 'hall') is heard alone: while it is on, speed plays at 1× and the equalizer is flat. Both keep
+// their picks and come back when it is turned off (Tyson 20/12)
+const rate = () => (mode === 'hall' ? 1 : SPEED_RATE[speed]);
+const reverbOn = () => mode !== 'hall' && speed === 'slowedReverb';
 // Bộ hiệu ứng chạy khi có chế độ âm thanh HOẶC đang đổi tốc độ
 // (20/12) ... or the equalizer changes the sound (eqLive, further down)
 export const engineOn = () => mode !== 'off' || speed !== 'normal' || eqLive;
@@ -257,7 +260,21 @@ export function setFxMode(m: FxMode) {
 function engineSetMode(m: FxMode) {
   if (m === mode) return;
   const wasOn = engineOn();
+  const hallEdge = m === 'hall' || mode === 'hall';
   mode = m;
+  flog(`chế độ → ${m}`);
+  if (hallEdge) {
+    applyEq();
+    const r = rate();
+    if (liveRate !== r) {
+      if (wasOn && mix > 0.5 && !!source && source.id === curId) glideTo(r);
+      else {
+        stopGlide();
+        liveRate = r;
+        audio().setRate(r);
+      }
+    }
+  }
   // Đổi chế độ do người dùng bấm: nhạc nhỏ xuống một chút, đổi, rồi to dần lên trong ~1,5 giây
   // (vào 8D thì tiếng còn từ từ lan dần ra hai bên tai)
   const live = wasOn && mix > 0.5 && !!source && source.id === curId;
@@ -287,6 +304,54 @@ export function useFxMode(): FxMode {
     },
     () => uiMode
   );
+}
+
+// ---------- Concert hall (20/12, replaces the old plain hall; Tyson's approved mock) ----------
+// Three levels, each 0…1, drawn as one curve in the sheet: the music, the voice, the room.
+export interface HallState { music: number; voice: number; reverb: number }
+export type HallKey = keyof HallState;
+export const HALL_KEYS: HallKey[] = ['music', 'voice', 'reverb'];
+const HALL_KEY = 'zyx:hall';
+let hall: HallState = { music: 0.22, voice: 0.85, reverb: 0.5 };
+let hallApply: (() => void) | null = null; // set by the hall chain that is playing
+const hallListeners = new Set<() => void>();
+let hallSave: ReturnType<typeof setTimeout> | null = null;
+AsyncStorage.getItem(HALL_KEY)
+  .then((v) => {
+    if (!v) return;
+    const d = JSON.parse(v) as Partial<HallState>;
+    const ok = (x: unknown): x is number => typeof x === 'number' && x >= 0 && x <= 1;
+    if (ok(d.music) && ok(d.voice) && ok(d.reverb)) {
+      hall = { music: d.music, voice: d.voice, reverb: d.reverb };
+      hallListeners.forEach((l) => l());
+      hallApply?.();
+    }
+  })
+  .catch(() => {});
+export const getHall = () => hall;
+export function useHall(): HallState {
+  return useSyncExternalStore(
+    (l) => {
+      hallListeners.add(l);
+      return () => {
+        hallListeners.delete(l);
+      };
+    },
+    () => hall
+  );
+}
+export function setHallLevel(key: HallKey, v: number) {
+  const x = Math.max(0, Math.min(1, Math.round(v * 20) / 20));
+  if (hall[key] === x) return;
+  hall = { ...hall, [key]: x };
+  hallListeners.forEach((l) => l());
+  hallApply?.();
+  if (hallSave) clearTimeout(hallSave);
+  hallSave = setTimeout(() => {
+    hallSave = null;
+    AsyncStorage.setItem(HALL_KEY, JSON.stringify(hall)).catch(() => {});
+    flog(`concert hall: music ${Math.round(hall.music * 100)} · voice ${Math.round(hall.voice * 100)} · reverb ${Math.round(hall.reverb * 100)}`);
+  }, 400);
 }
 
 // ---------- Equalizer (20/12, asked for by users; Tyson's approved mock) ----------
@@ -376,7 +441,7 @@ function applyEq() {
   let peak = 0;
   eqNodes.forEach((n, i) => {
     const used = i < freqs.length;
-    const db = eq.on && used ? g[i] : 0;
+    const db = eq.on && used && mode !== 'hall' ? g[i] : 0;
     if (used) {
       n.frequency.value = freqs[i];
       n.Q.value = EQ_Q[eq.kind];
@@ -712,26 +777,124 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
     room.connect(wet);
     wet.connect(out);
   } else if (m === 'hall') {
-    // Khán phòng: tiếng gốc + tiếng vang dài ~2,4s, đến muộn hơn một chút (phòng lớn), tiếng vang hơi tối
-    const dry = keep(c.createGain());
-    dry.gain.value = 0.7; // chừa khoảng trống âm lượng cho tiếng vang cộng vào (không vỡ tiếng)
-    inp.connect(dry);
+    // Concert hall: the singer close in front, the band behind, in a room.
+    // A phone cannot pull a voice out of a finished recording, so this works on where things sit in the stereo picture:
+    //   middle (what both ears get alike, usually the voice) above 160 Hz  → "voice": louder, a little presence
+    //   middle below 160 Hz (bass, kick) + the sides (most instruments)    → "music": quieter, a little duller (far away),
+    //                                                                         a little narrower (a stage in front)
+    //   room: early echoes and a 2.1 s tail, fed mostly by the music and only lightly by the voice (dry voice = close)
+    // Songs recorded in mono, or with drums and bass in the middle too, separate less.
+    const g = (v: number) => {
+      const n = keep(c.createGain());
+      n.gain.value = v;
+      return n;
+    };
+    const bq = (type: 'lowpass' | 'highpass' | 'peaking' | 'highshelf', f: number, q = 0.7071, db = 0) => {
+      const n = keep(c.createBiquadFilter());
+      n.type = type;
+      n.frequency.value = f;
+      n.Q.value = q;
+      n.gain.value = db;
+      return n;
+    };
+    const split = keep(c.createChannelSplitter(2));
+    inp.connect(split);
+    const mid = g(1); // (L + R) / 2
+    const side = g(1); // (L − R) / 2
+    const lM = g(0.5);
+    const rM = g(0.5);
+    const lS = g(0.5);
+    const rS = g(-0.5);
+    split.connect(lM, 0);
+    split.connect(lS, 0);
+    split.connect(rM, 1);
+    split.connect(rS, 1);
+    lM.connect(mid);
+    rM.connect(mid);
+    lS.connect(side);
+    rS.connect(side);
+    // the middle, cut in two at 160 Hz (two filters each way: the two halves add back up flat)
+    const XO = 160;
+    const hp1 = bq('highpass', XO);
+    const hp2 = bq('highpass', XO);
+    const presence = bq('peaking', 2800, 0.9, 2.5);
+    const voiceG = g(1);
+    mid.connect(hp1);
+    hp1.connect(hp2);
+    hp2.connect(presence);
+    presence.connect(voiceG);
+    const lp1 = bq('lowpass', XO);
+    const lp2 = bq('lowpass', XO);
+    const lowG = g(1);
+    mid.connect(lp1);
+    lp1.connect(lp2);
+    lp2.connect(lowG);
+    const far = bq('highshelf', 6000, 0.7071, -3);
+    const sideG = g(1);
+    const sideNeg = g(-1);
+    side.connect(far);
+    far.connect(sideG);
+    sideG.connect(sideNeg);
+    // back to left / right: L = middle + side, R = middle − side
+    const merge = keep(c.createChannelMerger(2));
+    voiceG.connect(merge, 0, 0);
+    lowG.connect(merge, 0, 0);
+    sideG.connect(merge, 0, 0);
+    voiceG.connect(merge, 0, 1);
+    lowG.connect(merge, 0, 1);
+    sideNeg.connect(merge, 0, 1);
+    const dry = g(0.8);
+    merge.connect(dry);
     dry.connect(out);
-
+    // the room
+    const vSend = g(0.4);
+    voiceG.connect(vSend);
+    const send = keep(c.createChannelMerger(2));
+    vSend.connect(send, 0, 0);
+    sideG.connect(send, 0, 0);
+    vSend.connect(send, 0, 1);
+    sideNeg.connect(send, 0, 1);
     const pre = keep(c.createDelay(0.2));
-    pre.delayTime.value = 0.03;
-    const hall = keep(c.createConvolver());
-    hall.buffer = impulse(c, 2.4, 0.5, 0.92);
-    const tone = keep(c.createBiquadFilter());
-    tone.type = 'lowpass';
-    tone.frequency.value = 6500;
-    const wet = keep(c.createGain());
-    wet.gain.value = 0.42;
-    inp.connect(pre);
-    pre.connect(hall);
-    hall.connect(tone);
+    pre.delayTime.value = 0.022;
+    const room = keep(c.createConvolver());
+    room.buffer = impulse(c, 2.1, 0.7, 0.9);
+    const tone = bq('lowpass', 6200);
+    const wet = g(0.3);
+    send.connect(pre);
+    pre.connect(room);
+    room.connect(tone);
     tone.connect(wet);
     wet.connect(out);
+
+    const dB = (x: number) => Math.pow(10, x / 20);
+    const set = () => {
+      const vg = dB(-4 + 10 * hall.voice); // −4 … +6 dB
+      const mg = dB(-12 + 14 * hall.music); // −12 … +2 dB
+      const t = c.currentTime;
+      const to = (n: Node, v: number) => {
+        try {
+          n.gain.setTargetAtTime(v, t, 0.04);
+        } catch {
+          n.gain.value = v;
+        }
+      };
+      to(voiceG, vg);
+      to(lowG, mg);
+      to(sideG, mg * 0.85);
+      to(wet, 0.9 * hall.reverb);
+      to(dry, 0.85 / Math.max(1, vg, mg)); // a boosted voice must not push loud passages into clipping
+    };
+    {
+      // start at the picked levels (no glide from 1)
+      const vg = dB(-4 + 10 * hall.voice);
+      const mg = dB(-12 + 14 * hall.music);
+      voiceG.gain.value = vg;
+      lowG.gain.value = mg;
+      sideG.gain.value = mg * 0.85;
+      wet.gain.value = 0.9 * hall.reverb;
+      dry.gain.value = 0.85 / Math.max(1, vg, mg);
+    }
+    hallApply = set;
   } else {
     inp.connect(out);
   }

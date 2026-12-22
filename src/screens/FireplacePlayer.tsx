@@ -14,14 +14,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, StatusBar, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useDerivedValue, interpolate, useFrameCallback, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import { Blur, BlurMask, Canvas, Circle, Group, Image as SkImage, Path, RadialGradient, Rect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
+import { Blur, BlurMask, Canvas, Circle, Group, Image as SkImage, Line, Oval, Path, RadialGradient, Rect, RoundedRect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
+import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
+import { hapticTick } from '../components/haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../components/T';
 import { Tap } from '../components/Tap';
 import { SmartImage } from '../components/Cover';
 import { QueueSheet } from '../components/QueueSheet';
-import { CloseZone, fireDoor, playerProgress, usePlayerTransition } from '../components/PlayerTransition';
+import { CloseZone, fireByPull, fireDoor, fireSolo, playerProgress, usePlayerTransition } from '../components/PlayerTransition';
 import { useSoundSheet } from '../components/SoundSheet';
 import { useScreenSize } from '../components/ScreenSize';
 import { getLiveRate } from '../player/fxEngine';
@@ -39,7 +42,15 @@ const DOOR = require('../../assets/cartoon/door.jpg');
 const SW = 390;
 const SH = 844;
 const FB = { x0: 86.9, y0: 440.1, x1: 293.7, y1: 572.1, fire: 553.9 }; // the firebox; fire = the flames' foot line
-const COVER = { x: 139.5, y: 213.9, s: 104 };
+// The cover hangs in a wooden frame drawn here, over the plain dark square the room picture has on the chimney
+const FRAME = { x: 129.5, y: 203.5, s: 124, w: 12 };
+const COVER = { x: FRAME.x + FRAME.w, y: FRAME.y + FRAME.w, s: FRAME.s - FRAME.w * 2 };
+const poly = (pts: number[][]) => {
+  const b = Skia.PathBuilder.Make();
+  pts.forEach(([x, y], i) => (i ? b.lineTo(x, y) : b.moveTo(x, y)));
+  b.close();
+  return b.build();
+};
 const LOGS_AT = { x: 99.67, y: 540.67, w: 181.33, h: 31.67 };
 const PILLOWS_AT = { x: 66, y: 640.67, w: 258.67, h: 89 };
 // tap areas of the pillows: centre x, centre y, width on screen
@@ -149,8 +160,8 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const reduced = useReducedMotion();
   const stage = usePlayerTransition();
   const pickFx = useSoundSheet();
-  const { track, isPlaying, duration, togglePlay, next, prev, toggleShuffle, cycleRepeat, liked, toggleLike } = usePlayerPick(
-    'track', 'isPlaying', 'duration', 'togglePlay', 'next', 'prev', 'toggleShuffle', 'cycleRepeat', 'liked', 'toggleLike'
+  const { track, isPlaying, duration, togglePlay, next, prev, toggleShuffle, cycleRepeat, liked, toggleLike, seekTo } = usePlayerPick(
+    'track', 'isPlaying', 'duration', 'togglePlay', 'next', 'prev', 'toggleShuffle', 'cycleRepeat', 'liked', 'toggleLike', 'seekTo'
   );
   const idle = track.id === 'none';
   const title = (idle ? t('np.idleTitle') : track.title).toLocaleUpperCase();
@@ -218,8 +229,60 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
 
   // ---- the time bar on the hearth
   const pos = useNow(stage.active, duration);
-  const p = pos.d > 0 ? Math.min(1, Math.max(0, pos.t / pos.d)) : 0;
-  const bar = useMemo(() => {
+  const at01 = useSharedValue(0); // where the cookie is, 0…1
+  const held = useSharedValue(0); // 1 = a finger has the cookie
+  const [scrub, setScrub] = useState<number | null>(null); // the second under the finger, for the number on the left
+  useEffect(() => {
+    if (scrub == null) at01.value = pos.d > 0 ? Math.min(1, Math.max(0, pos.t / pos.d)) : 0;
+  }, [pos, scrub, at01]);
+  // let go: the sound jumps there; the cookie waits a moment for the player's clock, so it does not flick back
+  const release = (v: number) => {
+    setScrub(Math.floor(v * duration));
+    seekTo(v * duration);
+    setTimeout(() => setScrub(null), 700);
+  };
+  // the bar lies in perspective: a finger's x is read along the bar's own middle line
+  const along = (px: number) => {
+    'worklet';
+    const l = FACE(TRACK.x0 / FW, 0.5)[0], rr = FACE(TRACK.x1 / FW, 0.5)[0];
+    return Math.min(1, Math.max(0, ((px - ox) / k - l) / (rr - l)));
+  };
+  const seekPan = usePanGesture({
+    minDistance: 0,
+    enabled: duration > 0,
+    onActivate: (e) => {
+      'worklet';
+      held.value = withTiming(1, { duration: 120 });
+      at01.value = along(e.absoluteX);
+      scheduleOnRN(setScrub, Math.floor(at01.value * duration));
+      scheduleOnRN(hapticTick);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      const was = Math.floor(at01.value * duration);
+      at01.value = along(e.absoluteX);
+      const now = Math.floor(at01.value * duration);
+      if (now !== was) scheduleOnRN(setScrub, now);
+    },
+    onDeactivate: () => {
+      'worklet';
+      held.value = withTiming(0, { duration: 160 });
+      scheduleOnRN(release, at01.value);
+    },
+  });
+  // a plain tap on the bar (the pan needs a movement to start)
+  const seekTap = useTapGesture({
+    enabled: duration > 0,
+    onActivate: (e) => {
+      'worklet';
+      at01.value = withTiming(along(e.absoluteX), { duration: 160 });
+      scheduleOnRN(release, along(e.absoluteX));
+    },
+  });
+  const seekGesture = useExclusiveGestures(seekPan, seekTap);
+  const bar = useDerivedValue(() => {
+    const p = at01.value;
+    const big = 1 + 0.25 * held.value;
     const { x0, x1, yc, r } = TRACK;
     const xp = x0 + (x1 - x0) * p;
     const xe = Math.max(x0 + 2 * r, xp + r * 0.6);
@@ -229,7 +292,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
     const n = 22;
     for (let i = 0; i <= n; i++) {
       const a = (i / n) * Math.PI * 2, j = 1 + 0.07 * Math.sin(a * 5 + 1) + 0.04 * Math.sin(a * 9);
-      const x = kx + Math.cos(a) * 12 * j, y = ky - 2.5 + Math.sin(a) * 6.6 * j;
+      const x = kx + Math.cos(a) * 12 * j * big, y = ky - 2.5 + Math.sin(a) * 6.6 * j * big;
       if (i) {
         cookie.lineTo(x, y);
         edge.lineTo(x, y + 2.6);
@@ -252,7 +315,16 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       kx,
       ky: ky - 2.5,
     };
-  }, [p]);
+  });
+  const barHalo = useDerivedValue(() => bar.value.halo);
+  const barGroove = useDerivedValue(() => bar.value.groove);
+  const barInner = useDerivedValue(() => bar.value.inner);
+  const barFillEdge = useDerivedValue(() => bar.value.fillEdge);
+  const barFill = useDerivedValue(() => bar.value.fill);
+  const barShine = useDerivedValue(() => bar.value.shine);
+  const cookiePath = useDerivedValue(() => bar.value.cookie);
+  const cookieEdge = useDerivedValue(() => bar.value.cookieEdge);
+  const chipsTf = useDerivedValue(() => [{ translateX: bar.value.kx }, { translateY: bar.value.ky }, { scale: 1 + 0.25 * held.value }]);
 
   // ---- the smoke lyric: the line being sung rises out of the fire and drifts into the chimney
   const lines = lyr.status === 'done' && lyr.lyrics?.synced ? lyr.lyrics.lines : null;
@@ -306,7 +378,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
     rise.value = 0;
     rise.value = withTiming(1, { duration: (none ? 6 : shown.d) * 1000, easing: Easing.linear });
   }, [shown.i, shown.d, none, track.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const YBOT = FB.y1 - 40, YHOLD = FB.y0 + (FB.y1 - FB.y0) * 0.34, YTOP = FB.y0 - 26;
+  const YBOT = FB.y1 - 40, YHOLD = FB.y0 + (FB.y1 - FB.y0) * 0.34, YTOP = FB.y0 - 38; // past the top edge of the opening: the words slip behind the stone, up the flue
   const smoke = useDerivedValue(() => {
     const u = rise.value;
     const sm = (a: number, b: number, x: number) => {
@@ -314,7 +386,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       return v * v * (3 - 2 * v);
     };
     const a = sm(0, 0.26, u), b = sm(0.72, 1, u);
-    return { y: YBOT + (YHOLD - YBOT) * a + (YTOP - YHOLD) * b, op: Math.min(a * 1.2, 1) * (1 - b * 0.95), blur: 2.4 * (1 - a) + 0.55 + 2.8 * b, sx: 1 + 0.18 * b };
+    return { y: YBOT + (YHOLD - YBOT) * a + (YTOP - YHOLD) * b, op: Math.min(a * 1.2, 1) * (1 - b * 0.55), blur: 2.4 * (1 - a) + 0.55 + 2 * b, sx: 1 - 0.3 * b };
   });
   const smokeTf = useDerivedValue(() => [{ translateX: LCX }, { translateY: smoke.value.y }, { scaleX: smoke.value.sx }, { skewX: Math.sin(time.value * 1.1) * 0.05 }, { scale: smokeLines?.fs ?? 1 }]);
   const smokeOp = useDerivedValue(() => smoke.value.op);
@@ -324,7 +396,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   // a line in letters the hand face lacks: the same rise, written by the phone's own font
   const plainSmoke = !!sung && !!hand18 && !smokeLines;
   const plainStyle = useAnimatedStyle(() => ({ opacity: smoke.value.op, transform: [{ translateY: (smoke.value.y - YHOLD) * k }, { scaleX: smoke.value.sx }] }));
-  const firebox = useMemo(() => Skia.XYWHRect(FB.x0 + 6, FB.y0 - 40, FB.x1 - FB.x0 - 12, FB.y1 - FB.y0 + 40), []);
+  const firebox = useMemo(() => Skia.XYWHRect(FB.x0 + 6, FB.y0, FB.x1 - FB.x0 - 12, FB.y1 - FB.y0), []);
   const fireClip = useMemo(() => Skia.XYWHRect(FB.x0, FB.y0, FB.x1 - FB.x0, FB.y1 - FB.y0), []);
 
   // ---- the pillows: a short squash on the one pressed
@@ -335,7 +407,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   };
 
   // ---- the way in and out: the door's timeline (PlayerTransition), and the pull-down that shuts it under the finger
-  const door = useDerivedValue(() => (reduced ? 1 : Math.min(fireDoor.value, interpolate(playerProgress.value, [0.55, 0.96], [0, 1], 'clamp'))));
+  const door = useDerivedValue(() => (reduced ? 1 : fireSolo.value ? fireDoor.value : Math.min(fireDoor.value, fireByPull(playerProgress.value))));
   const swing = useDerivedValue(() => {
     const x = Math.min(1, Math.max(0, door.value / 0.62));
     return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -372,6 +444,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
         <Group transform={stageTf}>
           {room ? <SkImage image={room} x={0} y={0} width={SW} height={SH} fit="fill" /> : null}
+          <PictureFrame />
           {hand26 && titleFit ? <Group transform={[{ translateX: titleFit.x }, { translateY: 94 }, { scale: titleFit.k }]}>{carved(titleFit.s, hand26, true)}</Group> : null}
           {toon12 && artistFit ? <Group transform={[{ translateX: artistFit.x }, { translateY: 145.6 }, { scale: artistFit.k }]}>{carved(artistFit.s, toon12, false)}</Group> : null}
           {/* the fire, between the back bricks and the logs */}
@@ -436,38 +509,42 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
             ))}
           </Group>
           {/* the time bar on the hearth: milk white, a cookie as the knob */}
-          <Path path={bar.halo} color="#7A3418" opacity={0.35} />
-          <Path path={bar.groove} color="#2E120C" opacity={0.8} />
-          <Path path={bar.inner} color="#1E0A06" opacity={0.45} />
-          <Path path={bar.fillEdge} color="#EADFCD" />
-          <Path path={bar.fill} color="#FFFAF0" />
-          <Path path={bar.shine} color="#FFFFFF" opacity={0.8} />
-          <Circle cx={bar.kx} cy={bar.ky + 4.5} r={13} color="#2A0C08" opacity={0.35} transform={[{ scaleY: 0.35 }]} origin={vec(bar.kx, bar.ky + 4.5)} />
-          <Path path={bar.cookieEdge} color="#9A5A24" />
-          <Path path={bar.cookie} color="#D99A4E" />
-          {[[-6, -1, 1.7], [1, -3, 1.5], [5, 1, 1.8], [-1, 2.5, 1.4], [7.5, -2.5, 1.2], [-8, 2, 1.1], [2, 0, 1]].map(([dx, dy, r], i) => (
-            <Circle key={i} cx={bar.kx + dx} cy={bar.ky + dy} r={r} color="#4A2414" />
-          ))}
+          <Path path={barHalo} color="#7A3418" opacity={0.35} />
+          <Path path={barGroove} color="#2E120C" opacity={0.8} />
+          <Path path={barInner} color="#1E0A06" opacity={0.45} />
+          <Path path={barFillEdge} color="#EADFCD" />
+          <Path path={barFill} color="#FFFAF0" />
+          <Path path={barShine} color="#FFFFFF" opacity={0.8} />
+          <Group transform={chipsTf}>
+            <Oval x={-13} y={0} width={26} height={9} color="#2A0C08" opacity={0.35} />
+          </Group>
+          <Path path={cookieEdge} color="#9A5A24" />
+          <Path path={cookiePath} color="#D99A4E" />
+          <Group transform={chipsTf}>
+            {[[-6, -1, 1.7], [1, -3, 1.5], [5, 1, 1.8], [-1, 2.5, 1.4], [7.5, -2.5, 1.2], [-8, 2, 1.1], [2, 0, 1]].map(([cx, cy, r], i) => (
+              <Circle key={i} cx={cx} cy={cy} r={r} color="#4A2414" />
+            ))}
+          </Group>
         </Group>
       </Canvas>
       {/* the cover on the chimney wall, warmed by the fire */}
-      <View style={[at(COVER.x, COVER.y, COVER.s, COVER.s), { borderRadius: 8 * k, overflow: 'hidden', backgroundColor: track.color ?? '#233A63' }]}>
+      <View style={[at(COVER.x, COVER.y, COVER.s, COVER.s), { borderRadius: 2 * k, overflow: 'hidden', backgroundColor: track.color ?? '#233A63' }]}>
         {track.thumb ? <SmartImage url={track.thumb} size={Math.round(COVER.s * k * 3)} style={StyleSheet.absoluteFill} /> : null}
-        <LinearGradient colors={['rgba(20,8,24,0.45)', 'rgba(20,8,24,0)', 'rgba(255,154,80,0.12)']} locations={[0, 0.25, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={['rgba(20,8,24,0.4)', 'rgba(20,8,24,0)', 'rgba(255,154,80,0.14)']} locations={[0, 0.12, 1]} style={StyleSheet.absoluteFill} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#FF9A50' }, coverGlow]} />
       </View>
       {hand26 && !titleFit ? carvedPlain(title, 70, TITLE_W, 21, 30) : null}
       {toon12 && !artistFit ? carvedPlain(artist, 131, 250, 12.5, 20) : null}
       {plainSmoke ? (
-        <View pointerEvents="none" style={[at(FB.x0 + 6, FB.y0 - 40, FB.x1 - FB.x0 - 12, FB.y1 - FB.y0 + 40), { overflow: 'hidden' }]}>
-          <Animated.View style={[{ position: 'absolute', left: 4 * k, right: 4 * k, top: (YHOLD - FB.y0 + 40 - 24) * k }, plainStyle]}>
+        <View pointerEvents="none" style={[at(FB.x0 + 6, FB.y0, FB.x1 - FB.x0 - 12, FB.y1 - FB.y0), { overflow: 'hidden' }]}>
+          <Animated.View style={[{ position: 'absolute', left: 4 * k, right: 4 * k, top: (YHOLD - FB.y0 - 24) * k }, plainStyle]}>
             <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6} style={{ textAlign: 'center', fontFamily: undefined, fontWeight: '700', fontSize: 16 * k, lineHeight: 23 * k, color: '#F6EEE6', textShadowColor: '#EFE3D8', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 9 }}>{sung}</Text>
           </Animated.View>
         </View>
       ) : null}
 
       {/* the time at both ends of the hearth's front */}
-      {([[83.4, clock(pos.t)], [303.1, clock(pos.d)]] as const).map(([x, s]) => (
+      {([[83.4, clock(scrub ?? pos.t)], [303.1, clock(pos.d)]] as const).map(([x, s]) => (
         <Text key={x} style={[styles.time, { left: ox + (x - 30) * k, top: oy + 588 * k, width: 60 * k, fontSize: 10 * k }]}>{s}</Text>
       ))}
 
@@ -486,6 +563,10 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       <CloseZone>
         <View collapsable={false} accessible accessibilityRole="header" accessibilityLabel={`${track.title} — ${artist}`} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: oy + 430 * k }} />
       </CloseZone>
+      {/* the time bar: press or drag anywhere along the hearth's edge */}
+      <GestureDetector gesture={seekGesture}>
+        <View collapsable={false} accessible accessibilityRole="adjustable" accessibilityLabel={`${clock(scrub ?? pos.t)} / ${clock(pos.d)}`} style={at(56, 562, 278, 44)} />
+      </GestureDetector>
       <Tap kind="button" radius={14} haptic="light" onPress={onClose} accessibilityLabel={t('common.close')} style={[at(22, 50, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }]}>
         <Ionicons name="chevron-down" size={22 * k} color="#FFFFFF" />
       </Tap>
@@ -493,6 +574,47 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       <Door door={door} swing={swing} W={W} H={H} />
       <QueueSheet visible={queueOpen} onClose={() => setQueueOpen(false)} />
     </View>
+  );
+}
+
+// Four mitred lengths of wood lit by the fire below (the bottom one brightest), a gold lip round the picture, hung
+// from a nail by a cord
+const FX = FRAME.x, FY = FRAME.y, FS = FRAME.s, FWD = FRAME.w;
+const inX = FX + FWD, inY = FY + FWD, inS = FS - FWD * 2;
+const SIDES = [
+  { c: '#7A3A20', p: poly([[FX, FY], [FX + FS, FY], [inX + inS, inY], [inX, inY]]) },
+  { c: '#92482A', p: poly([[FX, FY], [inX, inY], [inX, inY + inS], [FX, FY + FS]]) },
+  { c: '#9C4F2C', p: poly([[FX + FS, FY], [FX + FS, FY + FS], [inX + inS, inY + inS], [inX + inS, inY]]) },
+  { c: '#C06A38', p: poly([[FX, FY + FS], [inX, inY + inS], [inX + inS, inY + inS], [FX + FS, FY + FS]]) },
+];
+const OUTER = Skia.RRectXY(Skia.XYWHRect(FX, FY, FS, FS), 6, 6);
+const NAIL = [FX + FS / 2, FY - 17];
+function PictureFrame() {
+  return (
+    <>
+      <RoundedRect x={FX - 1} y={FY + 5} width={FS + 2} height={FS + 1} r={8} color="rgba(20,6,30,0.55)">
+        <BlurMask blur={5} style="normal" />
+      </RoundedRect>
+      <Line p1={vec(NAIL[0], NAIL[1])} p2={vec(FX + 30, FY + 3)} color="#D9B27A" strokeWidth={1.8} />
+      <Line p1={vec(NAIL[0], NAIL[1])} p2={vec(FX + FS - 30, FY + 3)} color="#C49A62" strokeWidth={1.8} />
+      <Circle cx={NAIL[0]} cy={NAIL[1] + 1.2} r={3.6} color="#2A1020" />
+      <Circle cx={NAIL[0]} cy={NAIL[1]} r={3.2} color="#E8B65A" />
+      <Circle cx={NAIL[0] - 0.9} cy={NAIL[1] - 0.9} r={1.1} color="#FFE9B0" />
+      <Group clip={OUTER}>
+        <Rect x={FX} y={FY} width={FS} height={FS} color="#8A4226" />
+        {SIDES.map((x) => (
+          <Path key={x.c} path={x.p} color={x.c} />
+        ))}
+        {/* the mitre joints, and a groove along the middle of the wood */}
+        {([[FX, FY, inX, inY], [FX + FS, FY, inX + inS, inY], [FX, FY + FS, inX, inY + inS], [FX + FS, FY + FS, inX + inS, inY + inS]] as const).map(([a, b, c, d]) => (
+          <Line key={`${a}-${b}`} p1={vec(a, b)} p2={vec(c, d)} color="#4A1A10" strokeWidth={1} opacity={0.7} />
+        ))}
+        <RoundedRect x={FX + 4.5} y={FY + 4.5} width={FS - 9} height={FS - 9} r={3} color="#5A2414" style="stroke" strokeWidth={1.1} opacity={0.65} />
+        <RoundedRect x={FX + 0.9} y={FY + 0.9} width={FS - 1.8} height={FS - 1.8} r={5.4} color="#3A130C" style="stroke" strokeWidth={1.8} />
+      </Group>
+      <Line p1={vec(FX + 7, FY + FS - 2.6)} p2={vec(FX + FS - 7, FY + FS - 2.6)} color="#F2A865" strokeWidth={1.3} opacity={0.8} />
+      <RoundedRect x={inX - 1.4} y={inY - 1.4} width={inS + 2.8} height={inS + 2.8} r={2.6} color="#E3AE58" />
+    </>
   );
 }
 

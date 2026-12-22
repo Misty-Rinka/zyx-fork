@@ -5,7 +5,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { hapticSnap } from './haptics';
 import { beginMotion, endMotion } from './JankMonitor';
 import { BlurView } from './kit/Blur';
-import Animated, { Easing, interpolate, makeMutable, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, makeMutable, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { SmartImage } from './Cover';
 import { ArtSlab, GlassInside, NoLens, glassShadow as liftShadow } from './Glass';
@@ -48,6 +48,14 @@ export const vinylArt = { on: makeMutable(0) };
 // it shrinks (closing), so the two moves are seen one after the other. The flying cover and the blur veil are left out:
 // they used to cover the whole of it, which is why no door was ever seen
 export const fireDoor = makeMutable(0);
+// 1 = the door runs on its own timeline only; 0 = a finger is pulling the player down and the door follows it
+export const fireSolo = makeMutable(1);
+// How far the door is shut by a pull of the player down to p
+export const fireByPull = (pv: number) => {
+  'worklet';
+  return interpolate(pv, [0.55, 0.96], [0, 1], 'clamp');
+};
+const DOOR_FLICK = 340; // let go with a flick: the door slams while the player keeps sinking, then the player shrinks
 const DOOR_WAIT = 330;
 const DOOR_OPEN = 1500;
 const DOOR_SHUT = 560;
@@ -201,6 +209,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
         if (done) runOnJS(stopMoving)();
       });
       // a door already on its way (closed and opened again at once) just turns back
+      fireSolo.value = 1;
       if (fireRef.current) fireDoor.value = withDelay(justMounted ? DOOR_WAIT : 0, withTiming(1, { duration: DOOR_OPEN, easing: Easing.linear }));
       else fireDoor.value = 1;
       // Lưới an toàn: hiệu ứng mở vì lý do gì đó không báo xong thì vẫn tắt trạng thái "đang chuyển".
@@ -224,6 +233,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
       // bong bóng một chút rồi mới "bụp" thành bong bóng
       // Vuốt xuống thả tay đã tự thu về bằng lò xo mang đà cú vuốt (xem closeCfg) → không chạy lại từ đầu ở đây
       const shut = fireRef.current && !flung.value ? DOOR_SHUT : 0; // the door closes first, then the player shrinks
+      if (!flung.value) fireSolo.value = 1;
       if (shut) fireDoor.value = withTiming(0, { duration: shut, easing: Easing.linear });
       if (!flung.value) {
         const back = withTiming(0, { duration: 360, easing: Easing.bezier(0.3, 0, 0.15, 1) }, (done) => {
@@ -260,6 +270,10 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
       failOffsetX: [-24, 24],
       onActivate: () => {
         'worklet';
+        if (fireSV.value) {
+          fireDoor.value = 1;
+          fireSolo.value = 0;
+        }
         scheduleOnRN(startDrag);
       },
       onUpdate: (e) => {
@@ -274,7 +288,19 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
         const v = -e.velocityY / dist; // vận tốc của độ mở (1/giây)
         if (e.translationY > 120 || e.velocityY > 900) {
           flung.value = 1;
-          p.value = withSpring(0, { duration: 380, dampingRatio: 1, velocity: v, overshootClamping: true }, (done) => {
+          if (fireSV.value) {
+            // A quick flick used to run the whole way home in about 0.1 s, so the door was never seen to close. Now it
+            // shuts from where the finger left it (its last third, the frost, is skipped) while the player sinks on
+            fireDoor.value = Math.min(0.64, fireByPull(p.value));
+            fireSolo.value = 1;
+            fireDoor.value = withTiming(0, { duration: DOOR_FLICK, easing: Easing.linear });
+            p.value = withSequence(
+              withTiming(Math.min(p.value, 0.72), { duration: DOOR_FLICK, easing: Easing.out(Easing.quad) }),
+              withTiming(0, { duration: 330, easing: Easing.bezier(0.3, 0, 0.15, 1) }, (done) => {
+                if (done) scheduleOnRN(finishClose);
+              })
+            );
+          } else p.value = withSpring(0, { duration: 380, dampingRatio: 1, velocity: v, overshootClamping: true }, (done) => {
             if (done) scheduleOnRN(finishClose);
           });
           scheduleOnRN(hapticSnap);

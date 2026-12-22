@@ -244,9 +244,11 @@ export function AccountDrawer() {
   const tapShadow = pop ? ('self' as const) : ('none' as const);
 
   const GAP = toon ? 12 : 10;
-  const small = height < 760;
+  const small = height < (toon ? 900 : 760);
   // upright: header, small row, Collection (+8), two tile rows, Support and the list share the height
-  const rowH = land
+  // Cartoon: the block must hold a snow cap, a badge and two lines, whatever the phone's height (at 812 pt high the
+  // shared formula gave 72 and the words ran out of the bottom, 22/12)
+  const rowH = toon && !land ? (small ? 84 : 96) : land
     ? Math.max(58, Math.min(92, Math.floor((height - insets.top - insets.bottom - 24 - 60 - 48 - GAP * 4) / 3)))
     : Math.max(72, Math.min(100, Math.floor((height - insets.top - insets.bottom - (small ? 30 : 40) - 64 - 46 - 60 - 138 - GAP * 6 - 8 - (toon ? 72 : 0)) / 3)));
   let order = 0;
@@ -255,9 +257,9 @@ export function AccountDrawer() {
   // a tile: icon at the top left, title and second line at the bottom
   const tile = (key: string, icon: Icon, label: string, sub: string, run: () => void, extra?: React.ReactNode) => (
     <Animated.View key={key} entering={fade()} style={{ flex: 1 }}>
-      <Tap kind="card" radius={R} shadow={tapShadow} onPress={go(run)} accessibilityLabel={`${label}, ${sub}`} style={[styles.tile, card(), { height: rowH, borderRadius: R }]}>
+      <Tap kind="card" radius={R} shadow={tapShadow} onPress={go(run)} accessibilityLabel={`${label}, ${sub}`} style={[styles.tile, card(), { height: rowH, borderRadius: R }, toon && { padding: 14, paddingTop: small ? 17 : 20, paddingBottom: small ? 7 : 10 }]}>
         {toon ? <ToonFill /> : null}
-        {toon ? <View style={{ marginTop: small ? -6 : 2 }}><ToonBadge color={TOON_BADGE[key] ?? theme.colors.accent} size={small ? 26 : 30}><Ionicons name={icon} size={small ? 16 : 18} color="#FFFFFF" /></ToonBadge></View> : <Ionicons name={icon} size={22} color={text} />}
+        {toon ? <View><ToonBadge color={TOON_BADGE[key] ?? theme.colors.accent} size={small ? 26 : 30}><Ionicons name={icon} size={small ? 16 : 18} color="#FFFFFF" /></ToonBadge></View> : <Ionicons name={icon} size={22} color={text} />}
         {extra}
         <View>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: text, fontSize: dot ? 18 : 15, fontWeight: '700' }}>{label}</Text>
@@ -322,10 +324,28 @@ export function AccountDrawer() {
   const barFill = dot ? text : pop ? '#111111' : mat ? theme.colors.accent : toon ? '#FFF8EC' : text;
   const collectionEl = (
     <Animated.View entering={fade()}>
-      <Tap kind="card" radius={mat ? 28 : R} shadow={tapShadow} onPress={go(() => push({ type: 'myCollection' }))} accessibilityLabel={`${t('drawer.collection')}, ${t('drawer.sub.collection', { n: String(inCollection), max: String(CAPACITY) })}`} style={[styles.tile, colBg, { height: rowH + 8, borderRadius: mat ? 28 : R }, !flat && { overflow: 'hidden' }]}>
+      <Tap kind="card" radius={mat ? 28 : R} shadow={tapShadow} onPress={go(() => push({ type: 'myCollection' }))} accessibilityLabel={`${t('drawer.collection')}, ${t('drawer.sub.collection', { n: String(inCollection), max: String(CAPACITY) })}`} style={[styles.tile, colBg, { height: toon ? (small ? 90 : 104) : rowH + 8, borderRadius: mat ? 28 : R }, toon && { paddingTop: small ? 20 : 24, paddingBottom: 12 }, !flat && { overflow: 'hidden' }]}>
         {toon ? <ToonFill color={theme.colors.accent} snow={0.85} /> : null}
         {!flat && <LinearGradient colors={['rgba(96,76,210,0.45)', 'rgba(204,74,146,0.3)', 'rgba(240,150,70,0.26)']} locations={[0, 0.6, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
-        <View style={toon && { marginTop: 6 }}><DockGlyph id="library" size={22} color={colText} /></View>
+        {toon ? (
+          <>
+            {/* as in the mock: the badge beside the two lines, the bar under them */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: small ? 34 : 40, height: small ? 34 : 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.22)', boxShadow: '0px 3px 0px rgba(40,20,110,0.25)', alignItems: 'center', justifyContent: 'center' }}>
+                <DockGlyph id="library" size={small ? 19 : 22} color={colText} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ color: colText, fontSize: 17, fontWeight: '800' }}>{t('drawer.collection')}</Text>
+                <Text numberOfLines={1} style={{ color: colSoft, fontSize: 12.5, fontWeight: '600' }}>{t('drawer.sub.collection', { n: String(inCollection), max: String(CAPACITY) })}</Text>
+              </View>
+            </View>
+            <View style={{ height: 9, borderRadius: 5, backgroundColor: barTrack }}>
+              <View style={{ width: `${share * 100}%`, height: '100%', borderRadius: 5, backgroundColor: barFill }} />
+            </View>
+          </>
+        ) : (
+          <>
+        <DockGlyph id="library" size={22} color={colText} />
         <View>
           <Text numberOfLines={1} style={{ color: colText, fontSize: dot ? 19 : 15, fontWeight: '700' }}>{t('drawer.collection')}</Text>
           <Text numberOfLines={1} style={{ color: colSoft, fontSize: dot ? 14 : 12, fontWeight: '600', marginTop: 1 }}>{t('drawer.sub.collection', { n: String(inCollection), max: String(CAPACITY) })}</Text>
@@ -334,6 +354,8 @@ export function AccountDrawer() {
             {dot && <View style={[styles.barDot, { left: `${share * 100}%` }]} />}
           </View>
         </View>
+          </>
+        )}
       </Tap>
     </Animated.View>
   );
@@ -347,7 +369,7 @@ export function AccountDrawer() {
     </View>
   );
   const gridEl = (
-    <View style={{ gap: toon ? 24 : GAP }}>
+    <View style={{ gap: toon ? (small ? 22 : 24) : GAP }}>
       <View style={{ flexDirection: 'row', gap: GAP }}>
         {tile('theme', 'color-palette-outline', t('drawer.theme'), `${styleName} · ${dark ? t('drawer.dark') : t('drawer.light')}`, () => push({ type: 'themeStudio' }), swatches)}
         {tile('history', 'time-outline', t('lib.history'), t('drawer.sub.history'), () => push({ type: 'stats' }))}

@@ -382,9 +382,12 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
               <Tap kind="button" radius={19} haptic="light" onPress={togglePlay} hitSlop={8} accessibilityLabel={t(isPlaying ? 'player.pause' : 'home.play')} style={[styles.miniBtn, skinMode.id ? { backgroundColor: theme.colors.accent, borderRadius: skinMode.id === 'material' || skinMode.id === 'cartoon' ? 13 : 19 } : null, skinMode.id === 'cartoon' ? { height: 34, boxShadow: `0px 3px 0px ${toonEdge(theme.colors.accent)}` } : null]}>
                 <PlayPauseGlyph playing={isPlaying} size={skinMode.id ? 18 : 22} color={skinMode.id ? theme.colors.onAccent : theme.colors.text} />
               </Tap>
+              {/* Cartoon, shrunk dock: no Next, as in the mock; with it only one letter of the title was left on a 375 pt phone */}
+              {short && skinMode.id === 'cartoon' ? null : (
               <Tap kind="button" radius={19} haptic="light" onPress={next} hitSlop={8} accessibilityLabel={t('player.next')} style={styles.miniBtn}>
                 <SkipGlyph dir="forward" size={26} color={theme.colors.text} />
               </Tap>
+              )}
               </Pressable>
               {/* Cartoon: snow lies on the pill, over its buttons */}
               <SnowLayer depth={0.55} />

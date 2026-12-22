@@ -45,9 +45,14 @@ export function ScrollEdge({ y, top, inRow }: { y: SharedValue<number>; top: num
   // Dot and Material too (11/12): this was the last live blur left on every tab page in those styles
   if (popMode.on || skinMode.id || Platform.OS === 'web') {
     const c = theme.colors.bg;
+    // Cartoon (22/12, Tyson: "too solid"): only a light veil so the header stays readable; over a picture (ice, night
+    // snow, your photo) a slab of one colour looked like a lid on the page, so it is lighter still
+    const toon = skinMode.id === 'cartoon';
+    const soft = toon && theme.cartoon?.bg !== 'plain' && theme.cartoon?.bg !== 'palette';
+    const fade = (toon ? (soft ? [`${c}8C`, `${c}4D`, `${c}00`] : [`${c}D9`, `${c}80`, `${c}00`]) : [c, c, `${c}00`]) as [string, string, string];
     return (
       <Animated.View pointerEvents="none" style={[frame, style]}>
-        <LinearGradient colors={[c, c, `${c}00`]} locations={[0, 0.7, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={fade} locations={toon ? [0, 0.6, 1] : [0, 0.7, 1]} style={StyleSheet.absoluteFill} />
       </Animated.View>
     );
   }

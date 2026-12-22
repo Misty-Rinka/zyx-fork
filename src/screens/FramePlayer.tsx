@@ -2,7 +2,7 @@
 //  - the artist at the very top, between close and like; the cover in a rounded square with the time running round it
 //    (drag the line to seek); the song's name under it
 //  - below, three columns: a standing volume bar on the left, the lyrics in the middle, and on the right, top to bottom,
-//    shuffle, previous, play, next, repeat. A small pill under them: add to playlist, audio mode, queue
+//    shuffle, previous, play, next, repeat. A small pill under them: lyrics (opens and closes them), audio mode, queue
 //  - tapping the lyrics opens them: the cover shrinks into the top left corner with the artist and, under it, the song's name
 //    beside it, the volume leaves and the words take its place up to the header. Tapping the cover (or the two corner
 //    brackets) runs the same way back. One value does it all on the UI thread: lp, 0 = player, 1 = lyrics
@@ -25,7 +25,6 @@ import { SmartImage } from '../components/Cover';
 import { LyricsView } from '../components/LyricsView';
 import { PlayPauseGlyph, SkipGlyph } from '../components/PlayerIcons';
 import { QueueSheet } from '../components/QueueSheet';
-import { useActionSheet } from '../components/ActionSheet';
 import { useSoundSheet } from '../components/SoundSheet';
 import { useScreenSize } from '../components/ScreenSize';
 import { CloseZone, usePlayerTransition } from '../components/PlayerTransition';
@@ -185,11 +184,11 @@ function VolumeBar({ width, height, ink }: { width: number; height: number; ink:
 }
 
 export function FrameNowPlaying({
-  onClose, playlistIcon, queueIcon, shuffleIcon, repeatIcon,
+  onClose, lyricsIcon, queueIcon, shuffleIcon, repeatIcon,
 }: {
   onClose: () => void;
   // the classic player's own glyphs, handed in by NowPlayingScreen so every player draws the same icons
-  playlistIcon: (color: string) => React.ReactNode;
+  lyricsIcon: (color: string) => React.ReactNode;
   queueIcon: (color: string) => React.ReactNode;
   shuffleIcon: (color: string) => React.ReactNode;
   repeatIcon: (mode: 'off' | 'all' | 'one', color: string) => React.ReactNode;
@@ -198,7 +197,6 @@ export function FrameNowPlaying({
   const { width: W, height: H } = useScreenSize();
   const insets = useSafeAreaInsets();
   const stage = usePlayerTransition();
-  const sheet = useActionSheet();
   const pickFx = useSoundSheet();
   const fxMode = useFxMode();
   const fxSpeed = useFxSpeed();
@@ -464,7 +462,7 @@ export function FrameNowPlaying({
 
       <CloseZone>
         <View collapsable={false} style={[styles.pill, { top: pillTop, height: PILL, borderRadius: PILL / 2 }]}>
-          {small(t('menu.addPlaylist'), () => !idle && sheet.openPlaylists(track), playlistIcon('#FFFFFF'))}
+          {small(t(full ? 'player.coverBack' : 'player.openLyrics'), () => !gone && open(!full), lyricsIcon(gone ? 'rgba(255,255,255,0.35)' : full ? scene.accent : '#FFFFFF'))}
           {small(t('fx.title'), pickFx, <Ionicons name={fxOn ? 'headset' : 'headset-outline'} size={24} color={fxOn ? scene.accent : '#FFFFFF'} />)}
           {small(t('queue.title'), () => setQueueOpen(true), queueIcon('#FFFFFF'))}
         </View>

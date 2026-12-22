@@ -168,7 +168,7 @@ export function LookTiles({ onTheme, onDock, onIcon, onPlayer }: { onTheme: () =
     {
       key: 'player',
       title: t('settings.tile.player'),
-      value: theme.player.look === 'vinyl' ? t('settings.playerVinyl') : IS_LAB && theme.player.look === 'halo' ? t('settings.playerHalo') : IS_LAB && theme.player.look === 'beach' ? t('settings.playerBeach') : IS_LAB && theme.player.look === 'fireplace' ? t('settings.playerFireplace') : t('settings.playerClassic'),
+      value: theme.player.look === 'vinyl' ? t('settings.playerVinyl') : IS_LAB && theme.player.look === 'halo' ? t('settings.playerHalo') : IS_LAB && theme.player.look === 'beach' ? t('settings.playerBeach') : IS_LAB && theme.player.look === 'fireplace' ? t('settings.playerFireplace') : IS_LAB && theme.player.look === 'frame' ? t('settings.playerFrame') : t('settings.playerClassic'),
       preview: <PlayerPreview />,
       onPress: onPlayer,
       haptic: 'select',

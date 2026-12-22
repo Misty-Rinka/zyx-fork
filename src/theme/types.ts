@@ -25,7 +25,7 @@ export type Side = 'left' | 'right';
 // 'space' (test, 12/12): words hanging in a starry sky with a travelling camera; only the Halo player draws it for now
 export type LyricLook = 'glow' | 'karaoke' | 'bounce' | 'space';
 // Kiểu màn player: classic = ảnh bìa lớn (kiểu Spotify / Apple Music) · vinyl = đĩa than một góc (VinylPlayer)
-export type PlayerLook = 'classic' | 'vinyl' | 'halo' | 'beach' | 'fireplace'; // fireplace: the Cartoon style's Christmas room (FireplacePlayer, Lab) // beach: the cover as sand, a live sea, the lyric afloat (BeachPlayer, Lab)
+export type PlayerLook = 'classic' | 'vinyl' | 'halo' | 'beach' | 'fireplace' | 'frame'; // frame: the cover in a square time line, its colours as the background, lyrics between volume and buttons (FramePlayer, Lab) // fireplace: the Cartoon style's Christmas room (FireplacePlayer, Lab) // beach: the cover as sand, a live sea, the lyric afloat (BeachPlayer, Lab)
 // // halo: small cover with the time as a ring around it (HaloPlayer)
 // What the Halo player lies on: the cover's colours, the Dot / Material / Pop looks, or plain black / white
 export type HaloBg = 'album' | 'dot' | 'material' | 'pop' | 'black' | 'white';

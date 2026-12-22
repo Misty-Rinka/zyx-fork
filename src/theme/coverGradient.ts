@@ -7,7 +7,9 @@ import { log } from '../data/applog';
 
 type Rgb = [number, number, number];
 // rgb: 4 màu (0..1) cho shader nền khói · accent: màu sáng của ảnh bìa cho thanh thời gian / nút phát
-export type CoverGradient = { rgb: number[][]; colors: string[]; accent: string };
+// share: how much of the picture each colour covers, 0..1, for the colours really found in it (greys added to fill the
+// four places have none)
+export type CoverGradient = { rgb: number[][]; colors: string[]; accent: string; share: number[] };
 
 const cache = new Map<string, CoverGradient>();
 
@@ -36,7 +38,7 @@ const css = (c: Rgb, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 // Gom theo 12 dải màu (mỗi dải 30°). Màu nhạt / xám gom riêng theo độ sáng.
 // Mỗi màu được kéo về độ sáng vừa phải (chữ trắng luôn đọc được) và đậm lên chút cho nền có sức sống
-function palette(px: Uint8Array): Rgb[] {
+function palette(px: Uint8Array): { out: Rgb[]; share: number[] } {
   type Bin = { w: number; h: number; s: number; l: number };
   const bins: Bin[] = Array.from({ length: 12 }, () => ({ w: 0, h: 0, s: 0, l: 0 }));
   const grey = { w: 0, l: 0 };
@@ -55,6 +57,7 @@ function palette(px: Uint8Array): Rgb[] {
     b.l += l * w;
   }
   const out: Rgb[] = [];
+  const all = bins.reduce((n, b) => n + b.w, 0) + grey.w * 0.4 || 1;
   const top = bins.filter((b) => b.w > 1.5).sort((a, b) => b.w - a.w).slice(0, 4);
   for (const b of top) {
     const h = b.h / b.w;
@@ -67,7 +70,7 @@ function palette(px: Uint8Array): Rgb[] {
   const gl = grey.w ? grey.l / grey.w : 0.4;
   const greys: Rgb[] = [fromHsl(base, 0.08, Math.min(0.46, Math.max(0.3, gl))), fromHsl(base, 0.1, 0.2), fromHsl((base + 30) % 360, 0.12, 0.36), fromHsl(base, 0.06, 0.28)];
   for (const g of greys) if (out.length < 4) out.push(g);
-  return out;
+  return { out, share: top.map((b) => b.w / all) };
 }
 
 // Màu nhấn: màu đậm (bão hoà) nhất trong bảng màu, kéo sáng lên để nổi trên nền tối. Ảnh đen trắng → trắng ngà
@@ -79,6 +82,11 @@ function accentOf(colors: Rgb[]): string {
   }
   const rgb = best.s < 0.2 ? fromHsl(best.h, 0.12, 0.88) : fromHsl(best.h, Math.min(0.85, Math.max(0.5, best.s)), 0.74);
   return css(rgb);
+}
+
+export function gradientOf(px: Uint8Array): CoverGradient {
+  const { out, share } = palette(px);
+  return { rgb: out.map((c) => c.map((v) => v / 255)), colors: out.map((c) => css(c)), accent: accentOf(out), share };
 }
 
 export async function coverGradient(url: string): Promise<CoverGradient | null> {
@@ -102,11 +110,10 @@ export async function coverGradient(url: string): Promise<CoverGradient | null> 
     surf.flush();
     const px = surf.makeImageSnapshot().readPixels(0, 0, { width: N, height: N, colorType: S.ColorType.RGBA_8888, alphaType: S.AlphaType.Unpremul });
     if (!px) return null;
-    const cols = palette(px instanceof Uint8Array ? px : Uint8Array.from(px, (v) => Math.round(v * 255)));
-    const g = { rgb: cols.map((c) => c.map((v) => v / 255)), colors: cols.map((c) => css(c)), accent: accentOf(cols) };
+    const g = gradientOf(px instanceof Uint8Array ? px : Uint8Array.from(px, (v) => Math.round(v * 255)));
     cache.set(url, g);
     if (cache.size > 40) cache.delete(cache.keys().next().value as string);
-    log('ui', `nền gradient ảnh bìa: ${cols.length} màu (${Date.now() - t0}ms)`);
+    log('ui', `nền gradient ảnh bìa: ${g.colors.length} màu (${Date.now() - t0}ms)`);
     return g;
   } catch (e) {
     // trước đây lỗi (mất mạng, ảnh hỏng) chỉ in ra console → nền khói giữ nguyên màu bài TRƯỚC mà log không thấy gì (Tyson 21/11)

@@ -40,6 +40,7 @@ import { crumb } from '../data/applog';
 import { VinylPlayer } from './VinylPlayer';
 import { HaloNowPlaying } from './HaloPlayer';
 import { BeachNowPlaying } from './BeachPlayer';
+import { FrameNowPlaying } from './FramePlayer';
 import { FireplaceNowPlaying } from './FireplacePlayer';
 import { IS_LAB } from '../data/variant';
 import { useVinylFlags } from '../debug/vinylFlags';
@@ -274,19 +275,19 @@ const posMemo = { ax: 0, ay: 0, lx: 0, ly: 0, ok: false };
 // While listening only the picked look exists. The others are built when the hold lands, during the zoom out (which
 // runs on the UI thread, so it stays smooth while they are being built), and are removed again when a look is chosen.
 // Every card is a real player on the song that is playing; touches inside the cards are off while the picker is open.
-type Look = 'classic' | 'vinyl' | 'halo' | 'beach' | 'fireplace';
+type Look = 'classic' | 'vinyl' | 'halo' | 'beach' | 'fireplace' | 'frame';
 const PICK_SHRINK = 0.36; // cards at 64 % of the screen
 const PICK_GAP = 22;
 const PICK_LIFT = 0.035; // the cards sit a little above the middle (room for the dots)
 const PICK_SPRING = { duration: 420, dampingRatio: 0.86 };
-const LOOK_NAME = { classic: 'settings.playerClassic', vinyl: 'settings.playerVinyl', halo: 'settings.playerHalo', beach: 'settings.playerBeach', fireplace: 'settings.playerFireplace' } as const;
+const LOOK_NAME = { classic: 'settings.playerClassic', vinyl: 'settings.playerVinyl', halo: 'settings.playerHalo', beach: 'settings.playerBeach', fireplace: 'settings.playerFireplace', frame: 'settings.playerFrame' } as const;
 
 // The ink of the player's own glyphs lives in module variables (FG, SOFT, POP…) that the look reads while it renders.
 // Each card sets them for its own look right before that look renders (React renders a card's subtree before the
 // next card), so two looks side by side each get their own ink.
 function setInk(theme: PlayerTheme & { colors: { glassTint: string } }, look: Look, tint: ReturnType<typeof useCoverTint>) {
   // vinyl and beach are always dark scenes with white ink, whatever the style
-  const scene = look === 'vinyl' || look === 'beach' || look === 'fireplace';
+  const scene = look === 'vinyl' || look === 'beach' || look === 'fireplace' || look === 'frame';
   const th = { ...theme, player: { ...theme.player, look: scene ? 'vinyl' : look } };
   POP = theme.style === 'pop' && !scene;
   POP_DARK = POP && (tint ? tint.pop.dark : theme.colors.glassTint === 'dark');
@@ -321,6 +322,14 @@ const LookCard = React.memo(function LookCard({ look, i, picking, live, zoom, pa
           <VinylNowPlaying onClose={onClose} />
         ) : look === 'fireplace' ? (
           <FireplaceNowPlaying onClose={onClose} />
+        ) : look === 'frame' ? (
+          <FrameNowPlaying
+            onClose={onClose}
+            playlistIcon={(c) => <LyricsIcon on={false} color={c} />}
+            queueIcon={(c) => <QueueIcon color={c} />}
+            shuffleIcon={(c) => <Ionicons name="shuffle" size={ICON} color={c} />}
+            repeatIcon={(mode, c) => <RepeatIcon mode={mode} color={c} />}
+          />
         ) : look === 'beach' ? (
           <BeachNowPlaying onClose={onClose} queueIcon={(c) => <QueueIcon color={c} />} shuffleIcon={(c) => <Ionicons name="shuffle" size={ICON} color={c} />} repeatIcon={(mode, c) => <RepeatIcon mode={mode} color={c} />} />
         ) : look === 'halo' ? (
@@ -351,7 +360,7 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
   const upright = win.height > win.width;
   // Halo (12/12) is an upright layout and Lab only: sideways it is not offered and the classic player takes its place.
   // Đĩa than dùng cả khi xoay ngang (đĩa trái · lời phải, VinylPlayer tự đổi bố cục)
-  const looks = useMemo<Look[]>(() => (IS_LAB && upright ? ['classic', 'vinyl', 'halo', 'beach', 'fireplace'] : ['classic', 'vinyl']), [upright]);
+  const looks = useMemo<Look[]>(() => (IS_LAB && upright ? ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame'] : ['classic', 'vinyl']), [upright]);
   const picked = (theme.player.look ?? 'classic') as Look;
   const sel = Math.max(0, looks.indexOf(picked));
   const [picking, setPicking] = useState(false);

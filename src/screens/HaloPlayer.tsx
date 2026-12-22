@@ -54,7 +54,7 @@ const POP_LIME = '#D4F25A';
 const fmt = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 // ---- colours of one background
-type Pal = {
+export type Pal = {
   bg: string;
   fg: string; // text and icons
   soft: string; // quieter text
@@ -134,7 +134,7 @@ function ringPoint(f: number, s: number, o: number, r: number) {
   return { x: a + r + d, y: a };
 }
 // The fraction of the ring nearest to a touch at (x, y) inside the square of side s (corners treated as square)
-function ringFraction(x: number, y: number, s: number) {
+export function ringFraction(x: number, y: number, s: number) {
   'worklet';
   const dx = x - s / 2;
   const dy = y - s / 2;
@@ -157,11 +157,12 @@ const APath = Animated.createAnimatedComponent(Path);
 const ACircle = Animated.createAnimatedComponent(Circle);
 
 // The ring and the time under it. Only this part reads the playing time, so the screen itself does not redraw with it.
-const Ring = React.memo(function Ring({ size, pal, duration, scrub }: { size: number; pal: Pal; duration: number; scrub: { value: number } }) {
+// corner: the ring's corner radius, when the look has its own (FramePlayer)
+export const Ring = React.memo(function Ring({ size, pal, duration, scrub, corner }: { size: number; pal: Pal; duration: number; scrub: { value: number }; corner?: number }) {
   const progress = useProgress();
   const k = size / 236;
   const o = pal.pop ? 7 : 5;
-  const r = 34 * k;
+  const r = corner ?? 34 * k;
   const w = pal.pop ? 8 : 4.5;
   const len = ringLength(size, o, r);
   const d = useMemo(() => ringPath(size, o, r), [size, o, r]);
@@ -192,12 +193,12 @@ const Ring = React.memo(function Ring({ size, pal, duration, scrub }: { size: nu
 // While the ring is held, the time shows where the finger is (whole seconds; -1 = not seeking)
 let scrubSec = -1;
 const scrubSubs = new Set<() => void>();
-function setScrubSec(s: number) {
+export function setScrubSec(s: number) {
   if (s === scrubSec) return;
   scrubSec = s;
   scrubSubs.forEach((f) => f());
 }
-const useScrubSec = () =>
+export const useScrubSec = () =>
   useSyncExternalStore(
     (f) => (scrubSubs.add(f), () => void scrubSubs.delete(f)),
     () => scrubSec

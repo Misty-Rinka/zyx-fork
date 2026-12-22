@@ -66,6 +66,7 @@ type Content =
 
 type Ctx = {
   openSong: (track: Track, extra?: ExtraAction[]) => void;
+  openPlaylists: (track: Track) => void; // straight to "Add to playlist"
   openActions: (header: Header, actions: SheetAction[]) => void;
   openCustom: (header: Header, body: CustomBody) => void;
   openInput: (o: { title: string; initial?: string; placeholder?: string; submit?: string; onSubmit: (v: string) => void; numeric?: boolean }) => void;
@@ -287,6 +288,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   const ctx = useMemo<Ctx>(
     () => ({
       openSong: (track, extra = []) => present({ kind: 'song', track, extra }),
+      openPlaylists: (track) => present({ kind: 'playlists', track }),
       openActions: (header, actions) => present({ kind: 'actions', header, actions }),
       openCustom: (header, body) => present({ kind: 'custom', header, body }),
       openInput: (o) =>

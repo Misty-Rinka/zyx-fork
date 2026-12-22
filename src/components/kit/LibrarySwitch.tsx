@@ -1,3 +1,4 @@
+import { SnowLayer } from './ToonSnow';
 // Library controls (07/12, from Tyson's references):
 //  - SegmentSwitch: one rounded track with two options, the chosen one sits on a lighter pill that slides across
 //    (replaces the four Profile / Playlists / Albums / Artists buttons)
@@ -153,6 +154,7 @@ export function LibraryCornerPill({
         </View>
         {dot && <View style={[styles.dot, { borderColor: theme.colors.bg }]} />}
       </Tap>
+      <SnowLayer />
     </View>
   );
 }

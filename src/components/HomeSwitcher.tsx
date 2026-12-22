@@ -1,3 +1,4 @@
+import { SnowLayer } from './kit/ToonSnow';
 // Home's Live / Song / Feed switch as a small dock (Tyson 06/12).
 //  - The chosen tab shows icon + label on a light pill (like the main dock's selected tab, no colour); the others are icons.
 //  - Drag across it to switch, like the dock.
@@ -58,6 +59,7 @@ export function HomeSwitcher({
   const pop = popMode.on;
   // Material (11/12): no track behind the bar. Each option is its own block; the chosen one is the filled pill
   const mat = skinMode.id === 'material';
+  const toon = skinMode.id === 'cartoon';
   const ink = pop ? popMode.ink : theme.colors.text;
   const [labelW, setLabelW] = useState<Record<HomeTabId, number>>({ rooms: 40, forYou: 44, community: 40 });
   // top row (slot): a little tighter so the open bar fits between Donate and the capsule without scaling
@@ -179,11 +181,11 @@ export function HomeSwitcher({
         )}
         {!pop && !mat && (
           <View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, overflow: 'hidden' }]}>
-            <GlassFill radius={H / 2} solid={0.5} slab dock sunk />
+            <GlassFill radius={H / 2} solid={0.5} slab dock sunk={!toon} />
           </View>
         )}
         <View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, overflow: 'hidden' }]} pointerEvents="box-none">
-          <Animated.View pointerEvents="none" style={[styles.hi, { backgroundColor: skinMode.id ? skinMode.look.knob : hi }, skinMode.id ? { boxShadow: skinMode.look.knobShadow } : null, hiStyle]} />
+          <Animated.View pointerEvents="none" style={[styles.hi, { backgroundColor: toon ? theme.colors.accent : skinMode.id ? skinMode.look.knob : hi }, toon ? { boxShadow: skinMode.look.wellShadow } : skinMode.id ? { boxShadow: skinMode.look.knobShadow } : null, hiStyle]} />
           <Animated.View style={[styles.row, rowStyle]}>
             {ORDER.map((id, i) => {
               const on = i === sel;
@@ -197,9 +199,9 @@ export function HomeSwitcher({
                     onPress={() => (c.value > 0.5 ? expand() : pick(i))}
                     style={[styles.tap, slot && { paddingHorizontal: segPad, gap: 6 }, mat && !on && { backgroundColor: skinMode.look.up, borderRadius: 12, marginHorizontal: 2 }]}
                   >
-                    <Icon id={id} color={ink} />
+                    <Icon id={id} color={toon && on ? '#FFFFFF' : ink} />
                     {on && (
-                      <Text numberOfLines={1} style={[styles.label, { color: ink }]}>
+                      <Text numberOfLines={1} style={[styles.label, { color: toon ? '#FFFFFF' : ink }]}>
                         {t(KEY[id])}
                       </Text>
                     )}
@@ -209,6 +211,7 @@ export function HomeSwitcher({
             })}
           </Animated.View>
         </View>
+        <SnowLayer />
       </Animated.View>
     </GestureDetector>
   );

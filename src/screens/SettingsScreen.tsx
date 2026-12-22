@@ -200,7 +200,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
       )}
       <LookTiles
         onTheme={() => push({ type: 'themeStudio' })}
-        onPlayer={() => setPlayerLook(theme.player.look === 'vinyl' ? (IS_LAB ? 'halo' : 'classic') : theme.player.look === 'halo' ? 'beach' : theme.player.look === 'beach' ? 'classic' : 'vinyl')}
+        onPlayer={() => setPlayerLook(theme.player.look === 'vinyl' ? (IS_LAB ? 'halo' : 'classic') : theme.player.look === 'halo' ? 'beach' : theme.player.look === 'beach' ? 'fireplace' : theme.player.look === 'fireplace' ? 'classic' : 'vinyl')}
         onDock={() => push({ type: 'dock' })}
         onIcon={() => push({ type: 'appIcon' })}
       />

@@ -1,4 +1,5 @@
-import { isSkin } from '../theme/skin';
+import { isSkin, toonDark } from '../theme/skin';
+import { FallingSnow } from './kit/ToonSnow';
 import React, { useEffect } from 'react';
 import Animated, { Easing, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,6 +14,7 @@ import { useTheme } from '../theme/ThemeProvider';
 export function AppBackground() {
   const { theme } = useTheme();
   const { type, uri, dim } = theme.background;
+  if (theme.style === 'cartoon') return <ToonBackground />;
   if (isSkin(theme.style)) return null; // Dot / Material: plain colour
   if (theme.style === 'pop') return <PopPattern />; // Pop: plain colour, or the dots / grid pattern
   if (type === 'preset' || !uri) return theme.preset === 'cover' ? <CoverBackdrop /> : null;
@@ -62,6 +64,7 @@ export function PageBackdrop({ live = false }: { live?: boolean }) {
   const { theme } = useTheme();
   const { type, uri, dim } = theme.background;
   const media = type !== 'preset' && !!uri;
+  if (theme.style === 'cartoon') return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.background.color }]}><ToonBackground still /></View>;
   if (isSkin(theme.style)) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.background.color }]} />;
   if (theme.style === 'pop') return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.background.color }]}><PopPattern /></View>;
   return (
@@ -126,5 +129,33 @@ function PopPattern() {
       </Svg.Defs>
       <Svg.Rect width="100%" height="100%" fill="url(#pop-bg)" />
     </Svg.default>
+  );
+}
+
+// Cartoon (22/12): a flat colour or colour band, Fable's lake ice or night snow (drawn once, shipped as pictures), or
+// the user's own photo / video; snowflakes fall over it, under every page. still: no falling snow (a page being swiped)
+const TOON_SCENES = {
+  ice: [require('../../assets/cartoon/bg-ice-light.jpg'), require('../../assets/cartoon/bg-ice-dark.jpg')],
+  night: [require('../../assets/cartoon/bg-night-light.jpg'), require('../../assets/cartoon/bg-night-dark.jpg')],
+} as const;
+function ToonBackground({ still = false }: { still?: boolean }) {
+  const { theme } = useTheme();
+  const c = theme.cartoon;
+  const { type, uri, dim } = theme.background;
+  const dark = toonDark(c);
+  const scene = c?.bg === 'ice' || c?.bg === 'night' ? TOON_SCENES[c.bg][dark ? 1 : 0] : null;
+  const media = (c?.bg === 'image' || c?.bg === 'video') && !!uri && type !== 'preset';
+  const { Image } = require('expo-image') as typeof import('expo-image');
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {scene ? <Image source={scene} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+      {media ? (
+        <>
+          {type === 'video' ? <VideoBg uri={uri} /> : <ImageBg uri={uri} />}
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? `rgba(0,0,0,${dim})` : `rgba(255,255,255,${dim})` }]} />
+        </>
+      ) : null}
+      {still ? null : <FallingSnow />}
+    </View>
   );
 }

@@ -27,6 +27,12 @@ import { HEADER_GAP, HEADER_H, TabHeader } from '../components/TabHeader';
 import { Bone, Pulse } from '../components/Skeleton';
 import { log } from '../data/applog';
 import { useDockCollapse } from '../components/dockCollapse';
+import Svg, { Path, Rect, Text as SvgText } from 'react-native-svg';
+import { SnowLayer } from '../components/kit/ToonSnow';
+
+// 22/12 (Tyson): Live is closed in every style while the listening rooms are rebuilt. The tab shows a "closed" sign
+// and loads nothing; set to false to bring the lobby back
+export const LIVE_CLOSED = true;
 
 const PAD = 16;
 const GAP = 14;
@@ -62,6 +68,7 @@ export function LiveTabScreen() {
     }
   }, []);
   useEffect(() => {
+    if (LIVE_CLOSED) return;
     load();
     getFollowingIds(300).then((ids) => setFollowing(new Set(ids))).catch(() => {});
   }, [load]);
@@ -140,6 +147,18 @@ export function LiveTabScreen() {
     </Tap>
   );
 
+  if (LIVE_CLOSED) {
+    return (
+      <View style={{ flex: 1 }}>
+        <View style={[styles.empty, { paddingTop: pad.top + HEADER_GAP + HEADER_H, paddingBottom: pad.bottom + pad.endPadding }]}>
+          <ClosedSign />
+          <Text style={{ color: text, fontSize: 22, fontWeight: '900', textAlign: 'center', marginTop: 40 }}>{t('live.closedTitle')}</Text>
+          <Text style={{ color: textSecondary, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, maxWidth: 300 }}>{t('live.closedMsg')}</Text>
+        </View>
+        <TabHeader top={pad.top + HEADER_GAP} title={t('tab.live')} y={scrollY} />
+      </View>
+    );
+  }
   const empty = rooms !== null && list.length === 0;
   return (
     <View style={{ flex: 1 }}>
@@ -197,6 +216,21 @@ export function LiveTabScreen() {
         )}
       </Animated.ScrollView>
       <TabHeader top={pad.top + HEADER_GAP} title={t('tab.live')} right={headerRight} y={scrollY} />
+    </View>
+  );
+}
+
+// The wooden "CLOSED" sign (Tyson approved the cartoon mock 22/12: no ropes; in Cartoon the card snow lies on it)
+function ClosedSign() {
+  return (
+    <View style={{ width: 240, height: 126 }}>
+      <Svg width={240} height={126} viewBox="0 0 240 126">
+        <Rect x={0} y={6} width={240} height={120} rx={22} fill="#A86D3F" />
+        <Rect x={0} y={0} width={240} height={120} rx={22} fill="#C9874F" />
+        <Path d="M16 34h208M16 66h208M16 98h208" stroke="#B97A45" strokeWidth={3} strokeLinecap="round" />
+        <SvgText x={120} y={78} textAnchor="middle" fontSize={44} fontWeight="900" fill="#FFF6E6">CLOSED</SvgText>
+      </Svg>
+      <SnowLayer depth={1.4} />
     </View>
   );
 }

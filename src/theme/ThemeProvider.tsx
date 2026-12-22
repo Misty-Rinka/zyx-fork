@@ -11,7 +11,7 @@ import { AmbientPresetId, PRESETS, ThemePresetId } from './presets';
 import { CoverTint, useCoverTint } from './coverTint';
 import { smokePalette, SMOKE_TONES, type SmokeTone } from './smokeTones';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_ORDER, POP_THEMES, popSystemTheme, setPopMode, shapeMode, type PopSettings } from './pop';
-import { isSkin, setSkinMode, skinPalette } from './skin';
+import { isSkin, setSkinMode, skinPalette, TOON_BANDS, toonDark, toonSeed } from './skin';
 import { fontEpoch } from './fonts';
 import { log as appLog } from '../data/applog';
 import { setAutoLensHandler, setAutoLensState } from '../components/glass/autoLens';
@@ -53,8 +53,11 @@ function derive(t: Theme): Theme {
   // palette from the button colour picked in Appearance (green when a cover theme has no fixed colour)
   if (isSkin(t.style)) {
     const seed = ACCENTS[isAccentId(t.material?.accent) ? t.material.accent : 'green'].dark.accent;
-    const skin = skinPalette(t.style, t.style === 'dot' ? t.dot?.dark === true : t.material?.dark === true, seed);
-    return { ...t, preset, colors: skin.colors, background: { ...t.background, color: skin.colors.bg } };
+    const skin = t.style === 'cartoon' ? skinPalette('cartoon', toonDark(t.cartoon), toonSeed(t.cartoon)) : skinPalette(t.style, t.style === 'dot' ? t.dot?.dark === true : t.material?.dark === true, seed);
+    // Cartoon on a colour band: the page colour is the band's (light or dark)
+    const band = t.style === 'cartoon' && t.cartoon?.bg === 'palette' ? TOON_BANDS[t.cartoon.tone ?? 2]?.[toonDark(t.cartoon) ? 1 : 0] : undefined;
+    const colors = band ? { ...skin.colors, bg: band } : skin.colors;
+    return { ...t, preset, colors, background: { ...t.background, color: colors.bg } };
   }
   const media = t.background.type !== 'preset' && !!t.background.uri;
   // Button colour picked in Appearance (not for the cover themes: their accent comes from the cover)
@@ -169,6 +172,7 @@ function sanitize(t: Theme): Theme {
     style: t.style === 'pop' || isSkin(t.style) ? t.style : 'glass',
     pop: sanitizePop(t.pop),
     dot: { dark: t.dot?.dark === true },
+    cartoon: { bg: (['plain', 'ice', 'night', 'palette', 'image', 'video'] as const).includes(t.cartoon?.bg as never) ? t.cartoon!.bg : 'plain', dark: t.cartoon?.dark === true, tone: typeof t.cartoon?.tone === 'number' ? clampN(t.cartoon.tone, 0, 5, 2) : 2, accent: typeof t.cartoon?.accent === 'string' ? t.cartoon.accent : 'purple' },
     material: { dark: t.material?.dark === true, accent: isAccentId(t.material?.accent) ? t.material.accent : 'green' },
     glass: {
       blur: clampN(t.glass.blur, 0, 100, d.glass.blur),
@@ -207,7 +211,7 @@ function sanitize(t: Theme): Theme {
     },
     player: {
       lyricLook: (['glow', 'karaoke', 'bounce', 'space'] as const).includes(t.player.lyricLook) ? t.player.lyricLook : 'glow',
-      look: t.player.look === 'vinyl' || t.player.look === 'halo' || t.player.look === 'beach' ? t.player.look : 'classic',
+      look: t.player.look === 'vinyl' || t.player.look === 'halo' || t.player.look === 'beach' || t.player.look === 'fireplace' ? t.player.look : 'classic',
       haloBg: (['album', 'dot', 'material', 'pop', 'black', 'white'] as const).includes(t.player.haloBg as never) ? t.player.haloBg : 'album',
     },
     library: {
@@ -257,6 +261,7 @@ interface ThemeContextValue {
   setStyle: (s: Theme['style']) => void; // Glass or Pop
   setPop: (patch: Partial<PopSettings>) => void; // Pop theme / look options
   setDotDark: (dark: boolean) => void; // Dot: light or dark
+  setCartoon: (patch: Partial<NonNullable<Theme['cartoon']>>) => void; // Cartoon: background, light / dark, band, accent
   setMaterial: (patch: Partial<Theme['material']>) => void; // Material: light / dark, seed colour
   setAmbient: (preset: AmbientPresetId, on: boolean) => void;
   setMeteorLevel: (level: number) => void;
@@ -391,7 +396,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setPopMode(theme.style === 'pop', theme.colors, theme.pop);
     if (isSkin(theme.style)) {
       const dark = !isLightBg(theme.colors.bg);
-      setSkinMode(theme.style, dark, skinPalette(theme.style, dark, ACCENTS[theme.material.accent].dark.accent).look);
+      setSkinMode(theme.style, dark, skinPalette(theme.style, dark, theme.style === 'cartoon' ? toonSeed(theme.cartoon) : ACCENTS[theme.material.accent].dark.accent).look);
     } else setSkinMode(null, false, null);
     if (styleSeen.current !== theme.style) {
       styleSeen.current = theme.style;
@@ -439,6 +444,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         appLog('ui', `material → ${JSON.stringify(patch)}`);
         setThemeState((t) => derive({ ...t, material: { ...t.material, ...patch } }));
       },
+      setCartoon: (patch) => {
+        appLog('ui', `cartoon → ${JSON.stringify(patch)}`);
+        setThemeState((t) => derive({ ...t, cartoon: { bg: 'plain', ...t.cartoon, ...patch } }));
+      },
       setDotDark: (dark) => {
         appLog('ui', `dot → ${dark ? 'dark' : 'light'}`);
         setThemeState((t) => derive({ ...t, dot: { dark } }));
@@ -449,7 +458,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       },
       setStyle: (style) => {
         appLog('ui', `style → ${style}`);
-        setThemeState((t) => derive({ ...t, style }));
+        // Cartoon is the Christmas style: switching to it opens the songs in the fireplace room (Lab, upright)
+        setThemeState((t) => derive({ ...t, style, player: style === 'cartoon' && t.style !== 'cartoon' ? { ...t.player, look: 'fireplace' } : t.player }));
       },
       setAmbient: (preset, on) =>
         setThemeState((t) => ({ ...t, effects: { ...t.effects, ambient: { ...t.effects.ambient, [preset]: on } } })),

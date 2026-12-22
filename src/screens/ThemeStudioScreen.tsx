@@ -33,6 +33,9 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 // an older build does not have it, so the menu entry only shows where the module exists
 const hasFiles = !!requireOptionalNativeModule('ExpoDocumentPicker');
 import { Image } from 'react-native';
+import { TOON_ACCENTS, TOON_BANDS, type ToonAccent } from '../theme/skin';
+import { SnowLayer } from '../components/kit/ToonSnow';
+import type { CartoonBg } from '../theme/types';
 
 const PAD = 16;
 
@@ -123,7 +126,7 @@ function MediaTile({ kind, selected, size, uri, busy, onPress }: { kind: 'image'
 const NEON_COLORS = ['', '#7EF0FF', '#FF5FD2', '#B78CFF', '#6CFF9E', '#FFD15C', '#FF8A3D', '#FF4D6D'];
 
 export function ThemeStudioScreen() {
-  const { theme, setDotDark, setMaterial, setAccent, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setGlassCardLook, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
+  const { theme, setCartoon, setDotDark, setMaterial, setAccent, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setGlassCardLook, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
   const { changePreset } = useThemeTransition();
   const scheme = useColorScheme();
   const t = useT();
@@ -173,6 +176,7 @@ export function ThemeStudioScreen() {
       const uri = await copyIntoApp(res.assets[0].uri, 'background', kind);
       const old = bg.uri;
       setBackground({ type: kind, uri });
+      if (theme.style === 'cartoon') setCartoon({ bg: kind });
       if (old && old !== uri) deleteAppFile(old);
     } catch (e) {
       console.warn('[studio] pick', e);
@@ -201,6 +205,8 @@ export function ThemeStudioScreen() {
 
         {theme.style === 'pop' ? (
           <PopPane />
+        ) : theme.style === 'cartoon' ? (
+          <CartoonPane onMedia={setMediaMenu} picking={picking} />
         ) : theme.style === 'dot' ? (
           // Dot has its own light / dark and nothing else to pick: no background, no glass, one red accent
           <View style={{ marginTop: 18 }}>
@@ -505,13 +511,106 @@ function ToneChip({ tone, label, on, ring, text, dim, onPress }: { tone: SmokeTo
   );
 }
 
+// Cartoon side (22/12): the background (light, dark, Fable's ice and night snow, a colour band, your photo or video),
+// light / dark for the scenes and bands, and the button colour. Each tile is a cartoon card with snow on it
+const TOON_SCENE_THUMBS = {
+  ice: [require('../../assets/cartoon/bg-ice-light.jpg'), require('../../assets/cartoon/bg-ice-dark.jpg')],
+  night: [require('../../assets/cartoon/bg-night-light.jpg'), require('../../assets/cartoon/bg-night-dark.jpg')],
+} as const;
+function ToonMini({ dark, bg }: { dark: boolean; bg?: string }) {
+  const card = dark ? '#2D3558' : '#FFFFFF';
+  const lip = dark ? '#161B33' : '#C3CFE0';
+  const line = dark ? '#4A5480' : '#C9D3E3';
+  const box = (w: number | `${number}%`, c: string) => (
+    <View style={{ width: w, height: 30, borderRadius: 9, backgroundColor: card, boxShadow: `0px 3px 0px ${lip}`, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, gap: 6 }}>
+      <View style={{ width: 16, height: 16, borderRadius: 4, backgroundColor: c }} />
+      <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: line }} />
+    </View>
+  );
+  return (
+    <View style={{ flex: 1, padding: 10, gap: 8, backgroundColor: bg ?? (dark ? '#1D2440' : '#E2EFFB') }}>
+      <View style={{ width: '40%', height: 6, borderRadius: 3, backgroundColor: line }} />
+      {box('100%', '#8F7BF2')}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>{box('100%', '#FF9A3D')}</View>
+        <View style={{ flex: 1 }}>{box('100%', '#2FB37F')}</View>
+      </View>
+    </View>
+  );
+}
+function CartoonPane({ onMedia, picking }: { onMedia: (k: 'image' | 'video') => void; picking: BackgroundType | null }) {
+  const { theme, setCartoon, setBackground } = useTheme();
+  const t = useT();
+  const { width } = useScreenSize();
+  const c = theme.cartoon ?? { bg: 'plain' as CartoonBg, dark: false, tone: 2, accent: 'purple' };
+  const dark = c.dark === true;
+  const { text, textSecondary } = theme.colors;
+  const tileW = Math.floor((Math.min(width, 520) - PAD * 2 - 16) / 2);
+  const plainBg = (patch: Partial<NonNullable<typeof theme.cartoon>>) => {
+    if (theme.background.type !== 'preset') setBackground({ type: 'preset' });
+    setCartoon(patch);
+  };
+  const tile = (key: string, label: string, on: boolean, onPress: () => void, inner: React.ReactNode) => (
+    <Tap key={key} kind="button" radius={22} haptic="select" onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={label}
+      style={{ width: tileW, padding: 8, paddingBottom: 14, borderRadius: 22, backgroundColor: theme.colors.card, boxShadow: on ? `0px 6px 0px ${theme.colors.accent}, 0px 0px 0px 3px ${theme.colors.accent}` : skinShadow(dark) }}>
+      <View style={{ height: 104, borderRadius: 16, overflow: 'hidden', backgroundColor: dark ? '#232A4A' : '#EEF3FA', alignItems: 'center', justifyContent: 'center' }}>{inner}</View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingHorizontal: 6 }}>
+        <Text style={{ color: text, fontSize: 16, fontWeight: '900' }}>{label}</Text>
+        {on ? <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: theme.colors.accent, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="checkmark" size={15} color="#FFFFFF" /></View> : null}
+      </View>
+      <SnowLayer />
+    </Tap>
+  );
+  const band = TOON_BANDS[c.tone ?? 2] ?? TOON_BANDS[2];
+  return (
+    <View style={{ marginTop: 22 }}>
+      <Text style={[styles.section, { color: text }]}>{t('studio.toon.bg')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, rowGap: 28, marginTop: 18 }}>
+        {tile('light', t('studio.toon.light'), c.bg === 'plain' && !dark, () => plainBg({ bg: 'plain', dark: false }), <ToonMini dark={false} />)}
+        {tile('dark', t('studio.toon.dark'), c.bg === 'plain' && dark, () => plainBg({ bg: 'plain', dark: true }), <ToonMini dark />)}
+        {tile('ice', t('studio.toon.ice'), c.bg === 'ice', () => plainBg({ bg: 'ice' }), <Image source={TOON_SCENE_THUMBS.ice[dark ? 1 : 0]} resizeMode="cover" style={StyleSheet.absoluteFill} />)}
+        {tile('night', t('studio.toon.night'), c.bg === 'night', () => plainBg({ bg: 'night' }), <Image source={TOON_SCENE_THUMBS.night[dark ? 1 : 0]} resizeMode="cover" style={StyleSheet.absoluteFill} />)}
+        {tile('palette', t('studio.toon.palette'), c.bg === 'palette', () => plainBg({ bg: 'palette' }), <ToonMini dark={dark} bg={band[dark ? 1 : 0]} />)}
+        {tile('photo', t('studio.toon.photo'), c.bg === 'image', () => onMedia('image'), picking === 'image' ? <ActivityIndicator color={textSecondary} /> : <Ionicons name="image-outline" size={34} color={textSecondary} />)}
+        {tile('video', t('studio.toon.video'), c.bg === 'video', () => onMedia('video'), picking === 'video' ? <ActivityIndicator color={textSecondary} /> : <Ionicons name="videocam-outline" size={34} color={textSecondary} />)}
+      </View>
+      {c.bg !== 'plain' ? (
+        <View style={{ marginTop: 24 }}>
+          <Row title={t('studio.toon.dark')} right={<Toggle value={dark} onChange={(d) => setCartoon({ dark: d })} />} />
+        </View>
+      ) : null}
+      {c.bg === 'palette' ? (
+        <>
+          <Text style={[styles.section, { color: text }]}>{t('studio.toon.band')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 }}>
+            {TOON_BANDS.map((b, i) => (
+              <Tap key={i} kind="button" radius={22} haptic="select" onPress={() => setCartoon({ tone: i })} accessibilityRole="radio" accessibilityState={{ selected: c.tone === i }} style={[styles.accentDot, { borderColor: c.tone === i ? text : 'transparent' }]}>
+                <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: b[dark ? 1 : 0], boxShadow: '0px 3px 0px rgba(0,0,0,0.15)' }} />
+              </Tap>
+            ))}
+          </View>
+        </>
+      ) : null}
+      <Text style={[styles.section, { color: text, marginTop: 28 }]}>{t('studio.accent')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 }}>
+        {(Object.keys(TOON_ACCENTS) as ToonAccent[]).map((id) => (
+          <Tap key={id} kind="button" radius={22} haptic="select" onPress={() => setCartoon({ accent: id })} accessibilityRole="radio" accessibilityState={{ selected: c.accent === id }} accessibilityLabel={t(`studio.accent.${id}`)} style={[styles.accentDot, { borderColor: c.accent === id ? TOON_ACCENTS[id] : 'transparent' }]}>
+            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: TOON_ACCENTS[id], boxShadow: '0px 3px 0px rgba(0,0,0,0.18)' }} />
+          </Tap>
+        ))}
+      </View>
+    </View>
+  );
+}
+const skinShadow = (dark: boolean) => `0px 6px 0px ${dark ? '#161B33' : 'rgba(60,70,100,0.18)'}`;
+
 // Default / Pop switch at the top of Theme Studio
 function KindSwitch() {
   const { theme, setStyle } = useTheme();
   const t = useT();
   const pop = theme.style === 'pop';
   const { accent, onAccent, text, textSecondary, border } = theme.colors;
-  const item = (kind: 'glass' | 'pop' | 'dot' | 'material', label: string) => {
+  const item = (kind: 'glass' | 'pop' | 'dot' | 'material' | 'cartoon', label: string) => {
     const on = theme.style === kind;
     return (
       <Tap
@@ -526,7 +625,7 @@ function KindSwitch() {
           on && pop && { borderWidth: 2, borderColor: border },
         ]}
       >
-        <Text style={{ color: on ? onAccent : text, fontWeight: '900', fontSize: 15 }}>{label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: on ? onAccent : text, fontWeight: '900', fontSize: 14 }}>{label}</Text>
       </Tap>
     );
   };
@@ -538,9 +637,10 @@ function KindSwitch() {
         {item('pop', t('studio.kind.pop'))}
         {item('dot', 'Dot')}
         {item('material', 'Material')}
+        {item('cartoon', 'Cartoon')}
       </View>
       <Text style={{ color: textSecondary, fontSize: 13, marginTop: 8, marginHorizontal: 2, lineHeight: 18 }}>
-        {t(pop ? 'studio.kindHint.pop' : 'studio.kindHint.default')}
+        {t(pop ? 'studio.kindHint.pop' : theme.style === 'cartoon' ? 'studio.kindHint.cartoon' : 'studio.kindHint.default')}
       </Text>
     </>
   );

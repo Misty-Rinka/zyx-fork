@@ -6,8 +6,10 @@ import type { Palette } from './presets';
 //   Dot       monochrome, one red accent; depth from raised (light top edge + soft shadow) and recessed (inner shadow) surfaces
 //   Material  tonal surfaces generated from the user's button colour with Google's colour algorithm (Material 3)
 // Like Pop, the look is kept in a plain object for the fills and shadow helpers that are not components.
-export type SkinId = 'dot' | 'material';
-export const isSkin = (s: string | undefined): s is SkinId => s === 'dot' || s === 'material';
+// Cartoon (22/12): chunky white cards with a thick bottom edge, snow lying on their tops, Nunito, snow falling behind
+export type SkinId = 'dot' | 'material' | 'cartoon';
+export const isSkin = (s: string | undefined): s is SkinId => s === 'dot' || s === 'material' || s === 'cartoon';
+export const isToon = () => skinMode.id === 'cartoon';
 
 export interface SkinLook {
   up: string; // raised surface: cards, buttons, rows
@@ -143,9 +145,45 @@ function material(seed: string, dark: boolean) {
   return out;
 }
 
+const shadeHex = (c: string, k: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k)).toString(16).padStart(2, '0')).join('');
+// Cartoon: light cards on a pale snow sky, or slate cards on a night sky. The accent is the colour picked in Appearance
+function cartoon(dark: boolean, accent: string): { colors: Palette; look: SkinLook } {
+  const edge = shadeHex(accent, 0.2);
+  const colors: Palette = dark
+    ? { bg: '#1D2440', surface: '#2D3558', card: '#2D3558', text: '#F3F0FF', textSecondary: '#A7AECB', accent, accentText: accent, onAccent: '#FFFFFF', border: '#3A4268', skeleton: 'rgba(255,255,255,0.08)', glass: '#2D3558', glassRgb: '45,53,88', glassTint: 'dark', statusBar: 'light-content', switchOff: '#3A4268' }
+    : { bg: '#E2EFFB', surface: '#FFFFFF', card: '#FFFFFF', text: '#3B3440', textSecondary: '#7D8396', accent, accentText: accent, onAccent: '#FFFFFF', border: '#E3E8F2', skeleton: 'rgba(59,52,64,0.08)', glass: '#FFFFFF', glassRgb: '255,255,255', glassTint: 'light', statusBar: 'dark-content', switchOff: '#DFE5EF' };
+  const lip = dark ? '#161B33' : 'rgba(60,70,100,0.18)';
+  const look: SkinLook = {
+    up: colors.card,
+    upShadow: `0px 6px 0px ${lip}`,
+    dn: dark ? '#232A4A' : '#EEF3FA',
+    dnShadow: dark ? 'inset 0px 3px 0px rgba(0,0,0,0.25)' : 'inset 0px 3px 0px rgba(60,70,100,0.08)',
+    float: colors.card,
+    floatShadow: `0px 6px 0px ${lip}`,
+    onImage: 'rgba(0,0,0,0.4)',
+    panelDark: '#26305A',
+    tint: colors.card,
+    tonal: colors.card,
+    knob: '#FFFFFF',
+    knobShadow: '0px 3px 0px rgba(60,70,100,0.22)',
+    well: accent,
+    wellShadow: `0px 5px 0px ${edge}`,
+  };
+  return { colors, look };
+}
+// Cartoon's own bright button colours (the row of dots in Appearance)
+export const TOON_ACCENTS = { green: '#2FB37F', blue: '#3FA9FF', purple: '#8F7BF2', pink: '#FF5D8F', red: '#FF5A4E', orange: '#FF9A3D' } as const;
+export type ToonAccent = keyof typeof TOON_ACCENTS;
+export const toonSeed = (c?: { accent?: string }) => TOON_ACCENTS[(c?.accent ?? 'purple') as ToonAccent] ?? TOON_ACCENTS.purple;
+export const toonDark = (c?: { dark?: boolean }) => c?.dark === true;
+// The colour bands of the 'palette' background, [light, dark] (Fable's cartoon mock, 21/12)
+export const TOON_BANDS: [string, string][] = [['#FFF8EC', '#2B2620'], ['#FFEEF2', '#3A1F2B'], ['#E2EFFB', '#1C2740'], ['#E4F6EC', '#1D4638'], ['#F0EBFC', '#2A2148'], ['#FFF5D6', '#3A3018']];
+export const toonEdge = (accent: string) => shadeHex(accent, 0.2);
+
 // The palette of a flat style. dark: taken from the Glass theme the user has (a light theme gives the light version).
 // seed: the button colour picked in Appearance (Material only)
 export function skinPalette(id: SkinId, dark: boolean, seed: string): { colors: Palette; look: SkinLook } {
+  if (id === 'cartoon') return cartoon(dark, seed);
   if (id === 'dot') return dark ? { colors: DOT_DARK, look: DOT_LOOK_DARK } : { colors: DOT_LIGHT, look: DOT_LOOK_LIGHT };
   return material(seed, dark);
 }

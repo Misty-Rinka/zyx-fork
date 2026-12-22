@@ -47,6 +47,9 @@ export function loadFonts() {
     'ZyxMat-Regular': require('../../assets/fonts/ZyxMat-Regular.ttf'),
     'ZyxMat-Medium': require('../../assets/fonts/ZyxMat-Medium.ttf'),
     'ZyxMat-Bold': require('../../assets/fonts/ZyxMat-Bold.ttf'),
+    // Cartoon (22/12): Nunito (SIL OFL 1.1, licence in assets/fonts/OFL-Nunito.txt) at weights 700 and 900
+    'ZyxToon-Bold': require('../../assets/fonts/ZyxToon-Bold.ttf'),
+    'ZyxToon-Black': require('../../assets/fonts/ZyxToon-Black.ttf'),
   })
     .then(() => {
       ready = true;

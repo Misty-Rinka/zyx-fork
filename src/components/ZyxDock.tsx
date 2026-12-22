@@ -1,3 +1,4 @@
+import { SnowLayer } from './kit/ToonSnow';
 // 11/12 (Tyson): the bar is redrawn after the Dot / Material mocks — a pill that holds every tab, Search included (the
 // small Search bar above it is gone). The chosen tab opens out: a filled pill with the tab's name sliding out beside
 // its glyph, the other tabs move aside. Only transforms and opacity change (nothing is resized), the bubble stays.
@@ -173,11 +174,12 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
                 label={t(LABELS[id])}
                 id={id}
                 color={text}
-                onColor={skinMode.id === 'material' ? theme.colors.onAccent : accentText}
+                onColor={skinMode.id === 'material' || skinMode.id === 'cartoon' ? theme.colors.onAccent : accentText}
                 onPress={() => onChange(id)}
               />
             ))}
           </View>
+          <SnowLayer />
         </Animated.View>
 
         {/* mini player: a pill above the bar. Tap opens the player (it grows out of the pill), the buttons play / skip */}
@@ -206,13 +208,14 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
                   {track.artist}
                 </Text>
               </View>
-              <Tap kind="button" radius={19} haptic="light" onPress={togglePlay} hitSlop={8} accessibilityLabel={t(isPlaying ? 'player.pause' : 'home.play')} style={[styles.miniBtn, skinMode.id ? { backgroundColor: theme.colors.accent, borderRadius: skinMode.id === 'material' ? 13 : 19 } : null]}>
+              <Tap kind="button" radius={19} haptic="light" onPress={togglePlay} hitSlop={8} accessibilityLabel={t(isPlaying ? 'player.pause' : 'home.play')} style={[styles.miniBtn, skinMode.id ? { backgroundColor: theme.colors.accent, borderRadius: skinMode.id === 'material' || skinMode.id === 'cartoon' ? 13 : 19 } : null]}>
                 <PlayPauseGlyph playing={isPlaying} size={skinMode.id ? 18 : 22} color={skinMode.id ? theme.colors.onAccent : text} />
               </Tap>
               <Tap kind="button" radius={19} haptic="light" onPress={next} hitSlop={8} accessibilityLabel={t('player.next')} style={styles.miniBtn}>
                 <SkipGlyph dir="forward" size={26} color={text} />
               </Tap>
             </Pressable>
+            <SnowLayer />
           </Animated.View>
         )}
       </View>

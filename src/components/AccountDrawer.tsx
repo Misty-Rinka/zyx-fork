@@ -100,7 +100,7 @@ export function DrawerPush({ children }: { children: React.ReactNode }) {
     return () => void pushSubs.delete(setOn);
   }, []);
   const dark = theme.colors.glassTint === 'dark';
-  const flat = theme.style === 'dot' || theme.style === 'material' || theme.style === 'pop';
+  const flat = theme.style === 'dot' || theme.style === 'material' || theme.style === 'cartoon' || theme.style === 'pop';
   const moved = useAnimatedStyle(() => {
     const d = drawerShift.get();
     const r = interpolate(d, [0, 40], [0, 34], 'clamp');

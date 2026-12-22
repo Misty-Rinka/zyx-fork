@@ -11,6 +11,8 @@ import { Text } from './T';
 import { hapticSnap } from './haptics';
 import { useDbVersion, wrapReady } from '../data/db';
 import { openWrap, wrapYear, FOIL } from '../screens/WrapScreen';
+import { skinMode } from '../theme/skin';
+import { SnowLayer } from './kit/ToonSnow';
 
 const H = 54;
 const INK = '#16131F';
@@ -65,6 +67,35 @@ export function WrapPill({ compact }: { compact?: boolean }) {
     hapticSnap();
     ref.current?.measureInWindow((x, y, width, height) => openWrap({ x: x + width / 2, y: y + height / 2 }));
   };
+  // Cartoon (22/12, Tyson's approved mock): a night-blue block with a few stars, a yellow sparkle tile and snow on top
+  if (skinMode.id === 'cartoon') {
+    return (
+      <Animated.View style={[{ marginBottom: 30, marginTop: 8 }, pressStyle]}>
+        <Pressable
+          ref={ref}
+          accessibilityRole="button"
+          accessibilityLabel={`Wrap ${year}`}
+          onPressIn={() => (press.value = withTiming(1, { duration: 110 }))}
+          onPressOut={() => (press.value = withTiming(0, { duration: 160 }))}
+          onPress={open}
+          style={toon.bar}
+        >
+          {TOON_STARS.map(([x, y, r], i) => (
+            <View key={i} pointerEvents="none" style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: 'rgba(255,255,255,0.85)' }} />
+          ))}
+          <View style={toon.tile}>
+            <Ionicons name="sparkles" size={24} color="#7A4C00" />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={toon.title}>Wrap {year}</Text>
+            {compact ? null : <Text numberOfLines={1} style={toon.sub}>Your year is ready</Text>}
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#C9D0EE" />
+          <SnowLayer depth={1.5} />
+        </Pressable>
+      </Animated.View>
+    );
+  }
   return (
     <Animated.View style={[styles.wrap, pressStyle]}>
       <Pressable
@@ -114,4 +145,12 @@ const styles = StyleSheet.create({
   stars: { flexDirection: 'row', alignItems: 'center' },
   title: { color: INK, fontSize: 19, fontWeight: '800' },
   sub: { flex: 1, color: INK, opacity: 0.72, fontSize: 15, fontWeight: '600' },
+});
+
+const TOON_STARS: [number, number, number][] = [[18, 30, 1.5], [62, 70, 1.2], [80, 25, 1.5], [44, 22, 1], [90, 72, 1]];
+const toon = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 18, paddingHorizontal: 16, borderRadius: 22, borderCurve: 'circular', backgroundColor: '#26305A', boxShadow: '0px 7px 0px #151A36' },
+  tile: { width: 48, height: 48, borderRadius: 15, backgroundColor: '#FFD23F', boxShadow: '0px 4px 0px #D9A21B', alignItems: 'center', justifyContent: 'center' },
+  title: { color: '#FFFFFF', fontSize: 20, fontWeight: '900' },
+  sub: { color: '#C9D0EE', fontSize: 14, fontWeight: '700' },
 });

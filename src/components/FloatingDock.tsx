@@ -1,3 +1,4 @@
+import { SnowLayer } from './kit/ToonSnow';
 import React, { useEffect, useRef, useMemo } from 'react';
 import { TabIcon } from './TabIcon';
 import { amEndPadding } from './AppleDock';
@@ -270,6 +271,7 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
               );
             })}
           </Pressable>
+          <SnowLayer />
         </RAnimated.View>
         </GestureDetector>
         </Animated.View>

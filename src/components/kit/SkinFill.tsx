@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { skinMode } from '../../theme/skin';
+import { SnowCap } from './ToonSnow';
 
 export type SkinKind = 'up' | 'dn' | 'float';
 // panelDark: a whole sheet that is dark in every theme — a solid dark surface
@@ -17,19 +18,29 @@ export function SkinFill({ radius, kind = 'up', dark, panelDark }: { radius: num
   // rows keep the plain container colour. The fill cannot know what it is used for, so it looks at its own size once
   const [round, setRound] = useState(false);
   const watch = skinMode.id === 'material' && kind === 'up' && !dark && !panelDark && radius >= 14 && radius <= 32;
+  // Cartoon: a raised card (not a small button, not a field) gets a cap of snow along its top edge. It is drawn here,
+  // under the card's content; the dock, mini player and pill switches lay theirs on top themselves (SnowLayer)
+  const toon = skinMode.id === 'cartoon' && kind === 'up' && !dark && !panelDark;
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   return (
     <View
       pointerEvents="none"
       onLayout={
-        watch
+        watch || toon
           ? (e) => {
               const { width, height } = e.nativeEvent.layout;
+              if (toon) {
+                if (!size || Math.abs(size.w - width) > 1 || Math.abs(size.h - height) > 1) setSize({ w: width, h: height });
+                return;
+              }
               const is = Math.abs(width - height) < 2 && Math.abs(height - radius * 2) < 3;
               if (is !== round) setRound(is);
             }
           : undefined
       }
       style={[StyleSheet.absoluteFill, { borderRadius: radius, borderCurve: 'circular', backgroundColor: round && watch ? l.tonal : backgroundColor, boxShadow }]}
-    />
+    >
+      {toon && size && size.w >= 70 && size.h >= 56 ? <SnowCap width={size.w} depth={size.h > 160 ? 1.2 : 1} /> : null}
+    </View>
   );
 }

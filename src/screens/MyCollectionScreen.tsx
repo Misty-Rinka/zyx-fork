@@ -1,3 +1,4 @@
+import { skinMode, toonEdge } from '../theme/skin';
 // My Collection (10/12/2026, Tyson's idea and approved HTML prototype): a globe that fills the screen, covered in cards
 // for favourite songs and playlists. "+" opens the Library sheet: a tap on a playlist shows its songs to pick from,
 // holding a playlist puts the whole playlist on the globe as one card with a "Playlist" tag. A tap on an empty card adds
@@ -31,6 +32,8 @@ import { hapticPress, hapticSnap, hapticTick } from '../components/haptics';
 import { showToast } from '../components/toastBridge';
 
 const INK = '#FFFFFF';
+// Cartoon (22/12): the globe keeps its own dark look; only the three header buttons become chunky cartoon buttons
+const toonBtn = StyleSheet.create({ white: { backgroundColor: '#FFFFFF', borderWidth: 0, height: 46, minWidth: 46, borderRadius: 15, boxShadow: '0px 5px 0px rgba(60,70,100,0.35)' } });
 const SOFT = 'rgba(255,255,255,0.62)';
 const GLASS = 'rgba(40,36,56,0.72)';
 
@@ -56,6 +59,7 @@ export function MyCollectionScreen() {
   const bleedR = landscape ? insets.right + landDockStrip(lookTheme.dock.mode) + lookTheme.dock.style.margin * 2 : 0;
   const { pop: popPage, push } = useNav();
   const goBack = useAnimatedBack() ?? popPage;
+  const toon = skinMode.id === 'cartoon';
   const { playTrack } = usePlayerPick('playTrack');
   const items = useCollection();
   const used = items.filter(Boolean).length;
@@ -202,18 +206,18 @@ export function MyCollectionScreen() {
       <View pointerEvents="none" style={[styles.fadeTop, { height: insets.top + 150 }]} />
 
       <View pointerEvents="box-none" style={[styles.header, { paddingTop: insets.top + 8, marginLeft: bleedL, marginRight: bleedR }]}>
-        <Tap kind="button" radius={20} onPress={goBack} accessibilityLabel={t('common.close')} style={styles.round}>
-          <Ionicons name="chevron-back" size={22} color={INK} />
+        <Tap kind="button" radius={20} onPress={goBack} accessibilityLabel={t('common.close')} style={[styles.round, toon && toonBtn.white]}>
+          <Ionicons name="chevron-back" size={22} color={toon ? '#3B3440' : INK} />
         </Tap>
         <View pointerEvents="none" style={{ flex: 1, marginLeft: 12 }}>
           <Text numberOfLines={1} style={styles.title}>{t('collection.title')}</Text>
           <Text style={styles.count}>{t('collection.count', { n: String(used), max: String(CAPACITY) })}</Text>
         </View>
-        <Tap kind="button" radius={20} onPress={() => { setEditing((v) => !v); setPicked(null); setTarget(null); }} accessibilityLabel={t(editing ? 'collection.done' : 'collection.edit')} style={[styles.pill, editing && { backgroundColor: INK }]}>
-          <Text style={{ color: editing ? '#111111' : INK, fontSize: 15, fontWeight: '600' }}>{t(editing ? 'collection.done' : 'collection.edit')}</Text>
+        <Tap kind="button" radius={20} onPress={() => { setEditing((v) => !v); setPicked(null); setTarget(null); }} accessibilityLabel={t(editing ? 'collection.done' : 'collection.edit')} style={[styles.pill, toon && toonBtn.white, editing && { backgroundColor: INK }]}>
+          <Text style={{ color: editing || toon ? '#111111' : INK, fontSize: 15, fontWeight: '600' }}>{t(editing ? 'collection.done' : 'collection.edit')}</Text>
         </Tap>
-        <Tap kind="button" radius={20} onPress={() => { setTarget(null); setLibOpen(true); }} accessibilityLabel={t('collection.add')} style={[styles.round, { backgroundColor: INK, marginLeft: 8 }]}>
-          <Ionicons name="add" size={26} color="#111111" />
+        <Tap kind="button" radius={20} onPress={() => { setTarget(null); setLibOpen(true); }} accessibilityLabel={t('collection.add')} style={[styles.round, { backgroundColor: INK, marginLeft: 8 }, toon && { ...toonBtn.white, backgroundColor: lookTheme.colors.accent, boxShadow: `0px 5px 0px ${toonEdge(lookTheme.colors.accent)}` }]}>
+          <Ionicons name="add" size={26} color={toon ? '#FFFFFF' : '#111111'} />
         </Tap>
       </View>
 

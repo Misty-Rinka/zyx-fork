@@ -1,3 +1,4 @@
+import { SnowLayer } from './kit/ToonSnow';
 // Dock kiểu Apple Music (Cài đặt → Kiểu dock → Apple Music), dựng theo trang thử "ZYX – Dock kiểu Apple Music":
 //  - thanh tab kính hình viên thuốc + nút Tìm kiếm tròn tách riêng bên phải + mini player dạng viên thuốc nằm trên
 //  - chạm tab: vệt chọn trượt sang (giãn nhẹ rồi co lại)
@@ -54,7 +55,7 @@ function BaseCell({ i, tw, lensX, lensOn, children }: { i: number; tw: number; l
 export function Cell({ id, on, labels, width, height = AM.H, icon }: { id: Tab; on: boolean; labels: boolean; width: number; height?: number; icon?: number }) {
   const { theme } = useTheme();
   const t = useT();
-  const color = on ? (skinMode.id === 'material' ? theme.colors.onAccent : skinMode.id === 'dot' ? theme.colors.text : theme.colors.accentText) : theme.colors.text;
+  const color = on ? (skinMode.id === 'material' || skinMode.id === 'cartoon' ? theme.colors.onAccent : skinMode.id === 'dot' ? theme.colors.text : theme.colors.accentText) : theme.colors.text;
   return (
     <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
       <DockGlyph id={id} size={icon ?? (labels ? 26 : 28)} color={color} />
@@ -367,13 +368,15 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
                   {track.artist}
                 </Text>
               </View>
-              <Tap kind="button" radius={19} haptic="light" onPress={togglePlay} hitSlop={8} accessibilityLabel={t(isPlaying ? 'player.pause' : 'home.play')} style={[styles.miniBtn, skinMode.id ? { backgroundColor: theme.colors.accent, borderRadius: skinMode.id === 'material' ? 13 : 19 } : null]}>
+              <Tap kind="button" radius={19} haptic="light" onPress={togglePlay} hitSlop={8} accessibilityLabel={t(isPlaying ? 'player.pause' : 'home.play')} style={[styles.miniBtn, skinMode.id ? { backgroundColor: theme.colors.accent, borderRadius: skinMode.id === 'material' || skinMode.id === 'cartoon' ? 13 : 19 } : null]}>
                 <PlayPauseGlyph playing={isPlaying} size={skinMode.id ? 18 : 22} color={skinMode.id ? theme.colors.onAccent : theme.colors.text} />
               </Tap>
               <Tap kind="button" radius={19} haptic="light" onPress={next} hitSlop={8} accessibilityLabel={t('player.next')} style={styles.miniBtn}>
                 <SkipGlyph dir="forward" size={26} color={theme.colors.text} />
               </Tap>
               </Pressable>
+              {/* Cartoon: snow lies on the pill, over its buttons */}
+              <SnowLayer />
             </Animated.View>
           ))}
 
@@ -419,6 +422,13 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
               </Animated.View>
             </Animated.View>
           </Animated.View>
+          {/* Cartoon: the snow on the bar and on the round button it becomes, over the tabs */}
+          {skinMode.id === 'cartoon' ? (
+            <>
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transformOrigin: 'left center' }, barFull]}><SnowLayer /></Animated.View>
+              <Animated.View pointerEvents="none" style={[styles.abs, { left: 0, top: 0, width: H, height: H }, barRound]}><SnowLayer /></Animated.View>
+            </>
+          ) : null}
         </Animated.View>
 
         {/* nút tìm kiếm tròn tách riêng */}
@@ -442,8 +452,9 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
                 // no keyboard on arrival (08/12): Search opens on its discover page; tap the field to type
                 void requestSearchFocus;
               }} {...squish(searchPress, 1.12)} style={[StyleSheet.absoluteFill, styles.center]}>
-              <DockGlyph id="search" size={27} color={active === 'search' ? (skinMode.id === 'material' ? theme.colors.onAccent : skinMode.id === 'dot' ? theme.colors.text : theme.colors.accentText) : theme.colors.text} />
+              <DockGlyph id="search" size={27} color={active === 'search' ? (skinMode.id === 'material' || skinMode.id === 'cartoon' ? theme.colors.onAccent : skinMode.id === 'dot' ? theme.colors.text : theme.colors.accentText) : theme.colors.text} />
             </Pressable>
+            <SnowLayer />
           </Animated.View>
           </Animated.View>
         )}

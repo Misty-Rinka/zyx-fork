@@ -87,6 +87,8 @@ interface CellProps {
   noShadow?: boolean;
   id: string;
   fallbackIndex: number;
+  startX: number; // where the row belongs when it is mounted
+  startY: number;
   width: number;
   enabled: boolean;
   accent: string;
@@ -97,11 +99,13 @@ interface CellProps {
   children: React.ReactNode;
 }
 
-function Cell({ id, fallbackIndex, width, enabled, accent, cardColor, noShadow, single, sh, begin, onMeasure, children }: CellProps) {
+function Cell({ id, fallbackIndex, startX, startY, width, enabled, accent, cardColor, noShadow, single, sh, begin, onMeasure, children }: CellProps) {
   const { hypOrder, layout, dragId, activeId, dragX, dragY, scale, lift, animate } = sh;
   const { manual } = useReorderContext();
-  const px = useSharedValue(0);
-  const py = useSharedValue(0);
+  // 23/12 (Tyson, seen at 120 Hz): these started at 0 and the reaction below moved the row a frame or two later, so
+  // every newly mounted row was first drawn on top of the first one and its text looked smeared
+  const px = useSharedValue(startX);
+  const py = useSharedValue(startY);
 
   // Quyết định toạ độ của ô này: bám theo ngón tay nếu đang kéo, ngược lại trượt tới ô đích của nó
   useAnimatedReaction(
@@ -253,11 +257,12 @@ export function Reorderable<T extends { id: string }>({
   );
 
   // Chiều cao container theo thứ tự hiện tại của data (đo xong mới có số đúng)
-  const totalHeight = useMemo(
-    () => computeSlots(ids, heights.current, lastH.current, geom).totalHeight,
+  const slots = useMemo(
+    () => computeSlots(ids, heights.current, lastH.current, geom),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ids, geom, version]
   );
+  const { totalHeight } = slots;
 
   // Đồng bộ khi data hoặc hình học đổi từ bên ngoài (đổi kiểu hiển thị, lọc, A-Z, thả xong...)
   useLayoutEffect(() => {
@@ -403,6 +408,8 @@ export function Reorderable<T extends { id: string }>({
       key={item.id}
       id={item.id}
       fallbackIndex={i}
+      startX={slots.rects[i]?.x ?? 0}
+      startY={slots.rects[i]?.y ?? 0}
       width={cellWidth}
       enabled={enabled}
       accent={liftLook?.border ?? (columns === 1 ? theme.colors.border : theme.colors.accent)}

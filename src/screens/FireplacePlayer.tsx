@@ -129,7 +129,50 @@ function capL(x0: number, x1: number, yc: number, r: number) {
   b.close();
   return b.build();
 }
-const CANDLES = [[84.6, 316, 30], [109, 331.6, 24]] as const; // the two flames on the mantel
+// the two candles on the mantel: the wick's foot x, y, the flame's width and height, the light's radius, a phase of its own
+const CANDLES = [[84.6, 326.4, 11.6, 19.6, 30, 0], [109.1, 340, 9.8, 16.2, 24, 2.7]] as const;
+// A candle flame at time t. It stands on its wick and only its upper part leans: slow breathing, a small quick shiver, and
+// now and then a draught that bends it and makes it duck. `lit` = how bright it is, for its light on the wall
+function candle([x, y, w, h, , p]: (typeof CANDLES)[number], t: number) {
+  'worklet';
+  const draught = Math.pow(Math.max(0, Math.sin(t * 0.53 + p * 1.9)), 8);
+  const lean = 0.9 * Math.sin(t * 1.7 + p) + 0.45 * Math.sin(t * 4.3 + p * 2.1) + draught * (3.2 + 1.1 * Math.sin(t * 11 + p));
+  const tall = 1 + 0.07 * Math.sin(t * 2.3 + p * 1.3) + 0.035 * Math.sin(t * 7.1 + p * 3) - 0.2 * draught;
+  const drop = (kw: number, kh: number, up: number) => {
+    const b = Skia.PathBuilder.Make();
+    const by = y - 1.2 - up, W = (w * kw) / 2, H = h * kh * tall, tx = x + lean * kh, my = by - H * 0.36;
+    b.moveTo(tx, by - H);
+    b.cubicTo(x + lean * 0.45 * kh + W * 0.28, by - H * 0.74, x + W + lean * 0.1, by - H * 0.56, x + W, my);
+    b.cubicTo(x + W, by - H * 0.12, x + W * 0.5, by, x, by);
+    b.cubicTo(x - W * 0.5, by, x - W, by - H * 0.12, x - W, my);
+    b.cubicTo(x - W + lean * 0.1, by - H * 0.56, x + lean * 0.45 * kh - W * 0.28, by - H * 0.74, tx, by - H);
+    b.close();
+    return b.build();
+  };
+  return { rim: drop(1.12, 1.07, -0.4), body: drop(0.94, 0.94, 0), core: drop(0.56, 0.56, 0.7), lit: 0.34 + 0.9 * (tall - 1) + 0.05 * Math.sin(t * 9 + p) };
+}
+function CandleFlame({ of, time }: { of: (typeof CANDLES)[number]; time: SharedValue<number> }) {
+  const [x, y, , h, r] = of;
+  const f = useDerivedValue(() => candle(of, time.value));
+  const rim = useDerivedValue(() => f.value.rim);
+  const body = useDerivedValue(() => f.value.body);
+  const core = useDerivedValue(() => f.value.core);
+  const lit = useDerivedValue(() => f.value.lit);
+  const cy = y - h * 0.5;
+  return (
+    <>
+      <Path path={rim} color="#FF9A2E" />
+      <Path path={body} color="#FFE766" />
+      <Path path={core} color="#FFFBD6" />
+      <Oval x={x - 1.15} y={y - 5} width={2.3} height={5.6} color="#A8420F" />
+      <Group blendMode="screen" opacity={lit}>
+        <Circle cx={x} cy={cy} r={r}>
+          <RadialGradient c={vec(x, cy)} r={r} colors={['rgba(255,211,107,0.9)', 'rgba(255,190,90,0.35)', 'rgba(255,190,90,0)']} positions={[0, 0.4, 1]} />
+        </Circle>
+      </Group>
+    </>
+  );
+}
 const TRACK = { x0: 80, x1: 488, yc: FD * 0.5, r: 30 };
 
 function useNow(active: boolean, duration: number) {
@@ -211,7 +254,6 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
     return b.build();
   });
   const glowOp = useDerivedValue(() => 0.85 + 0.15 * Math.sin(time.value * 6.1) + 0.06 * Math.sin(time.value * 13.7));
-  const candleOp = useDerivedValue(() => 0.32 + 0.14 * Math.sin(time.value * 9 + 84));
   const coverGlow = useAnimatedStyle(() => ({ opacity: 0.08 + 0.05 * Math.sin(time.value * 6.1) }));
 
   // ---- fonts: the hand face for the title and the smoke lyrics, Nunito Black for the artist. Neither has Chinese,
@@ -514,13 +556,9 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
               <RadialGradient c={vec(195, 528.8)} r={380} colors={['rgba(255,179,92,0.4)', 'rgba(255,138,61,0.1)', 'rgba(255,138,61,0)']} positions={[0, 0.5, 1]} />
             </Circle>
           </Group>
-          <Group blendMode="screen" opacity={candleOp}>
-            {CANDLES.map(([x, y, r]) => (
-              <Circle key={x} cx={x} cy={y} r={r}>
-                <RadialGradient c={vec(x, y)} r={r} colors={['rgba(255,211,107,0.9)', 'rgba(255,190,90,0.35)', 'rgba(255,190,90,0)']} positions={[0, 0.4, 1]} />
-              </Circle>
-            ))}
-          </Group>
+          {CANDLES.map((c) => (
+            <CandleFlame key={c[0]} of={c} time={time} />
+          ))}
           {/* the time bar on the hearth: milk white, a cookie as the knob */}
           <Path path={barHalo} color="#7A3418" opacity={0.35} />
           <Path path={barGroove} color="#2E120C" opacity={0.8} />

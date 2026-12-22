@@ -27,7 +27,7 @@ import { SmartImage } from '../components/Cover';
 import { LyricsView } from '../components/LyricsView';
 import { SpaceLyrics } from '../components/SpaceLyrics';
 import { QueueSheet } from '../components/QueueSheet';
-import { CloseZone, usePlayerTransition } from '../components/PlayerTransition';
+import { CloseZone, usePlayerActive } from '../components/PlayerTransition';
 import { useSongMenu } from '../components/useSongMenu';
 import { useActionSheet } from '../components/ActionSheet';
 import { useSoundSheet } from '../components/SoundSheet';
@@ -261,7 +261,7 @@ export function HaloNowPlaying({
   const win = useScreenSize();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
-  const swipe = usePlayerTransition();
+  const active = usePlayerActive();
   const songMenu = useSongMenu();
   const sheet = useActionSheet();
   const pickFx = useSoundSheet();
@@ -277,7 +277,7 @@ export function HaloNowPlaying({
   const isLiked = liked.has(track.id);
   const kind: HaloBg = theme.player.haloBg ?? 'album';
   const [full, setFull] = useState(false);
-  const lyr = useLyrics(track, swipe.active, duration);
+  const lyr = useLyrics(track, active, duration);
   // Space lyrics (test): a starry sky with the words in it replaces the lyric list while the lyrics are full screen.
   // Needs timed lyrics; with reduced motion the normal list stays. The sky is dark, so the screen takes the black
   // background's colours while it shows

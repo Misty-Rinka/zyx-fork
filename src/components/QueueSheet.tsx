@@ -14,7 +14,7 @@ import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withSp
 import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
-import { QueueItem, usePlayerPick } from '../player/PlayerProvider';
+import { QueueItem, usePlayerPickLater } from '../player/PlayerProvider';
 import { Cover } from './Cover';
 import { Reorderable } from './Reorderable';
 import { ReorderableScrollView } from './ReorderableScrollView';
@@ -59,11 +59,16 @@ const SPRING = { damping: 32, stiffness: 210, mass: 1, overshootClamping: true }
 // Tấm được dựng sẵn ngay từ đầu (nằm dưới đáy, ẩn) nên bấm mở là danh sách đã có, không bị hiện khung trống rồi mới hiện bài.
 // inModal: hiện trong cửa sổ riêng (Modal) luôn nằm trên cùng. Dùng ở player ngang: hai trang sách nghiêng 3D không đè lên
 // được nên khỏi phải duỗi phẳng chúng khi mở hàng chờ (ảnh bìa và lời đứng yên)
-export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; onClose: () => void; inModal?: boolean }) {
+type SheetProps = { visible: boolean; onClose: () => void; inModal?: boolean };
+// Closed and still closed: nothing on screen can change, so the player redrawing does not redraw the sheet (23/12)
+export const QueueSheet = React.memo(Sheet, (a, b) => !a.visible && !b.visible && a.inModal === b.inModal);
+function Sheet({ visible, onClose, inModal }: SheetProps) {
   const { theme } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
-  const { queue, index, jumpTo, removeFromQueue, reorderUpNext, autoplay, setAutoplay, radioLoading, loadMoreSuggestions, playNow } = usePlayerPick('queue', 'index', 'jumpTo', 'removeFromQueue', 'reorderUpNext', 'autoplay', 'setAutoplay', 'radioLoading', 'loadMoreSuggestions', 'playNow');
+  // Tấm đang mở (hoặc đang trượt): danh sách chờ chỉ cập nhật khi tấm mở
+  const [glass, setGlass] = useState(visible);
+  const { queue, index, jumpTo, removeFromQueue, reorderUpNext, autoplay, setAutoplay, radioLoading, loadMoreSuggestions, playNow } = usePlayerPickLater(visible || glass, 'queue', 'index', 'jumpTo', 'removeFromQueue', 'reorderUpNext', 'autoplay', 'setAutoplay', 'radioLoading', 'loadMoreSuggestions', 'playNow');
   const accent = theme.colors.accent;
   POP = theme.style === 'pop';
   FG = POP ? theme.colors.text : '#FFFFFF';
@@ -90,11 +95,9 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
     const id = setTimeout(() => setArmed(true), 900);
     return () => clearTimeout(id);
   }, [visible]);
-  // Tấm đang mở (hoặc đang trượt): danh sách chờ chỉ cập nhật khi tấm mở
-  const [glass, setGlass] = useState(visible);
   // Queue › History (20/12): the songs heard, newest on top, read from the play history only while that tab is open
   const [tab, setTab] = useState<'next' | 'history'>('next');
-  const dbVersion = useDbVersion();
+  const dbVersion = useDbVersion(glass && tab === 'history');
   const heard = useMemo<HeardItem[]>(() => (glass && tab === 'history' ? getPlayHistory(HISTORY_MAX + 1) : []), [glass, tab, dbVersion]);
   useEffect(() => {
     if (!visible) setTab('next');

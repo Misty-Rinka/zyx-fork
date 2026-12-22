@@ -28,6 +28,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { NowPlayingScreen } from './src/screens/NowPlayingScreen';
 import { ActionSheetProvider } from './src/components/ActionSheet';
 import { Freeze } from './src/components/Freeze';
+import { setPlayerStage, useAmbientOff, usePlayerUp } from './src/components/playerStage';
 import { GenreScreen } from './src/screens/GenreScreen';
 import { SectionScreen } from './src/screens/SectionScreen';
 import { AudioModeHost } from './src/components/AudioModeSheet';
@@ -364,27 +365,146 @@ function CoverTintSync() {
   return null;
 }
 
+const stageClosed = () => setPlayerStage({ up: false, ambientOff: false });
+const stageOpened = () => setPlayerStage({ ambientOff: true });
+
+// What goes with every performance line of the log. A piece of its own, so the effect behind the player stopping or
+// starting does not redraw the app frame
+function PerfInfo() {
+  const { theme, landscape } = useTheme();
+  const ambientOff = useAmbientOff();
+  // Thông tin kèm theo mỗi dòng "Hiệu năng" trong Nhật ký: theme, hiệu ứng nền, kính, kiểu player, hướng màn hình
+  const glassEngine = useGlassEngine();
+  useEffect(() => {
+    const fx = theme.background.type !== 'preset' ? `background ${theme.background.type}` : (theme.effects.ambient as Record<string, boolean>)[theme.preset] ? 'effects on' : 'effects off';
+    // English since 16/12, and the glass part now says what is really drawn: the material, the look on cards when the
+    // material is Liquid, whether refraction is on, and the test engine (glass/engine.ts)
+    const glass = `glass ${theme.glass.material ?? 'liquid'}${(theme.glass.material ?? 'liquid') === 'liquid' ? `/cards ${theme.glass.cardLook ?? 'ios'}` : ''} (refraction ${theme.glass.lens !== false ? 'on' : 'off'}, engine ${engineName(glassEngine)})`;
+    setPerfInfo(
+      `style ${theme.style} · theme ${theme.preset}${theme.preset === 'smoke' ? `/${theme.effects.smokeTone}` : ''} (${fx}${ambientOff ? ', paused' : ''}) · ${glass} · player ${theme.player.look ?? 'classic'} · ${landscape ? 'landscape' : 'portrait'}`
+    );
+  }, [theme, ambientOff, landscape, glassEngine]);
+  return null;
+}
+
+// The background effect rests while the player covers it
+function RestingAmbient() {
+  return <AmbientEffect paused={useAmbientOff()} />;
+}
+
+// One page of the stack. Memo: the pages do not depend on the app frame, so they are not drawn again each time the tab,
+// the player or another page changes (an open playlist used to be redrawn on every open and close of the player)
+const PageBody = React.memo(function PageBody({ pg }: { pg: Page }) {
+  return (
+    <>
+      {pg.type === 'collection' ? (
+        <CollectionScreen page={pg} />
+      ) : pg.type === 'artist' ? (
+        <ArtistScreen page={pg} />
+      ) : pg.type === 'genre' ? (
+        <GenreScreen page={pg} />
+      ) : pg.type === 'section' ? (
+        <SectionScreen page={pg} />
+      ) : pg.type === 'user' ? (
+        <UserScreen page={pg} />
+      ) : pg.type === 'feed' ? (
+        <FeedScreen />
+      ) : pg.type === 'log' ? (
+        <LogScreen day={pg.day} />
+      ) : pg.type === 'stats' ? (
+        // Your Museum replaces the listening stats page (redesign 07/12); StatsScreen stays in the repo
+        <MuseumScreen />
+      ) : pg.type === 'homeEdit' ? (
+        <HomeEditScreen />
+      ) : pg.type === 'dock' ? (
+        <DockSettingsScreen />
+      ) : pg.type === 'appIcon' ? (
+        <AppIconScreen />
+      ) : pg.type === 'support' ? (
+        <SupportScreen />
+      ) : pg.type === 'notifications' ? (
+        <NotificationsScreen />
+      ) : pg.type === 'alex' ? (
+        <AlexScreen />
+      ) : pg.type === 'editProfile' ? (
+        <EditProfileScreen />
+      ) : pg.type === 'borders' ? (
+        <BordersScreen />
+      ) : pg.type === 'myCollection' ? (
+        <MyCollectionScreen />
+      ) : pg.type === 'goLive' ? (
+        <CreateRoomScreen asPage />
+      ) : pg.type === 'settings' ? (
+        <SettingsScreen asPage />
+      ) : pg.type === 'room' ? (
+        <RoomScreen id={pg.id} />
+      ) : pg.type === 'import' ? (
+        <ImportScreen />
+      ) : pg.type === 'admin' ? (
+        <AdminScreen />
+      ) : pg.type === 'adminDevice' ? (
+        <AdminDeviceScreen id={pg.id} />
+      ) : (
+        <ThemeStudioScreen />
+      )}
+      {pg.type === 'collection' || pg.type === 'artist' || pg.type === 'user' || pg.type === 'myCollection' ? null : <StatusVeil />}
+    </>
+  );
+});
+
+// Memo: `up` changing while the dock is hidden anyway must not redraw it in the middle of the player's opening
+const AppleDockMemo = React.memo(AppleDock);
+const AppleDockLandMemo = React.memo(AppleDockLand);
+const ZyxDockMemo = React.memo(ZyxDock);
+const FloatingDockMemo = React.memo(FloatingDock);
+const MiniPlayerMemo = React.memo(MiniPlayer);
+// The dock in use and, for the bar dock, the mini player
+type DockProps = { tab: TabId; noDock: boolean; onChange: (t: TabId) => void; onOpenPlayer: () => void };
+const Docks = React.memo(function Docks({ tab, noDock, onChange, onOpenPlayer }: DockProps) {
+  const { theme, landscape } = useTheme();
+  const playerUp = usePlayerUp();
+  const hidden = tab === 'player' || playerUp || noDock;
+  const mode = theme.dock.mode;
+  return (
+    <>
+      {/* Dock Apple Music có mini player riêng (viên thuốc) → không dựng bong bóng mini player */}
+      {!(mode === 'apple' || mode === 'zyx') && <MiniPlayerMemo hidden={hidden} onOpen={onOpenPlayer} />}
+      {/* Dock: kiểu Apple Music hoặc dạng thanh (kéo đổi chỗ được) — Cài đặt → Kiểu dock */}
+      {mode === 'apple' && !landscape ? (
+        <AppleDockMemo active={tab} onChange={onChange} onOpenPlayer={onOpenPlayer} hidden={hidden} />
+      ) : mode === 'apple' ? (
+        // xoay ngang: dock dọc bên phải, nút tìm kiếm góc dưới phải, mini player viên thuốc giữa đáy
+        <AppleDockLandMemo active={tab} onChange={onChange} onOpenPlayer={onOpenPlayer} hidden={hidden} />
+      ) : mode === 'zyx' && !landscape ? (
+        <ZyxDockMemo active={tab} onChange={onChange} onOpenPlayer={onOpenPlayer} hidden={hidden} />
+      ) : mode === 'zyx' ? (
+        // xoay ngang: cùng bố cục với Apple Music, góc vuông vức của ZYX
+        <AppleDockLandMemo square active={tab} onChange={onChange} onOpenPlayer={onOpenPlayer} hidden={hidden} />
+      ) : (
+        <FloatingDockMemo active={tab} onChange={onChange} hidden={tab === 'player' || noDock} />
+      )}
+    </>
+  );
+});
+
 function Root() {
   const { theme, landscape } = useTheme();
   const [tab, setTab] = useState<TabId>('home');
   const perf = usePerfFlags(); // Lab-only fps hunt switches (src/debug/perfFlags.ts)
   useEffect(() => emitTabShown(tab), [tab]);
   const [lastTab, setLastTab] = useState<TabId>('home');
-  // Player đang hiện (kể cả lúc đang thu nhỏ về bong bóng)
-  const [playerUp, setPlayerUp] = useState(false);
+  // Player đang hiện (kể cả lúc đang thu nhỏ về bong bóng): components/playerStage.ts
   useEffect(() => {
     if (tab === 'player') {
-      setPlayerUp(true);
+      setPlayerStage({ up: true });
       return;
     }
     // The background effect starts again once the player has finished closing (onClosed below), not at the start of
     // the close: running the Skia particles while the GPU animates the closing player dropped frames on Android
     // (user feedback 30/11). Fallback in case the close animation never reports back.
-    const id = setTimeout(() => setAmbientOff(false), 1500);
+    const id = setTimeout(() => setPlayerStage({ ambientOff: false }), 1500);
     return () => clearTimeout(id);
   }, [tab]);
-  // Hiệu ứng nền chỉ dừng khi player đã phóng to xong hẳn (đang phóng to vẫn chạy, chỉ bị mờ đi)
-  const [ambientOff, setAmbientOff] = useState(false);
   const navActions = useNav();
   const stack = useNavStack();
   const nav = { ...navActions, stack };
@@ -513,23 +633,15 @@ function Root() {
     const id = setTimeout(() => endMotion(), 600);
     return () => clearTimeout(id);
   }, [tab]);
-  // Thông tin kèm theo mỗi dòng "Hiệu năng" trong Nhật ký: theme, hiệu ứng nền, kính, kiểu player, hướng màn hình
   const glassEngine = useGlassEngine();
-  useEffect(() => {
-    const fx = theme.background.type !== 'preset' ? `background ${theme.background.type}` : (theme.effects.ambient as Record<string, boolean>)[theme.preset] ? 'effects on' : 'effects off';
-    // English since 16/12, and the glass part now says what is really drawn: the material, the look on cards when the
-    // material is Liquid, whether refraction is on, and the test engine (glass/engine.ts)
-    const glass = `glass ${theme.glass.material ?? 'liquid'}${(theme.glass.material ?? 'liquid') === 'liquid' ? `/cards ${theme.glass.cardLook ?? 'ios'}` : ''} (refraction ${theme.glass.lens !== false ? 'on' : 'off'}, engine ${engineName(glassEngine)})`;
-    setPerfInfo(
-      `style ${theme.style} · theme ${theme.preset}${theme.preset === 'smoke' ? `/${theme.effects.smokeTone}` : ''} (${fx}${ambientOff ? ', paused' : ''}) · ${glass} · player ${theme.player.look ?? 'classic'} · ${landscape ? 'landscape' : 'portrait'}`
-    );
-  }, [theme, ambientOff, landscape, glassEngine]);
   const shown = tab === 'player' ? lastTab : tab; // đang mở player thì vẫn vẽ tab phía sau
   // Hàm đóng player cố định (không tạo mới mỗi lần vẽ) để màn player không phải vẽ lại theo khung app
   const lastTabRef = useRef(lastTab);
   lastTabRef.current = lastTab;
   const closePlayer = useCallback(() => setTab(lastTabRef.current), []);
-  useRenderProbe('khung app', { tab, lastTab, playerUp, ambientOff, stack: nav.stack, theme, landscape });
+  const openPlayer = useCallback(() => setTab('player'), []);
+  const dockGo = useCallback((t: TabId) => goRef.current(t), []);
+  useRenderProbe('khung app', { tab, lastTab, stack: nav.stack, theme, landscape });
   // Tab đã mở thì giữ lại (chỉ ẩn đi), không dựng lại từ đầu mỗi lần bấm dock.
   // Trước đây mỗi lần đổi tab là dựng lại cả màn hình (Home, Thư viện...), luồng JS bận một lúc nên bấm dock tiếp bị "đơ"
   const visited = useRef(new Set<TabId>()).current;
@@ -586,7 +698,7 @@ function Root() {
       {/* Nền chung: màu của bộ màu, ảnh/GIF hoặc video người dùng chọn */}
       <AppBackground />
       {/* Hiệu ứng nền (tuyết, lá, cá, hạt cà phê): chạy liên tục sau mọi trang, chỉ dừng khi mở Player */}
-      {perf.ambient && <AmbientEffect paused={ambientOff} />}
+      {perf.ambient && <RestingAmbient />}
     </>
   );
   const contentEl = (
@@ -609,57 +721,7 @@ function Root() {
               <PageGlass>
               <Freeze freeze={i < nav.stack.length - 2}>
               <SwipeBack onBack={nav.pop} fade={i === 0 ? tabFade : fadeOf(pageKey(nav.stack[i - 1], i - 1))}>
-                {pg.type === 'collection' ? (
-                  <CollectionScreen page={pg} />
-                ) : pg.type === 'artist' ? (
-                  <ArtistScreen page={pg} />
-                ) : pg.type === 'genre' ? (
-                  <GenreScreen page={pg} />
-                ) : pg.type === 'section' ? (
-                  <SectionScreen page={pg} />
-                ) : pg.type === 'user' ? (
-                  <UserScreen page={pg} />
-                ) : pg.type === 'feed' ? (
-                  <FeedScreen />
-                ) : pg.type === 'log' ? (
-                  <LogScreen day={pg.day} />
-                ) : pg.type === 'stats' ? (
-                  // Your Museum replaces the listening stats page (redesign 07/12); StatsScreen stays in the repo
-                  <MuseumScreen />
-                ) : pg.type === 'homeEdit' ? (
-                  <HomeEditScreen />
-                ) : pg.type === 'dock' ? (
-                  <DockSettingsScreen />
-                ) : pg.type === 'appIcon' ? (
-                  <AppIconScreen />
-                ) : pg.type === 'support' ? (
-                  <SupportScreen />
-                ) : pg.type === 'notifications' ? (
-                  <NotificationsScreen />
-                ) : pg.type === 'alex' ? (
-                  <AlexScreen />
-                ) : pg.type === 'editProfile' ? (
-                  <EditProfileScreen />
-                ) : pg.type === 'borders' ? (
-                  <BordersScreen />
-                ) : pg.type === 'myCollection' ? (
-                  <MyCollectionScreen />
-                ) : pg.type === 'goLive' ? (
-                  <CreateRoomScreen asPage />
-                ) : pg.type === 'settings' ? (
-                  <SettingsScreen asPage />
-                ) : pg.type === 'room' ? (
-                  <RoomScreen id={pg.id} />
-                ) : pg.type === 'import' ? (
-                  <ImportScreen />
-                ) : pg.type === 'admin' ? (
-                  <AdminScreen />
-                ) : pg.type === 'adminDevice' ? (
-                  <AdminDeviceScreen id={pg.id} />
-                ) : (
-                  <ThemeStudioScreen />
-                )}
-                {pg.type === 'collection' || pg.type === 'artist' || pg.type === 'user' || pg.type === 'myCollection' ? null : <StatusVeil />}
+                <PageBody pg={pg} />
               </SwipeBack>
               </Freeze>
               </PageGlass>
@@ -682,6 +744,7 @@ function Root() {
       {!seeDock && bgEl}
       {Platform.OS !== 'web' && <JankMonitor />}
       <CoverTintSync />
+      <PerfInfo />
       <RoomSync />
       <UpdateNotice />
       <AudioModeHost />
@@ -707,23 +770,8 @@ function Root() {
         {/* Luôn nằm sẵn (trong suốt khi player đóng): không phải dựng / gỡ lớp kính mờ mỗi lần mở, đóng player */}
         <BackdropBlur />
         <OfflineBanner />
-        {/* Dock Apple Music có mini player riêng (viên thuốc) → không dựng bong bóng mini player */}
-        {!(theme.dock.mode === 'apple' || theme.dock.mode === 'zyx') && <MiniPlayer hidden={tab === 'player' || playerUp || noDock} onOpen={() => setTab('player')} />}
-          {/* Dock: kiểu Apple Music hoặc dạng thanh (kéo đổi chỗ được) — Cài đặt → Kiểu dock */}
-          {theme.dock.mode === 'apple' && !landscape ? (
-            <AppleDock active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp || noDock} />
-          ) : theme.dock.mode === 'apple' ? (
-            // xoay ngang: dock dọc bên phải, nút tìm kiếm góc dưới phải, mini player viên thuốc giữa đáy
-            <AppleDockLand active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp || noDock} />
-          ) : theme.dock.mode === 'zyx' && !landscape ? (
-            <ZyxDock active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp || noDock} />
-          ) : theme.dock.mode === 'zyx' ? (
-            // xoay ngang: cùng bố cục với Apple Music, góc vuông vức của ZYX
-            <AppleDockLand square active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp || noDock} />
-          ) : (
-            <FloatingDock active={tab} onChange={go} hidden={tab === 'player' || noDock} />
-          )}
-          <PlayerTransition open={tab === 'player'} onReopen={() => setTab('player')} onClose={() => setTab(lastTab)} onClosed={() => { setPlayerUp(false); setAmbientOff(false); }} onOpened={() => setAmbientOff(true)}>
+        <Docks tab={tab} noDock={noDock} onChange={dockGo} onOpenPlayer={openPlayer} />
+          <PlayerTransition open={tab === 'player'} onReopen={openPlayer} onClose={closePlayer} onClosed={stageClosed} onOpened={stageOpened}>
           <NowPlayingMemo onClose={closePlayer} />
         </PlayerTransition>
       </View>

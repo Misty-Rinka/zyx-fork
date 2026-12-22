@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { createContext, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Image, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Track } from '../data/mock';
@@ -1165,6 +1165,46 @@ export function usePlayerPick<K extends keyof PlayerContextValue>(...keys: K[]):
     return next;
   };
   return useSyncExternalStore(store.subscribe, get);
+}
+
+// The same, for something that is built but not on screen (the closed Queue sheet). While `live` is false a change does
+// not redraw it at once: it catches up 1.5 s after the last change, in pieces React can interrupt, so a song change or a
+// shuffle does not have to redraw a list nobody sees. When it goes live it reads the present values in the same render
+export function usePlayerPickLater<K extends keyof PlayerContextValue>(live: boolean, ...keys: K[]): Pick<PlayerContextValue, K> {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error('usePlayerPickLater must be used inside PlayerProvider');
+  const [, redraw] = useState(0);
+  const last = useRef<Pick<PlayerContextValue, K> | null>(null);
+  const fresh = () => {
+    const v = store.value!;
+    const prev = last.current;
+    if (prev && keys.every((k) => prev[k] === v[k])) return prev;
+    const next = {} as Pick<PlayerContextValue, K>;
+    for (const k of keys) next[k] = v[k];
+    return next;
+  };
+  const due = useRef(false);
+  if (live || due.current || !last.current) last.current = fresh();
+  due.current = false;
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      if (fresh() === last.current) return;
+      if (live) return redraw((n) => n + 1);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        due.current = true;
+        startTransition(() => redraw((n) => n + 1));
+      }, 1500);
+    };
+    check(); // changed between the render and this subscription
+    const off = store.subscribe(check);
+    return () => {
+      off();
+      clearTimeout(timer);
+    };
+  }, [store, live]); // eslint-disable-line react-hooks/exhaustive-deps
+  return last.current;
 }
 
 // Số giây đã phát của bài hiện tại (chỉ dùng ở chỗ thật sự cần hiện thời gian)

@@ -80,6 +80,10 @@ type Ctx = {
 };
 const TransitionContext = createContext<Ctx>({ reportCover: () => {}, closeCfg: null, moving: false, active: true });
 export const usePlayerTransition = () => useContext(TransitionContext);
+// Only whether the player is awake. A player that does not stop anything while it grows or shrinks uses this one: it is
+// not redrawn when the movement starts and ends
+const ActiveContext = createContext(true);
+export const usePlayerActive = () => useContext(ActiveContext);
 
 // Vùng cho phép vuốt xuống để thu player (thanh nắm, ảnh bìa, khoảng trống...). Cử chỉ chạy trên luồng giao diện:
 // player bám ngón tay 1:1 kể cả khi JS đang bận
@@ -507,6 +511,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
           (đó là cái ô vuông thấy được trước khi thành hình tròn). Màn player đã có nền riêng bên trong */}
       <Animated.View pointerEvents={open ? 'auto' : 'none'} style={[styles.frame, win]}>
         <Animated.View style={[styles.innerFrame, inner]}>
+          <ActiveContext.Provider value={ready}>
           <TransitionContext.Provider value={ctx}>
             <Animated.View style={[{ width: '100%', height: '100%' }, screen]} shouldRasterizeIOS={moving && !fire} renderToHardwareTextureAndroid={moving && !fire}>
               {/* kính trong player (ô lời, nút...) dùng kính tự vẽ — xem GlassInside trong Glass.tsx */}
@@ -525,6 +530,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
               </Animated.View>
             )}
           </TransitionContext.Provider>
+          </ActiveContext.Provider>
         </Animated.View>
       </Animated.View>
       {/* Đang thu về mà chạm vào ảnh đang bay: mở ngược ra lại từ đúng chỗ đó, không phải đợi thu xong */}

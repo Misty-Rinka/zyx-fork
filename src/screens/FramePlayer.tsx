@@ -29,7 +29,7 @@ import { PlayPauseGlyph, SkipGlyph } from '../components/PlayerIcons';
 import { QueueSheet } from '../components/QueueSheet';
 import { useSoundSheet } from '../components/SoundSheet';
 import { useScreenSize } from '../components/ScreenSize';
-import { CloseZone, usePlayerTransition } from '../components/PlayerTransition';
+import { CloseZone, usePlayerActive } from '../components/PlayerTransition';
 import { hapticTick } from '../components/haptics';
 import { useFxMode, useFxSpeed } from '../player/fxEngine';
 import { usePlayerPick, useProgress } from '../player/PlayerProvider';
@@ -211,7 +211,7 @@ export function FrameNowPlaying({
   const t = useT();
   const { width: W, height: H } = useScreenSize();
   const insets = useSafeAreaInsets();
-  const stage = usePlayerTransition();
+  const active = usePlayerActive();
   const pickFx = useSoundSheet();
   const fxMode = useFxMode();
   const fxSpeed = useFxSpeed();
@@ -228,7 +228,7 @@ export function FrameNowPlaying({
   const [full, setFull] = useState(false); // the lyrics are open
   const [words, setWords] = useState(false); // the large lyrics exist (kept until the way back has ended)
   const lp = useSharedValue(0);
-  const lyr = useLyrics(track, stage.active, duration);
+  const lyr = useLyrics(track, active, duration);
 
   // ---- colours: the new song's fade in over the old one's
   const grad = useCoverGradient(track.thumb?.replace(/=(w\d+-h\d+|s\d+)/, '=w120-h120'));
@@ -334,7 +334,7 @@ export function FrameNowPlaying({
     return () => clearTimeout(id);
   }, [full, words]);
   // the player was closed, or the next song has no lyrics: back to the cover
-  const gone = !stage.active || (lyr.status === 'done' && !lyr.lyrics);
+  const gone = !active || (lyr.status === 'done' && !lyr.lyrics);
   useEffect(() => {
     if (gone && full) open(false);
   }, [gone, full, open]);
@@ -391,7 +391,7 @@ export function FrameNowPlaying({
 
   return (
     <View style={{ flex: 1, backgroundColor: scene.deep, overflow: 'hidden' }}>
-      {stage.active ? <StatusBar barStyle="light-content" /> : null}
+      {active ? <StatusBar barStyle="light-content" /> : null}
       {layers.map((l, i) => (
         <Animated.View key={l.id} entering={i ? FadeIn.duration(EASY.duration) : undefined} pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Backdrop id={`frame${l.id}`} scene={l.scene} W={W} H={H} />

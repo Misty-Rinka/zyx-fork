@@ -1,13 +1,13 @@
 // "Frame" player look (22/12, Tyson; approved mock: player-khung-vuong-4, play button A). Lab only.
 //  - the artist at the very top, between close and like; the cover in a rounded square with the time running round it
 //    (drag the line to seek); the song's name under it
-//  - below, three columns: a standing volume bar on the left, the lyrics in the middle, and on the right, top to bottom,
-//    shuffle, previous, play, next, repeat. A small pill under them: lyrics (opens and closes them), audio mode, queue
+//  - below, the lyrics from the left edge on, and on the right, top to bottom, shuffle, previous, play, next, repeat, with a
+//    thin volume bar at the screen's edge beside them (23/12, Tyson: it stood on the left, four times as wide). A small pill under them: lyrics (opens and closes them), audio mode, queue
 //  - tapping the lyrics opens them: the cover shrinks into the top left corner with the artist and, under it, the song's name
-//    beside it, the volume leaves and the words take its place up to the header. Tapping the cover (or the two corner
+//    beside it, the words take its place up to the header. Tapping the cover (or the two corner
 //    brackets) runs the same way back. One value does it all on the UI thread: lp, 0 = player, 1 = lyrics
-//  - sideways (23/12, approved mock 1): the same parts in the same order from left to right: volume, frame, then the names over
-//    the lyrics with the pill under them, and the buttons in their column at the right thumb. Lyrics open the same way
+//  - sideways (23/12, approved mock 1): the frame on the left, then the names over the lyrics with the pill under them,
+//    and the buttons and the volume at the right thumb as upright. A title too long for one line gets two smaller ones. Lyrics open the same way
 //  - a song without lyrics shows the next songs in the queue in the middle instead
 //  - the background is a gradient of the cover's own colours. The strongest one fills the screen and darkens downwards; the
 //    others only glow from the sides, each as strongly as it is present in the picture (equal shares turned blue covers brown)
@@ -136,7 +136,8 @@ const Times = React.memo(function Times({ duration }: { duration: number }) {
 
 // The standing volume bar. It moves with the finger from where it is (as in the iPhone's Control Centre): touching it low
 // or high never makes the sound jump
-function VolumeBar({ width, height, ink }: { width: number; height: number; ink: string }) {
+// width = what is seen, touch = what the finger gets
+function VolumeBar({ width, height, touch }: { width: number; height: number; touch: number }) {
   const [vol, setVol] = useState(() => (musicSupported ? audio().getUserVolume() : 0.64));
   const v = useSharedValue(vol);
   const from = useSharedValue(vol);
@@ -164,6 +165,7 @@ function VolumeBar({ width, height, ink }: { width: number; height: number; ink:
     },
   });
   const fill = useAnimatedStyle(() => ({ transform: [{ translateY: height * (1 - v.value) }] }));
+  const left = (touch - width) / 2;
   return (
     <GestureDetector gesture={pan}>
       <View
@@ -174,16 +176,27 @@ function VolumeBar({ width, height, ink }: { width: number; height: number; ink:
         accessibilityValue={{ min: 0, max: 100, now: Math.round(vol * 100) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1)}
-        style={{ width, height, borderRadius: width / 2, overflow: 'hidden', backgroundColor: GLASS }}
+        style={{ width: touch, height: height + ICON }}
       >
-        <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, height, backgroundColor: 'rgba(255,255,255,0.5)' }, fill]} />
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 11, alignItems: 'center' }}>
-          <Ionicons name={vol === 0 ? 'volume-mute' : vol < 0.5 ? 'volume-low' : 'volume-high'} size={17} color={vol * height > 26 ? ink : '#FFFFFF'} />
+        <View style={{ position: 'absolute', left, top: 0, width, height, borderRadius: width / 2, overflow: 'hidden', backgroundColor: GLASS }}>
+          <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, height, backgroundColor: 'rgba(255,255,255,0.62)' }, fill]} />
+        </View>
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' }}>
+          <Ionicons name={vol === 0 ? 'volume-mute' : vol < 0.5 ? 'volume-low' : 'volume-high'} size={14} color={SOFT} />
         </View>
       </View>
     </GestureDetector>
   );
 }
+const ICON = 21; // the speaker under the bar, with its gap
+
+// Does the name fit on one line? A guess from its letters (Chinese, Japanese and Korean ones are twice as wide), so the
+// size is right from the first frame
+const lineWidth = (t: string, size: number) => {
+  let w = 0;
+  for (const ch of t) w += ch > '\u2e7f' ? 1 : /[A-Z0-9MWmw]/.test(ch) ? 0.66 : /[ iljtfr.,:;'|()\-]/.test(ch) ? 0.32 : 0.54;
+  return w * size;
+};
 
 export function FrameNowPlaying({
   onClose, lyricsIcon, queueIcon, shuffleIcon, repeatIcon,
@@ -232,10 +245,12 @@ export function FrameNowPlaying({
   // ---- layout: the pill and the columns are placed from the bottom, the frame takes what is left above them
   const land = W > H;
   const IN = 18; // from the line's outer edge to the cover
-  const VOL = 36;
+  const VOL = 9;
   const COL = land ? 62 : Math.round(Math.min(68, W * 0.165));
   const EDGE = land ? Math.max(insets.left, 8) + 12 : 20; // left
-  const EDGER = land ? Math.max(insets.right, 8) + 12 : 20; // right
+  const VOLR = land ? Math.max(insets.right, 8) + 4 : 13; // the volume's distance from the right edge
+  const EDGER = VOLR + VOL + 11; // the buttons'
+  const TOUCH = VOL + 22;
   const PILL = land ? 46 : 52;
   // sideways: what is free between the top and the home bar
   const freeTop = Math.max(insets.top, 10);
@@ -248,15 +263,18 @@ export function FrameNowPlaying({
   const under = 82; // the times, the name and the gaps round them
   const room = colTop - (headTop + 44 + 8) - under;
   const S = land ? Math.round(Math.min(freeEnd - freeTop - 36, W * 0.33)) : Math.round(Math.min(W * 0.74, room));
-  const stageX = land ? EDGE + VOL + 21 : (W - S) / 2;
+  const stageX = land ? EDGE : (W - S) / 2;
   const stageTop = land ? Math.round(freeTop + (freeEnd - freeTop - S - 22) / 2) : headTop + 44 + 8 + Math.max(0, (room - S) / 2);
   const corner = Math.round(S * 0.17);
-  const volTop = land ? headTop + 48 : colTop;
-  const volH = land ? colTop + colH - volTop : colH;
   // the small lyrics' box, and how far the lyrics reach to the right
-  const wordsLeft = land ? stageX + S + 28 : EDGE + VOL + 16;
+  const wordsLeft = land ? stageX + S + 28 : EDGE + 4;
   const wordsRight = EDGER + COL + (land ? 18 : 14);
-  const wordsTop = land ? headTop + 62 : colTop;
+  const nameW = land ? W - wordsLeft - wordsRight - 88 : W - 56;
+  const long = lineWidth(title, land ? 23 : 26) > nameW * 1.08;
+  const twoLines = land ? 17 : 20; // the size on two lines, smaller again when even those would not hold the name
+  const longSize = lineWidth(title, twoLines) > nameW * 1.85 ? twoLines - (land ? 2.5 : 4) : twoLines;
+  const longBeside = lineWidth(title, 18) > W - EDGE - SMALL - 12 - (land ? wordsRight + 88 : 100);
+  const wordsTop = land ? headTop + (long ? 72 : 62) : colTop;
   const wordsH = land ? pillTop - 10 - wordsTop : colH;
 
   // ---- seek: drag the line round the cover, or tap it
@@ -340,7 +358,6 @@ export function FrameNowPlaying({
   const rideX = stageX + S / 2 + C / 2 - EDGE - SMALL;
   const rideY = stageTop + S / 2 - cornerTop - SMALL / 2;
   const nameIn = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0.62, 0.96], [0, 1], 'clamp'), transform: [{ translateX: rideX * (1 - lp.value) }, { translateY: rideY * (1 - lp.value) }] }));
-  const volumeOut = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0, 0.5], [1, 0], 'clamp'), transform: [{ translateX: -(EDGE + VOL) * lp.value }] }));
   // the small words grow towards the large ones as they fade, the large ones come from the small size
   const fullTop = cornerTop + SMALL + 12;
   const fullH = land ? wordsTop + wordsH - fullTop : colTop + colH - fullTop;
@@ -364,6 +381,14 @@ export function FrameNowPlaying({
     </Tap>
   );
 
+  const arrow = (
+    <Animated.View pointerEvents={full ? 'none' : 'auto'} style={early}>
+      <Tap kind="button" radius={22} onPress={onClose} accessibilityLabel={t('common.close')} style={styles.corner}>
+        <Ionicons name="chevron-down" size={26} color="#FFFFFF" />
+      </Tap>
+    </Animated.View>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: scene.deep, overflow: 'hidden' }}>
       {stage.active ? <StatusBar barStyle="light-content" /> : null}
@@ -379,15 +404,12 @@ export function FrameNowPlaying({
       </CloseZone>
 
       <CloseZone>
-        <View collapsable={false} style={[styles.head, land ? { left: EDGE - 4, right: wordsRight - 8, top: headTop } : { top: headTop }]}>
-          <Animated.View pointerEvents={full ? 'none' : 'auto'} style={early}>
-            <Tap kind="button" radius={22} onPress={onClose} accessibilityLabel={t('common.close')} style={styles.corner}>
-              <Ionicons name="chevron-down" size={26} color="#FFFFFF" />
-            </Tap>
-          </Animated.View>
+        <View collapsable={false} style={[styles.head, land ? { left: wordsLeft, right: wordsRight - 8, top: headTop } : { top: headTop }]}>
+          {land ? null : arrow}
           <Animated.View pointerEvents="none" style={[{ flex: 1 }, early]}>
             {land ? null : <Text numberOfLines={1} style={styles.artist}>{artist}</Text>}
           </Animated.View>
+          {land ? arrow : null}
           <Tap kind="button" radius={22} haptic="light" onPress={() => !idle && toggleLike(track.id)} accessibilityLabel="Like" accessibilityState={{ selected: isLiked }} style={styles.corner}>
             <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={26} color={isLiked ? scene.accent : '#FFFFFF'} />
           </Tap>
@@ -398,7 +420,7 @@ export function FrameNowPlaying({
         <Animated.View collapsable={false} pointerEvents={full ? 'auto' : 'none'} accessibilityElementsHidden={!full} importantForAccessibility={full ? 'auto' : 'no-hide-descendants'} style={[styles.beside, { left: EDGE + SMALL + 12, right: land ? wordsRight + 88 : 12 + 88, top: cornerTop, height: SMALL }, nameIn]}>
           <Pressable onPress={() => open(false)} style={{ flex: 1 }}>
             <Text numberOfLines={1} style={{ color: SOFT, fontSize: 14, fontWeight: '500' }}>{artist}</Text>
-            <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700', marginTop: 1 }}>{title}</Text>
+            <Text numberOfLines={longBeside ? 2 : 1} style={{ color: '#FFFFFF', fontSize: longBeside ? 14.5 : 18, lineHeight: longBeside ? 18 : undefined, fontWeight: '700', marginTop: 1 }}>{title}</Text>
           </Pressable>
         </Animated.View>
       </CloseZone>
@@ -427,9 +449,9 @@ export function FrameNowPlaying({
       <Animated.View pointerEvents="none" style={[styles.times, { left: stageX + 2, width: S - 4, top: stageTop + S + 5 }, early]}>
         <Times duration={duration} />
       </Animated.View>
-      <Animated.View pointerEvents="none" style={[land ? { position: 'absolute', left: wordsLeft, right: wordsRight + 44, top: headTop + 2 } : { position: 'absolute', left: 28, right: 28, top: stageTop + S + 26 }, nameOut]}>
+      <Animated.View pointerEvents="none" style={[land ? { position: 'absolute', left: wordsLeft, right: wordsRight + 88, top: headTop + 2 } : { position: 'absolute', left: long ? 18 : 28, right: long ? 18 : 28, top: stageTop + S + (long && longSize < twoLines ? 30 : 26) }, nameOut]}>
         {land ? <Text numberOfLines={1} style={{ color: SOFT, fontSize: 15, fontWeight: '500' }}>{artist}</Text> : null}
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={[styles.title, land && { textAlign: 'left', fontSize: 23, lineHeight: 30 }]}>{title}</Text>
+        <Text numberOfLines={long ? 2 : 1} adjustsFontSizeToFit={!long} minimumFontScale={0.72} style={[styles.title, land && { textAlign: 'left', fontSize: 23, lineHeight: 30 }, long && { fontSize: longSize, lineHeight: Math.round(longSize * 1.26) }]}>{title}</Text>
       </Animated.View>
 
       <Animated.View pointerEvents={full ? 'none' : 'auto'} style={[{ position: 'absolute', left: wordsLeft, right: wordsRight, top: wordsTop, height: wordsH }, smallWords]}>
@@ -459,10 +481,9 @@ export function FrameNowPlaying({
         </Animated.View>
       ) : null}
 
-      {/* above the lyrics: their list is a little wider than the text and would take its touches */}
-      <Animated.View pointerEvents={full ? 'none' : 'auto'} style={[{ position: 'absolute', left: EDGE, top: volTop }, volumeOut]}>
-        <VolumeBar key={volH} width={VOL} height={volH} ink={scene.deep} />
-      </Animated.View>
+      <View style={{ position: 'absolute', right: VOLR - (TOUCH - VOL) / 2, top: colTop }}>
+        <VolumeBar key={colH} width={VOL} height={colH - ICON} touch={TOUCH} />
+      </View>
 
       <CloseZone>
         <View collapsable={false} style={{ position: 'absolute', right: EDGER, top: colTop, height: colH, justifyContent: 'space-between' }}>

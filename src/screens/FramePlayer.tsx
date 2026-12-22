@@ -359,31 +359,36 @@ export function FrameNowPlaying({
           <Backdrop id={`frame${l.id}`} scene={l.scene} W={W} H={H} />
         </Animated.View>
       ))}
-      {/* pull down anywhere above the columns to close */}
+      {/* Pull down anywhere to close (Tyson 23/12): this zone lies under everything, and the buttons have zones of their own,
+          so a pull may start on them too. Left out: the lyrics, the time line, and the volume, which is itself pulled up and down */}
       <CloseZone>
-        <View collapsable={false} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: colTop - 6 }} />
+        <View collapsable={false} style={StyleSheet.absoluteFill} />
       </CloseZone>
 
-      <View pointerEvents="box-none" style={[styles.head, { top: headTop }]}>
-        <Animated.View pointerEvents={full ? 'none' : 'auto'} style={early}>
-          <Tap kind="button" radius={22} onPress={onClose} accessibilityLabel={t('common.close')} style={styles.corner}>
-            <Ionicons name="chevron-down" size={26} color="#FFFFFF" />
+      <CloseZone>
+        <View collapsable={false} style={[styles.head, { top: headTop }]}>
+          <Animated.View pointerEvents={full ? 'none' : 'auto'} style={early}>
+            <Tap kind="button" radius={22} onPress={onClose} accessibilityLabel={t('common.close')} style={styles.corner}>
+              <Ionicons name="chevron-down" size={26} color="#FFFFFF" />
+            </Tap>
+          </Animated.View>
+          <Animated.View pointerEvents="none" style={[{ flex: 1 }, early]}>
+            <Text numberOfLines={1} style={styles.artist}>{artist}</Text>
+          </Animated.View>
+          <Tap kind="button" radius={22} haptic="light" onPress={() => !idle && toggleLike(track.id)} accessibilityLabel="Like" accessibilityState={{ selected: isLiked }} style={styles.corner}>
+            <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={26} color={isLiked ? scene.accent : '#FFFFFF'} />
           </Tap>
-        </Animated.View>
-        <Animated.View pointerEvents="none" style={[{ flex: 1 }, early]}>
-          <Text numberOfLines={1} style={styles.artist}>{artist}</Text>
-        </Animated.View>
-        <Tap kind="button" radius={22} haptic="light" onPress={() => !idle && toggleLike(track.id)} accessibilityLabel="Like" accessibilityState={{ selected: isLiked }} style={styles.corner}>
-          <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={26} color={isLiked ? scene.accent : '#FFFFFF'} />
-        </Tap>
-      </View>
+        </View>
+      </CloseZone>
       {/* beside the small cover: the artist, the song's name under it, and the brackets that bring the cover back */}
-      <Animated.View pointerEvents={full ? 'auto' : 'none'} accessibilityElementsHidden={!full} importantForAccessibility={full ? 'auto' : 'no-hide-descendants'} style={[styles.beside, { left: EDGE + SMALL + 12, right: 12 + 88, top: cornerTop, height: SMALL }, nameIn]}>
-        <Pressable onPress={() => open(false)} style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={{ color: SOFT, fontSize: 14, fontWeight: '500' }}>{artist}</Text>
-          <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700', marginTop: 1 }}>{title}</Text>
-        </Pressable>
-      </Animated.View>
+      <CloseZone>
+        <Animated.View collapsable={false} pointerEvents={full ? 'auto' : 'none'} accessibilityElementsHidden={!full} importantForAccessibility={full ? 'auto' : 'no-hide-descendants'} style={[styles.beside, { left: EDGE + SMALL + 12, right: 12 + 88, top: cornerTop, height: SMALL }, nameIn]}>
+          <Pressable onPress={() => open(false)} style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={{ color: SOFT, fontSize: 14, fontWeight: '500' }}>{artist}</Text>
+            <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700', marginTop: 1 }}>{title}</Text>
+          </Pressable>
+        </Animated.View>
+      </CloseZone>
       <Animated.View pointerEvents={full ? 'auto' : 'none'} accessibilityElementsHidden={!full} importantForAccessibility={full ? 'auto' : 'no-hide-descendants'} style={[{ position: 'absolute', right: 12 + 44, top: headTop }, late]}>
         <Tap kind="button" radius={22} onPress={() => open(false)} accessibilityLabel={t('player.coverBack')} style={styles.corner}>
           <Ionicons name="contract" size={21} color="#FFFFFF" />
@@ -445,21 +450,25 @@ export function FrameNowPlaying({
         <VolumeBar key={colH} width={VOL} height={colH} ink={scene.deep} />
       </Animated.View>
 
-      <View style={{ position: 'absolute', right: EDGE, top: colTop, height: colH, justifyContent: 'space-between' }}>
-        {tile('Shuffle', 40, toggleShuffle, shuffleIcon(shuffle ? scene.deep : '#FFFFFF'), shuffle)}
-        {tile('Previous', 46, prev, <SkipGlyph size={24} dir="back" />)}
-        <Tap kind="button" radius={22} haptic="light" onPress={togglePlay} hitSlop={3} accessibilityLabel={isPlaying ? 'Pause' : 'Play'} style={[styles.mid, { width: COL, height: Math.round(72 * k), borderRadius: 23, backgroundColor: scene.accent }]}>
-          {loading ? <ActivityIndicator color={scene.ink} /> : <PlayPauseGlyph playing={isPlaying} size={28} color={scene.ink} />}
-        </Tap>
-        {tile('Next', 46, next, <SkipGlyph size={24} dir="forward" />)}
-        {tile(repeat === 'one' ? 'Repeat one' : 'Repeat', 40, cycleRepeat, repeatIcon(repeat, repeat !== 'off' ? scene.deep : '#FFFFFF'), repeat !== 'off')}
-      </View>
+      <CloseZone>
+        <View collapsable={false} style={{ position: 'absolute', right: EDGE, top: colTop, height: colH, justifyContent: 'space-between' }}>
+          {tile('Shuffle', 40, toggleShuffle, shuffleIcon(shuffle ? scene.deep : '#FFFFFF'), shuffle)}
+          {tile('Previous', 46, prev, <SkipGlyph size={24} dir="back" />)}
+          <Tap kind="button" radius={22} haptic="light" onPress={togglePlay} hitSlop={3} accessibilityLabel={isPlaying ? 'Pause' : 'Play'} style={[styles.mid, { width: COL, height: Math.round(72 * k), borderRadius: 23, backgroundColor: scene.accent }]}>
+            {loading ? <ActivityIndicator color={scene.ink} /> : <PlayPauseGlyph playing={isPlaying} size={28} color={scene.ink} />}
+          </Tap>
+          {tile('Next', 46, next, <SkipGlyph size={24} dir="forward" />)}
+          {tile(repeat === 'one' ? 'Repeat one' : 'Repeat', 40, cycleRepeat, repeatIcon(repeat, repeat !== 'off' ? scene.deep : '#FFFFFF'), repeat !== 'off')}
+        </View>
+      </CloseZone>
 
-      <View style={[styles.pill, { top: pillTop, height: PILL, borderRadius: PILL / 2 }]}>
-        {small(t('menu.addPlaylist'), () => !idle && sheet.openPlaylists(track), playlistIcon('#FFFFFF'))}
-        {small(t('fx.title'), pickFx, <Ionicons name={fxOn ? 'headset' : 'headset-outline'} size={24} color={fxOn ? scene.accent : '#FFFFFF'} />)}
-        {small(t('queue.title'), () => setQueueOpen(true), queueIcon('#FFFFFF'))}
-      </View>
+      <CloseZone>
+        <View collapsable={false} style={[styles.pill, { top: pillTop, height: PILL, borderRadius: PILL / 2 }]}>
+          {small(t('menu.addPlaylist'), () => !idle && sheet.openPlaylists(track), playlistIcon('#FFFFFF'))}
+          {small(t('fx.title'), pickFx, <Ionicons name={fxOn ? 'headset' : 'headset-outline'} size={24} color={fxOn ? scene.accent : '#FFFFFF'} />)}
+          {small(t('queue.title'), () => setQueueOpen(true), queueIcon('#FFFFFF'))}
+        </View>
+      </CloseZone>
       <QueueSheet visible={queueOpen} onClose={() => setQueueOpen(false)} />
     </View>
   );

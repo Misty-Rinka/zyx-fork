@@ -862,6 +862,25 @@ function greetingKey() {
   return 'home.greet.evening' as const;
 }
 
+// Portrait Home is built in steps (22/12: the logs of 20 phones showed Home's first build holding JS for 0.8 s on average,
+// most of it for sections below the screen). The first FIRST sections come with Home; each of the others is built on its
+// own afterwards, with a gap in between for taps and the dock. They are added underneath, so nothing on screen moves
+const FIRST = 3;
+const STEP_GAP = 60; // ms JS is left free between two sections
+let homeBuilt = false; // built once since the app opened: from then on everything comes at once
+function useBuildSteps(total: number) {
+  const [n, setN] = useState(homeBuilt ? total : Math.min(FIRST, total));
+  useEffect(() => {
+    if (homeBuilt || !total) return;
+    if (n >= total) {
+      homeBuilt = true;
+      return;
+    }
+    const id = setTimeout(() => setN((v) => v + 1), STEP_GAP);
+    return () => clearTimeout(id);
+  }, [n, total]);
+  return homeBuilt ? total : n;
+}
 // The Song sections as one memoised block (07/12 log: each Live / Song / Feed switch or return to Home re-rendered
 // Home, and every section with it, 60–110 ms plus a ~110 ms native stall). With stable props it is skipped entirely
 // when only the tab changes; each section still updates on its own data.
@@ -897,9 +916,10 @@ const SongSections = React.memo(function SongSections({ sections, landscape }: {
         );
     }
   };
+  const built = useBuildSteps(sections.length);
   return (
     <>
-      {sections.map((s, i) => (
+      {sections.slice(0, built).map((s, i) => (
         <View key={s} style={{ marginTop: i === 0 ? 0 : 30 }}>
           {one(s)}
         </View>

@@ -12,6 +12,7 @@ export const isSkin = (s: string | undefined): s is SkinId => s === 'dot' || s =
 export const isToon = () => skinMode.id === 'cartoon';
 
 export interface SkinLook {
+  lip?: string; // Cartoon: the thick lower edge of a plain card
   up: string; // raised surface: cards, buttons, rows
   upShadow?: string;
   dn: string; // recessed surface: fields, switch tracks, wells
@@ -155,6 +156,7 @@ function cartoon(dark: boolean, accent: string): { colors: Palette; look: SkinLo
   const lip = dark ? '#161B33' : 'rgba(60,70,100,0.18)';
   const look: SkinLook = {
     up: colors.card,
+    lip,
     upShadow: `0px 6px 0px ${lip}`,
     dn: dark ? '#232A4A' : '#EEF3FA',
     dnShadow: dark ? 'inset 0px 3px 0px rgba(0,0,0,0.25)' : 'inset 0px 3px 0px rgba(60,70,100,0.08)',

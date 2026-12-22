@@ -14,10 +14,10 @@
 // Reduced motion: no movement, the soft highlight instead (never touches opacity, so disabled looks stay). Haptics fire on commit (onPress), never on press-in.
 // Everything runs on the UI thread; the press never re-renders React.
 import React from 'react';
-import { PressScaleCtx } from './pressScale';
+import { PressScaleCtx, TOON_SINK } from './pressScale';
 import { Pressable, StyleSheet, type PressableProps, type StyleProp, View, type ViewStyle } from 'react-native';
 import { hapticPress, hapticSnap, hapticTick } from './haptics';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { popMode } from '../theme/pop';
 import { GlassFill, hasIosDockGlass, popShadowOffset } from './Glass';
 import { useTheme } from '../theme/ThemeProvider';
@@ -54,9 +54,10 @@ function colourful(c: { r: number; g: number; b: number }) {
 }
 
 export const SQUISH = { stiffness: 600, damping: 28, mass: 1 };
-// Cartoon (22/12, Tyson: buttons should feel springy): pressed, a block sinks and squashes onto its thick edge; let
-// go, it jumps back up past its size and settles
-const BOUNCE = { stiffness: 420, damping: 12, mass: 1 };
+// Cartoon (22/12, Tyson): a button goes straight down onto its thick edge and comes straight back up. No squash, no
+// overshoot (a springy version looked like jelly)
+const DOWN = { duration: 55, easing: Easing.out(Easing.quad) };
+const RISE = { duration: 130, easing: Easing.out(Easing.cubic) };
 const APressable = Animated.createAnimatedComponent(Pressable);
 
 export type TapKind = 'button' | 'card' | 'row';
@@ -80,7 +81,7 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   // Pop boxes that keep their own shadow size / colour (player buttons, song rows): these replace the theme's values
   popOffset?: number;
   popColor?: string;
-  bounce?: 'none'; // the springy timing without moving this view: the child draws its own press (the fireplace's pillows)
+  bounce?: 'none'; // this view stays still: the child draws its own press from the value it is given (the fireplace's pillows)
 };
 
 export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk = false, style, children, onPressIn, onPressOut, onPress, disabled, ref, popOffset, popColor, bounce, ...rest }: Props) {
@@ -91,8 +92,8 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
   const sink = kind !== 'row' && o > 0; // Pop with a hard shadow: slide onto it
   const ownShadow = sink && shadow === 'self';
   const toon = skinMode.id === 'cartoon' && kind !== 'row';
-  const up = toon || bounce ? BOUNCE : SQUISH;
-  const shrink = toon ? (kind === 'button' ? 0.09 : 0.035) : kind === 'button' ? 0.06 : kind === 'card' ? 0.02 : 0;
+  const straight = toon || !!bounce;
+  const shrink = toon ? 0 : kind === 'button' ? 0.06 : kind === 'card' ? 0.02 : 0;
   const shadowColor = popColor ?? popMode.shadow;
 
   const animated = useAnimatedStyle(() => {
@@ -104,7 +105,7 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
         ? { transform: [{ translateX: d }, { translateY: d }], boxShadow: `${o - d}px ${o - d}px 0px ${shadowColor}` }
         : { transform: [{ translateX: d }, { translateY: d }] };
     }
-    if (toon) return { transform: [{ translateY: 3 * v }, { scaleX: 1 - shrink * 0.45 * v }, { scaleY: 1 - shrink * v }] };
+    if (toon) return { transform: [{ translateY: TOON_SINK * v }] };
     if (shrink) return { transform: [{ scale: 1 - shrink * v }] };
     return {};
   });
@@ -123,7 +124,7 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
       face = { radius: typeof f.borderRadius === 'number' ? f.borderRadius : radius, tint };
     }
   }
-  const pressScale = React.useMemo(() => ({ v: p, shrink: reduced || sink ? 0 : shrink }), [p, reduced, sink, shrink]);
+  const pressScale = React.useMemo(() => ({ v: p, shrink: reduced || sink ? 0 : shrink, sink: toon && !reduced && !bounce }), [p, reduced, sink, shrink, toon, bounce]);
 
   return (
     <APressable
@@ -137,13 +138,13 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
       // doesn't light it (the scroll takes the touch before the delay ends). iOS lists do the same (07/12)
       unstable_pressDelay={kind === 'row' ? 110 : undefined}
       onPressIn={(e) => {
-        p.set(reduced ? withTiming(1, { duration: 90 }) : withSpring(1, SQUISH));
+        p.set(reduced ? withTiming(1, { duration: 90 }) : straight ? withTiming(1, DOWN) : withSpring(1, SQUISH));
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
         // a quick tap must still read as a press: finish going down, then spring back
         const now = p.get();
-        p.set(reduced ? withTiming(0, { duration: 140 }) : now < 0.6 ? withSequence(withTiming(1, { duration: 70 }), withSpring(0, up)) : withSpring(0, up));
+        p.set(reduced ? withTiming(0, { duration: 140 }) : straight ? (now < 0.9 ? withSequence(withTiming(1, DOWN), withTiming(0, RISE)) : withTiming(0, RISE)) : now < 0.6 ? withSequence(withTiming(1, { duration: 70 }), withSpring(0, SQUISH)) : withSpring(0, SQUISH));
         onPressOut?.(e);
       }}
       onPress={(e) => {

@@ -14,11 +14,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, StatusBar, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useDerivedValue, interpolate, useFrameCallback, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import { Blur, BlurMask, Canvas, Circle, Group, Image as SkImage, Line, LinearGradient as SkGradient, Oval, Path, RadialGradient, Rect, RoundedRect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
+import { Blur, BlurMask, Canvas, Circle, Group, Image as SkImage, Oval, Path, RadialGradient, Rect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { hapticTick } from '../components/haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../components/T';
 import { Tap } from '../components/Tap';
@@ -42,16 +41,9 @@ const DOOR = require('../../assets/cartoon/door.jpg');
 const SW = 390;
 const SH = 844;
 const FB = { x0: 86.9, y0: 440.1, x1: 293.7, y1: 572.1, fire: 553.9 }; // the firebox; fire = the flames' foot line
-// The cover lies deep in a square niche cut into the chimney (Tyson 22/12: sunk into the wall, not a frame hung on it).
-// HOLE = the opening in the stone; COVER = the back of the niche, smaller because it is further away
-const HOLE = { x: 129.5, y: 203.5, s: 124 };
-const COVER = { x: 141.5, y: 219.5, s: 100 };
-const poly = (pts: number[][]) => {
-  const b = Skia.PathBuilder.Make();
-  pts.forEach(([x, y], i) => (i ? b.lineTo(x, y) : b.moveTo(x, y)));
-  b.close();
-  return b.build();
-};
+// The cover sits in an opening ringed with bricks (Tyson 22/12, mock C). The ring is painted into the room picture in
+// the wall's own colour, grain and mortar; only the cover and the shadow under the top bricks are drawn here
+const COVER = { x: 135.5, y: 209.7, s: 112, r: 17 };
 const LOGS_AT = { x: 99.67, y: 540.67, w: 181.33, h: 31.67 };
 const PILLOWS_AT = { x: 66, y: 640.67, w: 258.67, h: 89 };
 // each pillow's own window onto the picture of all of them: x0, y0, x1, y1 on the stage (measured on its clear gaps)
@@ -457,7 +449,6 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
         <Group transform={stageTf}>
           {room ? <SkImage image={room} x={0} y={0} width={SW} height={SH} fit="fill" /> : null}
-          <Niche />
           {hand26 && titleFit ? <Group transform={[{ translateX: titleFit.x }, { translateY: 94 }, { scale: titleFit.k }]}>{carved(titleFit.s, hand26, true)}</Group> : null}
           {toon12 && artistFit ? <Group transform={[{ translateX: artistFit.x }, { translateY: 145.6 }, { scale: artistFit.k }]}>{carved(artistFit.s, toon12, false)}</Group> : null}
           {/* the fire, between the back bricks and the logs */}
@@ -541,11 +532,9 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
         </Group>
       </Canvas>
       {/* the cover on the chimney wall, warmed by the fire */}
-      <View style={[at(COVER.x, COVER.y, COVER.s, COVER.s), { borderRadius: 1 * k, overflow: 'hidden', backgroundColor: track.color ?? '#233A63' }]}>
+      <View style={[at(COVER.x, COVER.y, COVER.s, COVER.s), { borderRadius: COVER.r * k, borderCurve: 'circular', overflow: 'hidden', backgroundColor: track.color ?? '#233A63' }]}>
         {track.thumb ? <SmartImage url={track.thumb} size={Math.round(COVER.s * k * 3)} style={StyleSheet.absoluteFill} /> : null}
-        {/* the niche's shadow on the picture: deep under the ceiling, softer along the two sides */}
-        <LinearGradient colors={['rgba(12,4,20,0.82)', 'rgba(12,4,20,0.34)', 'rgba(12,4,20,0)']} locations={[0, 0.13, 0.34]} style={StyleSheet.absoluteFill} />
-        <LinearGradient colors={['rgba(12,4,20,0.5)', 'rgba(12,4,20,0)', 'rgba(12,4,20,0)', 'rgba(12,4,20,0.34)']} locations={[0, 0.14, 0.88, 1]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 7 * k, backgroundColor: 'rgba(30,12,44,0.38)' }} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#FF9A50' }, coverGlow]} />
       </View>
       {hand26 && !titleFit ? carvedPlain(title, 70, TITLE_W, 21, 30) : null}
@@ -591,54 +580,13 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   );
 }
 
-// A stuffed pillow under a finger: it flattens and bulges sideways, then springs back up, a little too far, and settles
+// A pillow button under a finger: pressed flat onto the rug, its foot staying where it is, then straight back up
 function Pillow({ press, style, children }: { press: SharedValue<number>; style: object; children: React.ReactNode }) {
-  const squash = useAnimatedStyle(() => ({ transform: [{ translateY: 4 * press.value }, { scaleX: 1 + 0.07 * press.value }, { scaleY: 1 - 0.2 * press.value }] }));
+  const squash = useAnimatedStyle(() => ({ transform: [{ scaleY: 1 - 0.11 * press.value }] }));
   return (
     <Animated.View pointerEvents="none" style={[style, { overflow: 'hidden', transformOrigin: 'center bottom' }, squash]}>
       {children}
     </Animated.View>
-  );
-}
-
-// The niche: four inner faces between the opening and the picture at the back. What makes it read as a hole at a glance:
-// the ceiling is the darkest, the two sides are in half shade, the floor catches the light, the opening's lower edge
-// shines, and the ceiling throws its shadow down onto the picture (drawn over the cover, see NICHE_SHADE)
-const hx0 = HOLE.x, hy0 = HOLE.y, hx1 = HOLE.x + HOLE.s, hy1 = HOLE.y + HOLE.s;
-const cx0 = COVER.x, cy0 = COVER.y, cx1 = COVER.x + COVER.s, cy1 = COVER.y + COVER.s;
-const CEIL = poly([[hx0, hy0], [hx1, hy0], [cx1, cy0], [cx0, cy0]]);
-const LEFT = poly([[hx0, hy0], [cx0, cy0], [cx0, cy1], [hx0, hy1]]);
-const RIGHT = poly([[hx1, hy0], [hx1, hy1], [cx1, cy1], [cx1, cy0]]);
-const FLOOR = poly([[hx0, hy1], [cx0, cy1], [cx1, cy1], [hx1, hy1]]);
-const MOUTH = Skia.RRectXY(Skia.XYWHRect(hx0, hy0, HOLE.s, HOLE.s), 5, 5);
-function Niche() {
-  return (
-    <>
-      {/* the stone's edge round the opening: worn lighter below and on the right, dark above */}
-      <RoundedRect x={hx0 - 2.5} y={hy0 - 2.5} width={HOLE.s + 5} height={HOLE.s + 5} r={7} color="#6E4A78" />
-      <Line p1={vec(hx0 + 4, hy1 + 1.6)} p2={vec(hx1 - 4, hy1 + 1.6)} color="#D3A2C4" strokeWidth={2} strokeCap="round" opacity={0.9} />
-      <Line p1={vec(hx1 + 1.4, hy0 + 8)} p2={vec(hx1 + 1.4, hy1 - 4)} color="#A97CA8" strokeWidth={1.4} strokeCap="round" opacity={0.7} />
-      <Line p1={vec(hx0 + 4, hy0 - 1.6)} p2={vec(hx1 - 4, hy0 - 1.6)} color="#3A2148" strokeWidth={1.8} strokeCap="round" opacity={0.8} />
-      <Group clip={MOUTH}>
-        <Rect x={hx0} y={hy0} width={HOLE.s} height={HOLE.s} color="#1A0D26" />
-        <Path path={LEFT}>
-          <SkGradient start={vec(hx0, 0)} end={vec(cx0, 0)} colors={['#54345F', '#2C1838']} />
-        </Path>
-        <Path path={RIGHT}>
-          <SkGradient start={vec(hx1, 0)} end={vec(cx1, 0)} colors={['#6A4371', '#371E43']} />
-        </Path>
-        <Path path={CEIL}>
-          <SkGradient start={vec(0, hy0)} end={vec(0, cy0)} colors={['#2A1636', '#12081B']} />
-        </Path>
-        <Path path={FLOOR}>
-          <SkGradient start={vec(0, cy1)} end={vec(0, hy1)} colors={['#7A4C74', '#C78FB0']} />
-        </Path>
-        {/* the ceiling's shadow runs down the side walls too */}
-        <Rect x={hx0} y={hy0} width={HOLE.s} height={52}>
-          <SkGradient start={vec(0, hy0)} end={vec(0, hy0 + 52)} colors={['rgba(10,4,18,0.75)', 'rgba(10,4,18,0)']} />
-        </Rect>
-      </Group>
-    </>
   );
 }
 

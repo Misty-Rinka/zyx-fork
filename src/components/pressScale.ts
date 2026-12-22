@@ -4,4 +4,6 @@
 import { createContext } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 
-export const PressScaleCtx = createContext<{ v: SharedValue<number>; shrink: number } | null>(null);
+export const PressScaleCtx = createContext<{ v: SharedValue<number>; shrink: number; sink?: boolean } | null>(null);
+// Cartoon: how many points a pressed block goes down (sink = the Tap around it moves this way)
+export const TOON_SINK = 4;

@@ -338,9 +338,9 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const squish = (sv: typeof miniPress, k: number, onIn?: () => void) => ({
     onPressIn: () => {
       onIn?.();
-      sv.value = withSpring(reduced ? 1 : k, SQUISH);
+      sv.value = withSpring(reduced ? 1 : skinMode.id === 'cartoon' ? 0.98 : k, SQUISH);
     },
-    onPressOut: () => (sv.value = withSpring(1, skinMode.id === 'cartoon' ? { stiffness: 420, damping: 12, mass: 1 } : SQUISH)),
+    onPressOut: () => (sv.value = withSpring(1, SQUISH)),
   });
 
   return (

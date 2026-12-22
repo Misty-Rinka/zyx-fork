@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { skinMode } from '../../theme/skin';
+import { ToonBlock } from './ToonBlock';
 import { SnowLayer } from './ToonSnow';
 
 export type SkinKind = 'up' | 'dn' | 'float';
@@ -35,13 +36,12 @@ export function SkinFill({ radius, kind = 'up', dark, panelDark }: { radius: num
       style={[StyleSheet.absoluteFill, { borderRadius: radius, borderCurve: 'circular', backgroundColor: round && watch ? l.tonal : backgroundColor, boxShadow }]}
     />
   );
-  // the snow is a sibling of the fill, above the card's own content (zIndex): covers and buttons lie under it
-  return toon ? (
+  // the snow lies above the card's own content (zIndex): covers and buttons are under it
+  if (skinMode.id === 'cartoon' && !dark && !panelDark && kind !== 'dn') return (
     <>
-      {fill}
-      <SnowLayer minW={70} minH={50} />
+      <ToonBlock face={backgroundColor} foot={l.lip ?? 'rgba(60,70,100,0.18)'} radius={radius} edge={6} />
+      {toon ? <SnowLayer minW={70} minH={50} /> : null}
     </>
-  ) : (
-    fill
   );
+  return fill;
 }

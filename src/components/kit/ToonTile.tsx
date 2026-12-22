@@ -1,3 +1,4 @@
+import { ToonBlock } from './ToonBlock';
 // The playlist card of the Cartoon style (Home's shortcuts and the Library grid): the cover, the name and one line
 // under it, on a card in the cover's own colour with a thick bottom edge and snow on top
 import React from 'react';
@@ -14,12 +15,15 @@ export function ToonTile({ thumb, liked, face: own, title, sub, cover }: { thumb
   if (!c) return null;
   return (
     <>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 18, borderCurve: 'circular', backgroundColor: c.face, boxShadow: `0px 5px 0px ${c.edge}` }]} />
-      {/* the cover a little smaller than in the other styles: the two columns stand further apart here */}
-      <View style={{ width: 44, height: 50, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ transform: [{ scale: 0.9 }] }}>{cover}</View>
+      <ToonBlock face={c.face} foot={c.edge} radius={18} edge={5} />
+      {/* the cover is a chubby sticker (Tyson 22/12, mock 2B): a white rim with its own thick edge, lying wholly below the
+          snow line. The caller draws a 50 pt cover; here it is scaled into the rim */}
+      <View style={{ width: 39, height: 39, marginLeft: 3, marginTop: 8, borderRadius: 12, backgroundColor: '#FFFFFF', boxShadow: '0px 3px 0px rgba(0,0,0,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 33, height: 33, borderRadius: 9, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 50, height: 50, transform: [{ scale: 0.7 }] }}>{cover}</View>
+        </View>
       </View>
-      <View style={{ flex: 1, marginLeft: 9, marginRight: 6, paddingTop: 5 }}>
+      <View style={{ flex: 1, marginLeft: 9, marginRight: 6, paddingTop: 9 }}>
         <Text numberOfLines={1} style={{ color: c.ink, fontSize: 14, fontWeight: '800' }}>{title}</Text>
         {!!sub && <Text numberOfLines={1} style={{ color: c.soft, fontSize: 11.5, fontWeight: '500', marginTop: 1 }}>{sub}</Text>}
       </View>
@@ -34,7 +38,7 @@ export function ToonFill({ color, radius = 20, snow = 0.75, edge = 6 }: { color?
   const l = skinMode.look;
   return (
     <>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderCurve: 'circular', backgroundColor: color ?? l.up, boxShadow: color ? `0px ${edge}px 0px ${toonEdge(color)}` : l.upShadow?.replace('0px 6px', `0px ${edge}px`) }]} />
+      <ToonBlock face={color ?? l.up} foot={color ? toonEdge(color) : l.lip ?? 'rgba(60,70,100,0.18)'} radius={radius} edge={edge} />
       {snow > 0 ? <SnowLayer depth={snow} /> : null}
     </>
   );

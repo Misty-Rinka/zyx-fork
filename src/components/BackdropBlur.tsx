@@ -4,7 +4,7 @@ import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated
 import { BlurView } from 'expo-blur';
 import { playerProgress } from './PlayerTransition';
 import { useTheme } from '../theme/ThemeProvider';
-import { skinMode } from '../theme/skin';
+import { solidChrome } from '../theme/skin';
 
 // Lớp làm mờ nằm giữa nền (tab, hiệu ứng tuyết / lá / cá / cà phê) và player.
 // Độ mờ đi theo độ mở của player: mở ra thì mờ dần, đóng lại thì từ mờ trở về rõ dần.
@@ -18,7 +18,7 @@ export function BackdropBlur() {
   });
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}>
-      {Platform.OS === 'ios' && !skinMode.id ? (
+      {Platform.OS === 'ios' && !solidChrome() ? (
         <BlurView intensity={45} tint={theme.colors.statusBar === 'light-content' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
       ) : (
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.background.color, opacity: 0.7 }]} />

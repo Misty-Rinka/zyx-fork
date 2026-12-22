@@ -22,7 +22,7 @@ export function BlurView({ flat = 'scrim', ...props }: Props) {
   const target = useContext(BlurTargetCtx);
   const inside = useContext(InsideBlurTargetCtx);
   const dark = props.tint === 'dark';
-  if (!skinMode.id) {
+  if (!skinMode.id || (skinMode.id === 'haze' && flat === 'panel')) {
     if (ANDROID && flat === 'panel') {
       if (ANDROID_12 && target && !inside) return <ExpoBlurView {...props} blurTarget={target} blurMethod="dimezisBlurViewSdk31Plus" blurReductionFactor={2} />;
       return <View pointerEvents="none" style={[props.style, { backgroundColor: dark ? 'rgba(24,26,32,0.9)' : 'rgba(244,244,246,0.92)' }]} />;

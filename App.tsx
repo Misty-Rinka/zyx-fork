@@ -691,7 +691,7 @@ function Root() {
 
   // Test glass "see-through dock" (Android 12+, glass/blurTarget.ts): the background and the pages go inside one blur
   // target, and the dock and mini player outside it blur what is behind them. Off (the default) = the tree is as before
-  const seeDock = Platform.OS === 'android' && Number(Platform.Version) >= 31 && glassEngine.dockBlur;
+  const seeDock = Platform.OS === 'android' && Number(Platform.Version) >= 31 && (glassEngine.dockBlur || theme.style === 'haze'); // Haze: its dock blurs what is behind it
   const blurRef = useRef<React.ComponentRef<typeof View>>(null);
   const bgEl = (
     <>

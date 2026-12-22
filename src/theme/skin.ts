@@ -7,8 +7,12 @@ import type { Palette } from './presets';
 //   Material  tonal surfaces generated from the user's button colour with Google's colour algorithm (Material 3)
 // Like Pop, the look is kept in a plain object for the fills and shadow helpers that are not components.
 // Cartoon (22/12): chunky white cards with a thick bottom edge, snow lying on their tops, Nunito, snow falling behind
-export type SkinId = 'dot' | 'material' | 'cartoon';
-export const isSkin = (s: string | undefined): s is SkinId => s === 'dot' || s === 'material' || s === 'cartoon';
+// Haze (23/12): the app's default. Flat cards on a plain page; only what floats is blurred (kit/HazeFill.tsx)
+export type SkinId = 'dot' | 'material' | 'cartoon' | 'haze';
+export const isSkin = (s: string | undefined): s is SkinId => s === 'dot' || s === 'material' || s === 'cartoon' || s === 'haze';
+export const isHaze = () => skinMode.id === 'haze';
+// the styles whose chrome is a solid block (their buttons on it are filled); Haze keeps bare icons on its blur
+export const solidChrome = () => !!skinMode.id && skinMode.id !== 'haze';
 export const isToon = () => skinMode.id === 'cartoon';
 
 export interface SkinLook {
@@ -182,10 +186,32 @@ export const toonDark = (c?: { dark?: boolean }) => c?.dark === true;
 export const TOON_BANDS: [string, string][] = [['#FFF8EC', '#2B2620'], ['#FFEEF2', '#3A1F2B'], ['#E2EFFB', '#1C2740'], ['#E4F6EC', '#1D4638'], ['#F0EBFC', '#2A2148'], ['#FFF5D6', '#3A3018']];
 export const toonEdge = (accent: string) => shadeHex(accent, 0.2);
 
+// Haze: light or dark follows the choice in Appearance (or the phone), the accent is the button colour picked there
+function haze(dark: boolean, accent: string): { colors: Palette; look: SkinLook } {
+  const on = parseInt(accent.slice(1, 3), 16) * 0.299 + parseInt(accent.slice(3, 5), 16) * 0.587 + parseInt(accent.slice(5, 7), 16) * 0.114 > 120;
+  const colors: Palette = dark
+    ? { bg: '#0C0D0F', surface: '#1A1B1F', card: '#1A1B1F', text: '#F4F4F6', textSecondary: '#A3A4AB', accent, accentText: accent, onAccent: on ? '#000000' : '#FFFFFF', border: '#2B2C32', skeleton: 'rgba(255,255,255,0.08)', glass: '#1E1F23', glassRgb: '30,31,35', glassTint: 'dark', statusBar: 'light-content', switchOff: '#3A3B42' }
+    : { bg: '#F4F4F6', surface: '#FFFFFF', card: '#FFFFFF', text: '#141518', textSecondary: '#62646B', accent, accentText: accent, onAccent: on ? '#000000' : '#FFFFFF', border: '#DFE0E5', skeleton: 'rgba(20,21,24,0.08)', glass: '#F8F8FA', glassRgb: '248,248,250', glassTint: 'light', statusBar: 'dark-content', switchOff: '#D5D6DC' };
+  const look: SkinLook = {
+    up: colors.card,
+    dn: dark ? '#222328' : '#E6E7EB',
+    float: colors.glass,
+    floatShadow: '',
+    onImage: 'rgba(0,0,0,0.4)',
+    panelDark: '#1E1F23',
+    tint: colors.card,
+    tonal: dark ? '#2B2C32' : '#E6E7EB',
+    knob: dark ? '#3A3B42' : '#FFFFFF',
+    well: dark ? 'rgba(255,255,255,0.14)' : 'rgba(20,21,24,0.10)',
+  };
+  return { colors, look };
+}
+
 // The palette of a flat style. dark: taken from the Glass theme the user has (a light theme gives the light version).
 // seed: the button colour picked in Appearance (Material only)
 export function skinPalette(id: SkinId, dark: boolean, seed: string): { colors: Palette; look: SkinLook } {
   if (id === 'cartoon') return cartoon(dark, seed);
+  if (id === 'haze') return haze(dark, seed);
   if (id === 'dot') return dark ? { colors: DOT_DARK, look: DOT_LOOK_DARK } : { colors: DOT_LIGHT, look: DOT_LOOK_LIGHT };
   return material(seed, dark);
 }

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // it — once the list has scrolled a little, the content passing under the row is blurred and faded out towards the
 // status bar, so titles and cards never collide with Alex, the title, the avatar or the clock (HIG: scroll edge
 // effect instead of a solid bar).
-import { skinMode, toonSky } from '../theme/skin';
+import { skinMode, solidChrome, toonSky } from '../theme/skin';
 import { usePerfFlags } from '../debug/perfFlags';
 import React from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
@@ -45,7 +45,7 @@ export function ScrollEdge({ y, top, inRow }: { y: SharedValue<number>; top: num
   const frame = { position: 'absolute' as const, left: inRow ? -16 : 0, right: inRow ? -16 : 0, top: inRow ? -top : 0, height: top + HEADER_H + EDGE_TAIL };
   // Pop is flat: the page colour fades in, no blur
   // Dot and Material too (11/12): this was the last live blur left on every tab page in those styles
-  if (popMode.on || skinMode.id || Platform.OS === 'web') {
+  if (popMode.on || solidChrome() || (skinMode.id && Platform.OS !== 'ios') || Platform.OS === 'web') {
     // Cartoon (22/12, Tyson: "too solid"): a light veil in the background's own colour (ice blue over the ice, not the
     // page's navy), just enough to read the header; lighter still over a photo or a video
     const toon = skinMode.id === 'cartoon';

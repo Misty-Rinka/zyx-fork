@@ -36,6 +36,9 @@ const BG_TYPES = ['preset', 'image', 'video'] as const;
 const clampN = (v: number, lo: number, hi: number, d: number) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
 
 // Màu luôn tính lại từ bộ màu đang chọn (không tin màu đã lưu, để đổi bảng màu trong code là app cập nhật theo)
+// Haze shares light / dark / follow the phone and the button colour with the glass style (Appearance)
+const hazeDark = (preset: ThemePresetId) => !isLightBg(PRESETS[preset].bg);
+const hazeSeed = (t: Pick<Theme, 'accent'>, dark: boolean) => ACCENTS[isAccentId(t.accent) ? t.accent : 'green'][dark ? 'dark' : 'light'].accent;
 function derive(t: Theme): Theme {
   // Bộ 'blue' cũ nay là 'ocean'
   const id = (t.preset as string) === 'blue' ? 'ocean' : t.preset;
@@ -53,7 +56,7 @@ function derive(t: Theme): Theme {
   // palette from the button colour picked in Appearance (green when a cover theme has no fixed colour)
   if (isSkin(t.style)) {
     const seed = ACCENTS[isAccentId(t.material?.accent) ? t.material.accent : 'green'].dark.accent;
-    const skin = t.style === 'cartoon' ? skinPalette('cartoon', toonDark(t.cartoon), toonSeed(t.cartoon)) : skinPalette(t.style, t.style === 'dot' ? t.dot?.dark === true : t.material?.dark === true, seed);
+    const skin = t.style === 'haze' ? skinPalette('haze', hazeDark(preset), hazeSeed(t, hazeDark(preset))) : t.style === 'cartoon' ? skinPalette('cartoon', toonDark(t.cartoon), toonSeed(t.cartoon)) : skinPalette(t.style, t.style === 'dot' ? t.dot?.dark === true : t.material?.dark === true, seed);
     // Cartoon on a colour band: the page colour is the band's (light or dark)
     const band = t.style === 'cartoon' && t.cartoon?.bg === 'palette' ? TOON_BANDS[t.cartoon.tone ?? 2]?.[toonDark(t.cartoon) ? 1 : 0] : undefined;
     // on the light ice the page's grey second line was lost in the blue: a deep navy instead
@@ -102,6 +105,8 @@ function migrate(saved: unknown): unknown {
     const p = saved.preset;
     saved = { ...saved, accent: saved.followSystem || p === 'dark' || p === 'light' ? 'green' : '' };
   }
+  // A save from before the styles existed was the glass Default: it stays that, not the new default (23/12)
+  if (isPlainObject(saved) && typeof saved.style !== 'string') saved = { ...saved, style: 'glass' };
   if (!isPlainObject(saved) || !isPlainObject(saved.miniPlayer)) return saved;
   const mp = saved.miniPlayer;
   if (mp.anchor || typeof mp.position !== 'string') return saved;
@@ -398,7 +403,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setPopMode(theme.style === 'pop', theme.colors, theme.pop);
     if (isSkin(theme.style)) {
       const dark = !isLightBg(theme.colors.bg);
-      setSkinMode(theme.style, dark, skinPalette(theme.style, dark, theme.style === 'cartoon' ? toonSeed(theme.cartoon) : ACCENTS[theme.material.accent].dark.accent).look);
+      setSkinMode(theme.style, dark, skinPalette(theme.style, dark, theme.style === 'haze' ? hazeSeed(theme, dark) : theme.style === 'cartoon' ? toonSeed(theme.cartoon) : ACCENTS[theme.material.accent].dark.accent).look);
     } else setSkinMode(null, false, null);
     if (styleSeen.current !== theme.style) {
       styleSeen.current = theme.style;

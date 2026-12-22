@@ -181,11 +181,11 @@ export function HomeSwitcher({
         )}
         {!pop && !mat && (
           <View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, overflow: toon ? 'visible' : 'hidden' }]}>
-            <GlassFill radius={H / 2} solid={0.5} slab dock sunk={!toon} />
+            <GlassFill radius={H / 2} solid={0.5} slab dock sunk={!toon && skinMode.id !== 'haze'} />
           </View>
         )}
         <View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, overflow: 'hidden' }]} pointerEvents="box-none">
-          <Animated.View pointerEvents="none" style={[styles.hi, { backgroundColor: toon ? theme.colors.accent : skinMode.id ? skinMode.look.knob : hi }, toon ? { bottom: PAD + 3, boxShadow: `0px 3px 0px ${toonEdge(theme.colors.accent)}` } : skinMode.id ? { boxShadow: skinMode.look.knobShadow } : null, hiStyle]} />
+          <Animated.View pointerEvents="none" style={[styles.hi, { backgroundColor: toon ? theme.colors.accent : skinMode.id === 'haze' ? skinMode.look.well : skinMode.id ? skinMode.look.knob : hi }, toon ? { bottom: PAD + 3, boxShadow: `0px 3px 0px ${toonEdge(theme.colors.accent)}` } : skinMode.id ? { boxShadow: skinMode.look.knobShadow } : null, hiStyle]} />
           <Animated.View style={[styles.row, rowStyle]}>
             {ORDER.map((id, i) => {
               const on = i === sel;

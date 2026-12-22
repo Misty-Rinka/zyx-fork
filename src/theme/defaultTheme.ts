@@ -11,7 +11,7 @@ export const defaultTheme: Theme = {
   background: { type: 'preset', color: PRESETS.dark.bg, uri: '', dim: 0.25 },
   colors: PRESETS.dark,
   // Mọi trường tuỳ chọn (?:) trong Theme đều phải có giá trị ở đây: merge() khi mở app chỉ giữ các trường có trong bản mặc định
-  style: 'glass',
+  style: 'haze', // 23/12 (Tyson): what a new install opens with; the old glass Default is now "In development"
   dot: { dark: false },
   cartoon: { bg: 'plain', dark: false, tone: 2, accent: 'purple' },
   material: { dark: false, accent: 'green' },
@@ -24,7 +24,7 @@ export const defaultTheme: Theme = {
     items: ['home', 'search', 'library', 'live'],
     labels: true,
     rimLight: true,
-    mode: 'bar',
+    mode: 'apple', // the dock of the approved Haze mock; whoever has a saved theme keeps their own
     style: { background: '#242424F2', radius: 28, margin: 12 },
   },
   miniPlayer: {

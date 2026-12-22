@@ -145,6 +145,7 @@ export function ThemeStudioScreen() {
   const [mediaMenu, setMediaMenu] = useState<'image' | 'video' | null>(null); // the Photo / Video tile's source menu
   const { text, textSecondary, accent, border } = theme.colors;
   const bg = theme.background;
+  const haze = theme.style === 'haze'; // light / dark and the button colour; no photo behind, no glass to tune
   const hasMedia = bg.type !== 'preset' && !!bg.uri;
   useRenderProbe('Giao diện (studio)', { theme, width, picking, pad });
 
@@ -249,9 +250,9 @@ export function ThemeStudioScreen() {
           <GlassTile
             id="system"
             size={tile}
-            selected={!hasMedia && theme.followSystem}
+            selected={(!hasMedia || haze) && theme.followSystem}
             onPress={(e) => {
-              if (hasMedia) setBackground({ type: 'preset' });
+              if (hasMedia && !haze) setBackground({ type: 'preset' });
               changePreset(systemPreset(scheme), { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }, true);
             }}
           />
@@ -260,17 +261,19 @@ export function ThemeStudioScreen() {
               key={id}
               id={id}
               size={tile}
-              selected={!hasMedia && !theme.followSystem && theme.preset === id}
+              selected={(!hasMedia || haze) && !theme.followSystem && (haze ? (id === 'dark') === appDark : theme.preset === id)}
               onPress={(e) => {
-                if (hasMedia) setBackground({ type: 'preset' }); // a colour theme takes the place of your photo / video
+                if (hasMedia && !haze) setBackground({ type: 'preset' }); // a colour theme takes the place of your photo / video
                 changePreset(id, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
               }}
             />
           ))}
+          {theme.style === 'haze' ? null : <>
           <MediaTile kind="image" size={tile} selected={hasMedia && bg.type === 'image'} uri={bg.uri} busy={picking === 'image'} onPress={() => setMediaMenu('image')} />
           <MediaTile kind="video" size={tile} selected={hasMedia && bg.type === 'video'} uri={bg.uri} busy={picking === 'video'} onPress={() => setMediaMenu('video')} />
+          </>}
         </View>
-        {theme.preset === 'cover' && <Text style={{ color: textSecondary, fontSize: 12, marginTop: 10 }}>{t('studio.coverHint')}</Text>}
+        {!haze && theme.preset === 'cover' && <Text style={{ color: textSecondary, fontSize: 12, marginTop: 10 }}>{t('studio.coverHint')}</Text>}
 
         {/* Button colour (07/12): one row of dots under the themes; green until the user picks another */}
         {!themeUsesCover(theme) && (
@@ -300,6 +303,8 @@ export function ThemeStudioScreen() {
           </>
         )}
 
+        {haze ? null : (
+        <>
         {/* Look: background effect, glass type, glass blur — rows like the Pop side */}
         <Group label={t('studio.popLook')} color={GROUP_COLORS.yellow} style={{ marginTop: 34 }}>
           {(AMBIENT_PRESETS as ThemePresetId[]).includes(theme.preset) && (
@@ -470,6 +475,8 @@ export function ThemeStudioScreen() {
             </View>
           )}
         </Group>
+        )}
+        </>
         )}
         </>
         )}

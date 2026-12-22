@@ -282,7 +282,7 @@ export function AccountDrawer() {
 
   if (!open) return null;
 
-  const styleName = style === 'glass' ? t('studio.kind.default') : style === 'pop' ? 'Pop' : style === 'dot' ? 'Dot' : toon ? 'Cartoon' : 'Material';
+  const styleName = style === 'haze' ? t('studio.kind.default') : style === 'glass' ? 'In development' : style === 'pop' ? 'Pop' : style === 'dot' ? 'Dot' : toon ? 'Cartoon' : 'Material';
   const meEl = (
     <View style={styles.me}>
       <Tap kind="card" radius={30} onPress={go(() => requestTab('library'))} accessibilityLabel={profile.name}>

@@ -1,4 +1,4 @@
-import { skinMode, skinPalette } from '../theme/skin';
+import { skinMode, skinPalette, solidChrome } from '../theme/skin';
 import { ACCENTS } from '../theme/accents';
 import { useRenderProbe } from '../components/JankMonitor';
 import React, { useCallback, useMemo, useEffect, useRef, useState } from 'react';
@@ -882,7 +882,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   const Background = POP ? (
     // Pop: one flat colour — a pastel of the cover (dark grey for colourless covers). No blur, nothing moving
     <View style={[StyleSheet.absoluteFill, { backgroundColor: popTint?.pop.bg ?? theme.colors.bg }]} />
-  ) : skinMode.id ? (
+  ) : solidChrome() ? (
     // Dot / Material: the palette's own background, light or dark with the style's switch. No blurred cover behind
     <View style={[StyleSheet.absoluteFill, { backgroundColor: playerSkin(theme).bg }]} />
   ) : (

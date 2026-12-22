@@ -30,7 +30,7 @@ export type PlayerLook = 'classic' | 'vinyl' | 'halo' | 'beach' | 'fireplace' | 
 // What the Halo player lies on: the cover's colours, the Dot / Material / Pop looks, or plain black / white
 export type HaloBg = 'album' | 'dot' | 'material' | 'pop' | 'black' | 'white';
 // Look of the whole app: glass (blur, the original ZYX look) or pop (neo-brutalism: flat colours, thick outlines, no blur)
-export type UiStyle = 'glass' | 'pop' | 'dot' | 'material' | 'cartoon'; // cartoon: chubby cards with snow on them (theme/skin.ts, 22/12)
+export type UiStyle = 'glass' | 'pop' | 'dot' | 'material' | 'cartoon' | 'haze'; // haze: the default, flat cards under blurred chrome (kit/HazeFill.tsx, 23/12); cartoon: chubby cards with snow on them (theme/skin.ts, 22/12)
 // What the Cartoon style lies on: a flat light or dark colour, the drawn scenes, or the user's own photo / video
 export type CartoonBg = 'plain' | 'ice' | 'night' | 'palette' | 'image' | 'video'; // dot, material: flat styles (theme/skin.ts)
 

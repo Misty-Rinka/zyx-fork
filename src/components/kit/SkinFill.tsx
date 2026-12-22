@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { skinMode } from '../../theme/skin';
 import { ToonBlock } from './ToonBlock';
 import { SnowLayer } from './ToonSnow';
+import { HazeFill } from './HazeFill';
 
 export type SkinKind = 'up' | 'dn' | 'float';
 // panelDark: a whole sheet that is dark in every theme — a solid dark surface
@@ -36,6 +37,8 @@ export function SkinFill({ radius, kind = 'up', dark, panelDark }: { radius: num
       style={[StyleSheet.absoluteFill, { borderRadius: radius, borderCurve: 'circular', backgroundColor: round && watch ? l.tonal : backgroundColor, boxShadow }]}
     />
   );
+  // Haze: what floats, and every sheet, is a live blur
+  if (skinMode.id === 'haze' && (panelDark || (kind === 'float' && !dark))) return <HazeFill radius={radius} dark={panelDark} />;
   // the snow lies above the card's own content (zIndex): covers and buttons are under it
   if (skinMode.id === 'cartoon' && !dark && !panelDark && kind !== 'dn') return (
     <>

@@ -14,7 +14,7 @@ const DOT_SCALE = 1.18;
 
 function face(style: TextProps['style'], children?: unknown): TextStyle | null {
   const id = skinMode.id;
-  if (!id || !fontsLoaded()) return null;
+  if (!id || id === 'haze' || !fontsLoaded()) return null; // Haze: the phone's own font
   const f = (StyleSheet.flatten(style) ?? {}) as TextStyle;
   if (f.fontFamily) return null;
   // a lone symbol (▶ ••• ✓): the custom faces have no such glyph and iOS would swap in the colour emoji

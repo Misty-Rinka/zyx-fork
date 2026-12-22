@@ -2,11 +2,12 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Platform } from 'react-native';
 import { SPRING_SETTLE } from '../theme/motion';
 import { popMode } from '../theme/pop';
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState, useLayoutEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, SharedValue, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+import { MotionCache, setSliding, usePageSliding } from './motion';
 import { wakeTimers } from '../components/jsTimers';
 import { beginMotion, endMotion } from '../components/JankMonitor';
 import { useScreenSize } from '../components/ScreenSize';
@@ -59,11 +60,18 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
 
   const { theme } = useTheme();
   const veiled = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
+  const cache = usePageSliding() && theme.style !== 'glass'; // refracting glass is drawn again on every frame anyway
   const markEntered = useCallback(() => {
     endMotion('src/nav/SwipeBack.tsx');
+    setSliding('page', false);
     setEntered(true);
   }, []);
   const back = useCallback(() => onBack(), [onBack]);
+
+  useLayoutEffect(() => {
+    setSliding('page', true);
+    return () => setSliding('page', false);
+  }, []);
 
   // Trượt vào
   useEffect(() => {
@@ -119,6 +127,7 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     }
   };
   const leave = useCallback(() => {
+    setSliding('page', true);
     leaveWorklet();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -126,6 +135,7 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
   const onActivate = () => {
     'worklet';
     scheduleOnRN(swipeLog, 'bắt đầu vuốt từ cạnh trái');
+    scheduleOnRN(setSliding, 'page', true);
     scheduleOnRN(beginMotion, 'vuốt quay lại', '');
   };
   const onUpdate = (e: { translationX: number }) => {
@@ -146,7 +156,9 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     scheduleOnRN(swipeLog, `thả tay → ở lại trang (kéo ${Math.round(e.translationX)}px)`);
     const back0 = { duration: 400, dampingRatio: 1, velocity: e.velocityX, overshootClamping: true };
     if (fade) fade.value = withSpring(0, { ...back0, velocity: -e.velocityX / Math.max(1, w.value) });
-    x.value = withSpring(0, back0);
+    x.value = withSpring(0, back0, (done) => {
+      if (done) scheduleOnRN(setSliding, 'page', false);
+    });
   };
   const pan = usePanGesture({
     hitSlop: { left: 0, width: EDGE },
@@ -170,7 +182,7 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
         <EnteredContext.Provider value={entered}>
           <GestureDetector gesture={pan}>
             <Animated.View style={[StyleSheet.absoluteFill, pageStyle]}>
-              {children}
+              <MotionCache active={cache}>{children}</MotionCache>
               {veiled && (
                 <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, pageVeil]}>
                   <PageBackdrop />
@@ -215,6 +227,7 @@ export function FadeLayer({ value, style, pointerEvents, children }: {
   // (the other half belongs to the page: see SwipeBack). The copy is always mounted so its picture is loaded in time
   const { theme } = useTheme();
   const veiled = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
+  const cache = usePageSliding() && theme.style !== 'glass';
   const s = useAnimatedStyle(() => ({
     opacity: veiled || value.value > 0.001 ? 1 : 0, // fully away: nothing to draw, and a screen reader skips it
     transform: [{ translateX: veiled ? 0 : -(1 - value.value) * width }],
@@ -225,7 +238,7 @@ export function FadeLayer({ value, style, pointerEvents, children }: {
   const veil = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.max(0, (value.value - 0.5) * 2)) }));
   return (
     <Animated.View pointerEvents={pointerEvents} style={[style, !veiled && styles.sheet, s]}>
-      {children}
+      <MotionCache active={cache}>{children}</MotionCache>
       {!veiled && <SheetShade dim={dim} />}
       {veiled && (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, veil]}>

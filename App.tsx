@@ -76,6 +76,7 @@ const GlassBackdropProvider: typeof import('./src/components/glass/backdrop').Gl
   Platform.OS === 'web' ? ({ children }: { children: React.ReactNode }) => <>{children}</> : require('./src/components/glass/backdrop').GlassBackdropProvider;
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { wakeTimers } from './src/components/jsTimers';
+import { MotionCache, setSliding } from './src/nav/motion';
 import { AppBackground, PageBackdrop } from './src/components/AppBackground';
 import { AmbientEffect } from './src/components/AmbientLayer';
 import { musicSupported, ytmusic } from './src/music/lazy';
@@ -159,7 +160,7 @@ const TAB_IN = { duration: 180, easing: REasing.out(REasing.cubic) }; // only wh
 
 const styles = StyleSheet.create({ tabSheet: { overflow: 'hidden', borderCurve: 'continuous' } });
 const PARKED = { left: 20000, right: -20000 } as const; // a hidden tab that keeps its size: far off screen
-function TabPane({ id, o, x, plain, visible, active, pre, keepLayout, refreeze, children }: { id: string; o: SharedValue<number>; x: SharedValue<number>; plain?: boolean; visible: boolean; active: boolean; pre?: boolean; keepLayout?: boolean; refreeze?: boolean; children: React.ReactNode }) {
+function TabPane({ id, o, x, plain, cache, visible, active, pre, keepLayout, refreeze, children }: { id: string; o: SharedValue<number>; x: SharedValue<number>; plain?: boolean; cache?: boolean; visible: boolean; active: boolean; pre?: boolean; keepLayout?: boolean; refreeze?: boolean; children: React.ReactNode }) {
   // moved to the left = the screen that is pushed aside: round right corners and a little darker, more so as it goes
   const style = useAnimatedStyle(() => {
     const r = plain ? 0 : Math.min(1, Math.max(0, -x.value) / 40) * SHEET_R;
@@ -192,7 +193,9 @@ function TabPane({ id, o, x, plain, visible, active, pre, keepLayout, refreeze, 
                   page open / close (20–60 ms each time) and hidden tabs on every data change. The hidden tabs other
                   than Home are frozen again, still parked and first built opaque; whether Apple's glass survives
                   the freeze is what this test is for */}
-              <Freeze freeze={(!keepLayout || !!refreeze) && !visible && !pre}>{children}</Freeze>
+              <MotionCache active={!!cache}>
+                <Freeze freeze={(!keepLayout || !!refreeze) && !visible && !pre}>{children}</Freeze>
+              </MotionCache>
             </TabFadeCtx.Provider>
           </LiquidTabCtx.Provider>
         </GlassInside>
@@ -301,6 +304,7 @@ function TabStage({ shown, paged, render, pre }: { shown: PageTab; paged: boolea
   };
   const shownRef = useRef(shown);
   const prev = useRef(shown);
+  useLayoutEffect(() => setSliding('tab', visible.size > 1), [visible]);
   // Glass for all on iOS: put the new tab on screen under the background copy (see the tab switch below)
   const reveal = useRef(false);
   const swapTo = useCallback((id: PageTab) => {
@@ -392,7 +396,7 @@ function TabStage({ shown, paged, render, pre }: { shown: PageTab; paged: boolea
         const el = render(id);
         if (!el) return null;
         return (
-          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} plain={keepAll} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home' || keepAll} refreeze={keepAll && id !== 'home'}>
+          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} plain={keepAll} cache={visible.size > 1 && visible.has(id) && theme.style !== 'glass'} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home' || keepAll} refreeze={keepAll && id !== 'home'}>
             <Prof id={`tab ${id}`}>{el}</Prof>
           </TabPane>
         );

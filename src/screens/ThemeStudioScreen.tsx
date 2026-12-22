@@ -1,3 +1,4 @@
+import { BLUR_PICKS, HAS_LIVE_BLUR, setBlurPick, useBlurPick } from '../components/glass/blurLevel';
 import React, { useRef, useState } from 'react';
 import { FrostFill } from '../components/kit/FrostFill';
 import { hasLiquidGlass } from '../components/Glass';
@@ -145,6 +146,7 @@ export function ThemeStudioScreen() {
   const [mediaMenu, setMediaMenu] = useState<'image' | 'video' | null>(null); // the Photo / Video tile's source menu
   const { text, textSecondary, accent, border } = theme.colors;
   const bg = theme.background;
+  const blurPick = useBlurPick();
   const haze = theme.style === 'haze'; // light / dark and the button colour; no photo behind, no glass to tune
   const hasMedia = bg.type !== 'preset' && !!bg.uri;
   useRenderProbe('Giao diện (studio)', { theme, width, picking, pad });
@@ -301,6 +303,21 @@ export function ThemeStudioScreen() {
               })}
             </View>
           </>
+        )}
+
+        {/* Android: the only style with a live blur there; Auto measures the phone (glass/blurLevel.ts) */}
+        {haze && HAS_LIVE_BLUR && (
+          <Group label={t('studio.popLook')} color={GROUP_COLORS.yellow} style={{ marginTop: 34 }}>
+            <Row first title={t('studio.blurLevel')} hint={t('studio.blurLevel.hint')} />
+            <View style={[styles.block, { alignItems: 'flex-start' }]}>
+              <Seg
+                options={BLUR_PICKS}
+                value={blurPick}
+                onSelect={setBlurPick}
+                labels={{ auto: t('studio.blurLevel.auto'), high: t('studio.blurLevel.high'), low: t('studio.blurLevel.low'), off: t('studio.blurLevel.off') }}
+              />
+            </View>
+          </Group>
         )}
 
         {haze ? null : (

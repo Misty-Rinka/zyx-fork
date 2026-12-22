@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { AppState, useWindowDimensions } from 'react-native';
 import { makeMutable, useFrameCallback } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { noteBlurMotion } from './glass/blurLevel';
 import { TIMER, timerTick, wakeTimers } from './jsTimers';
 import { crumb, getLogContext, justResumed, log } from '../data/applog';
 
@@ -105,6 +106,8 @@ export function endMotion(extra = '') {
   const fps = ms > 0 ? Math.round((frames * 1000) / ms) : 0;
   const base = M.base.value;
   const dropped = M.dropped.value;
+  const blur = noteBlurMotion(c.label, frames, dropped);
+  if (blur) log('perf', blur);
   const where = (t: number) => (t < ms * 0.25 ? 'đầu' : t > ms * 0.75 ? 'cuối' : 'giữa');
   const dropAt = M.drops.value.slice(0, 6).map((t) => `${Math.round(t)}ms(${where(t)})`).join(', ');
   const parts = [

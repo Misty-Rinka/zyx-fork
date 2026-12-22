@@ -5,7 +5,9 @@
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming, cancelAnimation, useReducedMotion } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, cancelAnimation, useReducedMotion } from 'react-native-reanimated';
+import { runLoop } from '../../nav/motion';
+import { useAmbientOff } from '../playerStage';
 import { skinMode } from '../../theme/skin';
 
 function rng(seed: number) {
@@ -90,7 +92,7 @@ function Flake({ size }: { size: number }) {
   );
 }
 
-const FallingFlake = memo(function FallingFlake({ i, height, width }: { i: number; height: number; width: number }) {
+const FallingFlake = memo(function FallingFlake({ i, height, width, covered }: { covered: boolean; i: number; height: number; width: number }) {
   const size = 10 + ((i * 7) % 12);
   const dur = (12 + ((i * 5) % 9)) * 1000;
   const dx = ((i % 5) - 2) * 24;
@@ -99,9 +101,10 @@ const FallingFlake = memo(function FallingFlake({ i, height, width }: { i: numbe
   const p = useSharedValue(phase);
   useEffect(() => {
     // withRepeat starts each lap again from `phase`, so every flake keeps its own place in the fall
-    p.value = withRepeat(withTiming(phase + 1, { duration: dur, easing: Easing.linear }), -1, false);
+    if (covered) return; // the open player hides it: hold still, and go on from there
+    runLoop(p, dur, phase);
     return () => cancelAnimation(p);
-  }, [dur, p, phase]);
+  }, [dur, p, phase, covered]);
   const st = useAnimatedStyle(() => {
     const v = p.value % 1;
     return { transform: [{ translateX: dx * v }, { translateY: -30 + v * (height + 60) }, { rotate: `${v * 360 * (dur / 7000)}deg` }] };
@@ -116,11 +119,12 @@ const FallingFlake = memo(function FallingFlake({ i, height, width }: { i: numbe
 export function FallingSnow({ count = 14 }: { count?: number }) {
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
+  const covered = useAmbientOff();
   if (reduced) return null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {Array.from({ length: count }, (_, i) => (
-        <FallingFlake key={i} i={i} width={width} height={height} />
+        <FallingFlake key={i} covered={covered} i={i} width={width} height={height} />
       ))}
     </View>
   );

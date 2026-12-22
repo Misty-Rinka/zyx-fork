@@ -3,16 +3,21 @@
 // jump. One pulse for a whole group (a single shared value), off with Reduce Motion.
 import React, { useEffect } from 'react';
 import { View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useStill } from '../nav/motion';
 import { useTheme } from '../theme/ThemeProvider';
 
 // Wrap a group of <Bone>s: they fade between 100 % and 55 % together
 export function Pulse({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduced = useReducedMotion();
   const v = useSharedValue(1);
+  const still = useStill();
   useEffect(() => {
-    if (!reduced) v.set(withRepeat(withTiming(0.55, { duration: 700, easing: Easing.inOut(Easing.quad) }), -1, true));
-  }, [reduced]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (reduced || still) return;
+    v.set(1);
+    v.set(withRepeat(withTiming(0.55, { duration: 700, easing: Easing.inOut(Easing.quad) }), -1, true));
+    return () => cancelAnimation(v);
+  }, [reduced, still]); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ opacity: v.get() }));
   return (
     <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[style, st]}>

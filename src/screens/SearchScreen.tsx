@@ -17,7 +17,8 @@ import { SearchRail } from '../components/search/SearchRail';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../components/T';
-import RAnimated, { Easing as REasing, FadeInDown, FadeInUp, FadeOutDown, FadeOutUp, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue as useRShared, withRepeat, withTiming } from 'react-native-reanimated';
+import RAnimated, { cancelAnimation, Easing as REasing, FadeInDown, FadeInUp, FadeOutDown, FadeOutUp, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue as useRShared, withRepeat, withTiming } from 'react-native-reanimated';
+import { useStill } from '../nav/motion';
 import { useDockCollapse } from '../components/dockCollapse';
 import { BlurView } from 'expo-blur';
 import { useGlass, GlassFill, glassShadow, squareRadius } from '../components/Glass';
@@ -920,9 +921,13 @@ export function SearchScreen() {
 function Pulse({ children }: { children: React.ReactNode }) {
   const reduced = useReducedMotion();
   const v = useRShared(1);
+  const still = useStill();
   useEffect(() => {
-    if (!reduced) v.set(withRepeat(withTiming(0.55, { duration: 700, easing: REasing.inOut(REasing.quad) }), -1, true));
-  }, [reduced]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (reduced || still) return;
+    v.set(1);
+    v.set(withRepeat(withTiming(0.55, { duration: 700, easing: REasing.inOut(REasing.quad) }), -1, true));
+    return () => cancelAnimation(v);
+  }, [reduced, still]); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ opacity: v.get() }));
   return <RAnimated.View style={st}>{children}</RAnimated.View>;
 }

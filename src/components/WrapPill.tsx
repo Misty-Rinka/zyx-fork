@@ -4,10 +4,11 @@
 // (data/db.ts wrapReady); otherwise it takes no room at all.
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './T';
+import { runLoop, useStill } from '../nav/motion';
 import { hapticSnap } from './haptics';
 import { useDbVersion, wrapReady } from '../data/db';
 import { openWrap, wrapYear, FOIL } from '../screens/WrapScreen';
@@ -20,10 +21,13 @@ const INK = '#16131F';
 function Star({ size, delay, style }: { size: number; delay: number; style?: any }) {
   const reduced = useReducedMotion();
   const v = useSharedValue(0);
+  const still = useStill();
   useEffect(() => {
-    if (reduced) return;
-    v.value = withDelay(delay, withRepeat(withTiming(1, { duration: 800, easing: Easing.inOut(Easing.ease) }), -1, true));
-  }, [reduced, delay, v]);
+    if (reduced || still) return;
+    const ease = Easing.inOut(Easing.ease);
+    v.value = withDelay(delay, withSequence(withTiming(1, { duration: 800, easing: ease }), withRepeat(withTiming(0, { duration: 800, easing: ease }), -1, true)));
+    return () => cancelAnimation(v);
+  }, [reduced, still, delay, v]);
   const st = useAnimatedStyle(() => ({ opacity: 0.6 + 0.4 * v.value, transform: [{ scale: 0.7 + 0.4 * v.value }] }));
   return (
     <Animated.View style={[style, st]}>
@@ -46,16 +50,20 @@ export function WrapPill({ compact }: { compact?: boolean }) {
 
   const reduced = useReducedMotion();
   const [w, setW] = useState(0);
+  const still = useStill();
   const foil = useSharedValue(0);
   const glint = useSharedValue(0);
   const press = useSharedValue(0);
   useEffect(() => {
-    if (!ready || reduced || !w) return;
-    foil.value = 0;
-    foil.value = withRepeat(withTiming(1, { duration: 5000, easing: Easing.linear }), -1, false);
+    if (!ready || reduced || !w || still) return;
+    runLoop(foil, 5000);
     glint.value = 0;
     glint.value = withRepeat(withSequence(withDelay(980, withTiming(1, { duration: 1120, easing: Easing.bezier(0.77, 0, 0.175, 1) })), withDelay(700, withTiming(1, { duration: 0 }))), -1, false);
-  }, [ready, reduced, w, foil, glint]);
+    return () => {
+      cancelAnimation(foil);
+      cancelAnimation(glint);
+    };
+  }, [ready, reduced, w, still, foil, glint]);
   // the gradient is three bars wide and repeats after two: sliding it by two bars loops without a seam
   const foilStyle = useAnimatedStyle(() => ({ transform: [{ translateX: -2 * w * foil.value }] }));
   const glintStyle = useAnimatedStyle(() => ({ transform: [{ translateX: -0.35 * w + 1.5 * w * glint.value }, { skewX: '-18deg' }] }));

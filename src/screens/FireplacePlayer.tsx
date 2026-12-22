@@ -14,7 +14,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StatusBar, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useDerivedValue, interpolate, useFrameCallback, useReducedMotion, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
-import { Blur, BlurMask, Canvas, Circle, Group, Image as SkImage, Oval, Path, RadialGradient, Rect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
+import { Blur, BlurMask, Canvas, Circle, FilterMode, Group, Image as SkImage, MipmapMode, Oval, Path, RadialGradient, Rect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { hapticSnap, hapticTick } from '../components/haptics';
@@ -671,12 +671,17 @@ function PillowButton({ label, selected, reduced, onPress, style, pillow, childr
 const BLOWN = [...Array(9)].map((_, i) => ({ x: 40 + i * 37, y: -20 - (i % 3) * 30, s: 0.6 + (i % 4) * 0.2, ph: i * 1.3 }));
 function Door({ door, swing, W, H }: { door: SharedValue<number>; swing: SharedValue<number>; W: number; H: number }) {
   const k = W / SW;
-  const leaf = useAnimatedStyle(() => ({
-    opacity: swing.value > 0.995 ? 0 : 1,
-    // turned about its left edge: rotate round the middle, between two shifts of half the width
-    transform: [{ perspective: 760 }, { translateX: -W / 2 }, { rotateY: `${118 * swing.value}deg` }, { translateX: W / 2 }],
-  }));
-  const shade = useAnimatedStyle(() => ({ opacity: 0.55 * swing.value }));
+  // The door leaf is drawn by Skia, not turned as a native view: Android keeps only x and y of a view's 3D shift, so
+  // there the door spun round its own middle and floated into the room (Tyson 22/12). Turned about its left edge, seen
+  // from in front of the middle of the screen
+  const leaf = useDerivedValue(() => [
+    { translateX: W / 2 }, { translateY: H / 2 }, { perspective: 760 },
+    { translateX: -W / 2 }, { rotateY: (118 * swing.value * Math.PI) / 180 }, { translateY: -H / 2 },
+  ]);
+  const leafOp = useDerivedValue(() => (swing.value > 0.995 ? 0 : 1));
+  const shade = useDerivedValue(() => 0.55 * swing.value);
+  const shape = useMemo(() => Skia.RRectXY(Skia.XYWHRect(0, 0, W, H), 45 * k, 45 * k), [W, H, k]);
+  const wood = useImage(DOOR);
   const dim = useAnimatedStyle(() => ({ opacity: 0.6 * (1 - swing.value) }));
   const frost = useDerivedValue(() => 1 - interpolate(door.value, [0.55, 1], [0, 1], 'clamp'));
   const flakes = useDerivedValue(() => {
@@ -697,15 +702,15 @@ function Door({ door, swing, W, H }: { door: SharedValue<number>; swing: SharedV
           </Rect>
         </Group>
         <Path path={flakes} color="#FFFFFF" opacity={flakeOp} />
+        {wood ? (
+          <Group transform={leaf} opacity={leafOp}>
+            <Group clip={shape}>
+              <SkImage image={wood} x={0} y={0} width={W} height={H} fit="cover" sampling={{ filter: FilterMode.Linear, mipmap: MipmapMode.Linear }} />
+              <Rect x={0} y={0} width={W} height={H} color="#1A0703" opacity={shade} />
+            </Group>
+          </Group>
+        ) : null}
       </Canvas>
-      {/* a layer turned in 3D is sorted by depth against its siblings and would sink behind the darkness: it gets a
-          parent of its own, which the native side must not flatten away */}
-      <View collapsable={false} style={StyleSheet.absoluteFill}>
-        <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: W, height: H, borderRadius: 45 * k, overflow: 'hidden' }, leaf]}>
-          <Image source={DOOR} resizeMode="cover" style={{ width: W, height: H }} />
-          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#1A0703' }, shade]} />
-        </Animated.View>
-      </View>
     </Animated.View>
   );
 }

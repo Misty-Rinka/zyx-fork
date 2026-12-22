@@ -1,4 +1,5 @@
 import { TOON_GAP, ToonFill, ToonTile } from '../components/kit/ToonTile';
+import { onLibraryPlaylists } from '../nav/homeEvents';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GlassScroll } from '../components/glass/scrollContext';
 import { useActionSheet, type SheetAction } from '../components/ActionSheet';
@@ -171,6 +172,7 @@ export function LibraryScreen() {
   useDockCollapse(scrollY); // dock Apple Music: cuộn xuống thì thu dock
 
   const [filter, setFilter] = useState<Filter>('playlist'); // mở Thư viện: mặc định ở mục Playlists (chip sáng)
+  useEffect(() => onLibraryPlaylists(() => setFilter('playlist')), []);
   const [sort, setSort] = useState<Sort>('recents');
   const library = useLibrary();
   const { push } = useNav();

@@ -566,13 +566,21 @@ function Root() {
     const alive = new Set(nav.stack.map((pg, i) => pageKey(pg, i)));
     for (const k of [...pageFades.keys()]) if (!alive.has(k)) pageFades.delete(k);
   }, [nav.stack, pageFades]);
+  const depthWas = useRef(depth);
   useLayoutEffect(() => {
     // Đóng hết trang (đổi tab trên dock, hoặc quay lại tới tab): tab hiện rõ ngay
     if (depth === 0) {
       cancelAnimation(tabFade);
       tabFade.value = 1;
+    } else if (depth < depthWas.current) {
+      // A page closed without its slide (Android's Back button, a deleted playlist): the page below was still standing
+      // aside, so the screen came up empty (found 23/12)
+      const below = fadeOf(pageKey(nav.stack[depth - 1], depth - 1));
+      cancelAnimation(below);
+      below.value = 1;
     }
-  }, [depth, tabFade]);
+    depthWas.current = depth;
+  }, [depth, tabFade]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (t: TabId) => {
     if (t === 'live') {
       // already in a live room (one per person): the dock's red button goes back to it; otherwise start one

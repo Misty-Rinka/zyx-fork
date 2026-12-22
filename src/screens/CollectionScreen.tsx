@@ -82,7 +82,21 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const gs = glassShadow(0.6, theme.colors.glassTint !== 'dark');
   const roundGlass = (p: SharedValue<number>) => <GlassFill radius={ROUND_R} solid={0.45} slab press={p} />;
 
-  const [allRows, setRows] = useState<Row[]>([]);
+  // Liked Songs and the user's own playlists are on the phone: read before the first render (23/12). They used to come from
+  // an effect, so the page was built twice while it slid in: once empty, then all over again as another kind of list
+  const readLocal = (): { rows: Row[]; info: Info; isPublic: boolean } | null => {
+    if (page.source === 'liked') {
+      const list = getLikedTracks();
+      return { rows: list, info: { title: t('home.liked'), subtitle: t('col.songs', { n: list.length }), thumb: undefined }, isPublic: false };
+    }
+    if (page.source !== 'local') return null;
+    const p = getPlaylist(page.id);
+    if (!p) return null; // deleted: the effect below closes the page
+    return { rows: getPlaylistTracks(page.id), info: { title: p.title, subtitle: t(p.isPublic ? 'col.public' : 'col.private'), thumb: p.thumb, description: p.description, cover: p.cover }, isPublic: p.isPublic };
+  };
+  const [first] = useState(readLocal);
+  const firstRead = useRef(!!first);
+  const [allRows, setRows] = useState<Row[]>(first?.rows ?? []);
   // Nút "Đã tải" ở Thư viện đang bật: chỉ hiện (và chỉ phát) các bài đã tải về máy
   // Offline: tự chỉ hiện bài đã tải (không đổi lựa chọn đã lưu của nút "Đã tải")
   const offlineNow = useOffline();
@@ -109,9 +123,9 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const batch = batchOf(dlKey);
   const dlCount = allRows.reduce((n, r) => n + (isDownloaded(r.id) ? 1 : 0), 0);
   const allDl = allRows.length > 0 && dlCount === allRows.length;
-  const [info, setInfo] = useState<Info>({ title: page.title, subtitle: '', thumb: page.thumb });
-  const [status, setStatus] = useState<'loading' | 'done' | 'error'>('loading');
-  const [isPublic, setIsPublic] = useState(false);
+  const [info, setInfo] = useState<Info>(first?.info ?? { title: page.title, subtitle: '', thumb: page.thumb });
+  const [status, setStatus] = useState<'loading' | 'done' | 'error'>(first ? 'done' : 'loading');
+  const [isPublic, setIsPublic] = useState(first?.isPublic ?? false);
   const [retry, setRetry] = useState(0);
 
   // Playlist / album YouTube: tải qua mạng (một lần)
@@ -178,20 +192,18 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
 
   // Liked Songs / playlist tự tạo: đọc từ máy, tự cập nhật khi dữ liệu đổi
   useEffect(() => {
-    if (page.source === 'liked') {
-      const list = getLikedTracks();
-      setRows(list);
-      setInfo({ title: t('home.liked'), subtitle: t('col.songs', { n: list.length }), thumb: undefined });
-      setStatus('done');
-    } else if (page.source === 'local') {
-      const p = getPlaylist(page.id);
-      if (!p) return pop(); // playlist đã bị xoá
-      setRows(getPlaylistTracks(page.id));
-      setInfo({ title: p.title, subtitle: t(p.isPublic ? 'col.public' : 'col.private'), thumb: p.thumb, description: p.description, cover: p.cover });
-      setIsPublic(p.isPublic);
-      setStatus('done');
+    if (page.source !== 'liked' && page.source !== 'local') return;
+    if (firstRead.current) {
+      firstRead.current = false; // just read above
+      return;
     }
-  }, [page, dbv, pop, t]);
+    const now = readLocal();
+    if (!now) return pop(); // playlist đã bị xoá
+    setRows(now.rows);
+    setInfo(now.info);
+    setIsPublic(now.isPublic);
+    setStatus('done');
+  }, [page, dbv, pop, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ctx = useMemo<PlayContext>(() => {
     if (page.source === 'liked') return { kind: 'liked', id: 'liked', title: t('home.liked') };

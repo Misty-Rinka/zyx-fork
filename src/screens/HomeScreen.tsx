@@ -40,7 +40,7 @@ import { Text, TextInput } from '../components/T';
 import Animated, { Easing, FadeIn, FadeOut, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { setDockCollapsed, useDockCollapse } from '../components/dockCollapse';
 import { Prof } from '../components/JankMonitor';
-import { onHomeReselect, onTabShown } from '../nav/homeEvents';
+import { onHomeReselect, onTabShown, openLibraryPlaylists } from '../nav/homeEvents';
 import { log } from '../data/applog';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
@@ -245,7 +245,6 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
   const t = useT();
   const { push } = useNav();
   const dbv = useDbVersion();
-  const [deck, setDeck] = useState(false);
   const all = useMemo<PlEntry[]>(() => {
     const liked: PlEntry = {
       key: 'liked', title: t('home.liked'), sub: t('col.songs', { n: getLikedIds().size }), icon: 'heart', iconBg: '#5B3CC4',
@@ -289,7 +288,7 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
   const cover = (e: PlEntry) =>
     e.thumb ? <SmartImage url={e.thumb} size={150} style={[styles.chipCover, popThumb(CHIP_R - 6)]} /> : iconCover(e.icon, e.iconBg ?? theme.colors.skeleton, e.iconBg ? '#FFFFFF' : theme.colors.textSecondary);
   // Portrait (Home redesign 07/12): 2 columns × 3 rows. Liked Songs is a box too. More than 5 → the 6th box is "···"
-  // (opens every playlist as a deck); otherwise the 6th box makes a new playlist
+  // (goes to Library, its playlists; the deck it used to open is gone, Tyson 23/12); otherwise the 6th box makes a new playlist
   // Landscape keeps the older two-column list of up to 8
   const many = row && all.length > 5;
   const shown = row ? all.slice(0, 5) : all.slice(0, 8);
@@ -309,22 +308,9 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
       <View style={[styles.grid, toon && { rowGap: TOON_GAP, marginTop: 6 }]}>
         {shown.map((e) => tile(e.key, e.title, row ? e.sub : undefined, e.open, cover(e), false, e.thumb))}
         {many
-          ? tile('more', t('home.allPlaylists'), t('home.morePlaylists', { n: all.length - 5 }), () => setDeck(true), iconCover('ellipsis-horizontal', plainBg, theme.colors.text))
+          ? tile('more', t('home.allPlaylists'), t('home.morePlaylists', { n: all.length - 5 }), openLibraryPlaylists, iconCover('ellipsis-horizontal', plainBg, theme.colors.text))
           : (!row || all.length < 9) && tile('new', t('home.createPlaylist'), row ? t('home.newPlaylistSub') : undefined, create, iconCover('add', theme.colors.accent, theme.colors.onAccent))}
       </View>
-      <CardDeck
-        open={deck}
-        onClose={() => setDeck(false)}
-        title={t('home.section.myPlaylists')}
-        meta={t('deck.playlistsMeta', { n: all.length })}
-        hint={t('deck.hintOpen')}
-        closeLabel={t('common.close')}
-        items={all.map((e) => ({ key: e.key, title: e.title, sub: e.sub, thumb: e.thumb, icon: e.icon, iconBg: e.iconBg }))}
-        onPick={(i) => {
-          setDeck(false);
-          all[i]?.open();
-        }}
-      />
     </>
   );
 }

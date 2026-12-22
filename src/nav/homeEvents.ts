@@ -34,3 +34,16 @@ export function onTabRequest(f: (t: RequestableTab) => void) {
     tabSubs.delete(f);
   };
 }
+
+// Home's "All playlists" box: go to Library and show its playlists, whatever it was showing before
+const libSubs = new Set<() => void>();
+export function openLibraryPlaylists() {
+  libSubs.forEach((f) => f());
+  requestTab('library');
+}
+export function onLibraryPlaylists(f: () => void) {
+  libSubs.add(f);
+  return () => {
+    libSubs.delete(f);
+  };
+}

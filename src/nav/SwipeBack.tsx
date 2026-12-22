@@ -3,7 +3,6 @@ import { Platform } from 'react-native';
 import { EASE_SHEET as SHEET } from '../theme/motion';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, SharedValue, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -13,10 +12,8 @@ import { PageBackdrop } from '../components/AppBackground';
 import { log } from '../data/applog';
 
 const EDGE = 28; // ngón tay đặt cách cạnh trái bao nhiêu px thì tính là vuốt để quay lại
-const SHADOW_W = 22; // bóng mềm ở mép trái trang
 const ENTER_MS = 350;
 const LEAVE_MS = 240;
-const PARALLAX = 0.3; // the layer underneath sits this share of the screen to the left while covered (like iOS)
 
 // Cho nút "quay lại" trong trang dùng chung hiệu ứng trượt ra
 // Ghi vào nhật ký (mục Vuốt) để dò lỗi lúc vuốt quay lại
@@ -37,6 +34,9 @@ export const useEntered = () => useContext(EnteredContext);
 // Khung cho một trang mở chồng (playlist, album, nghệ sĩ, thể loại...):
 //  - mở ra: trượt vào từ bên phải
 //  - đặt ngón tay sát cạnh trái rồi vuốt sang phải: trang đi theo ngón tay, thả quá 1/3 màn hình (hoặc vuốt nhanh) thì quay lại
+//  - 23/12 (Tyson): the page is not laid over the screen below any more. Both lie side by side on one sheet: the new page
+//    comes in from the right while the screen it was opened from leaves to the left at the same speed. Nothing overlaps, so
+//    there is no background copy, no shadow and no fade to draw during the move (what the next lines describe is history)
 //  - trong lúc trượt: trang có nền đặc + bóng mềm ở mép trái (giống thẻ trượt của iOS), đứng yên thì nền tan đi
 //    để nền chung và hiệu ứng tuyết / lá / cá vẫn chạy phía sau
 //  - `fade` (từ App) là độ hiện của lớp ngay bên dưới (tab, hoặc trang trước): trang mở ra thì lớp dưới mờ đi,
@@ -50,16 +50,15 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     w.value = width;
   }, [width, w]);
   const x = useSharedValue(width);
-  const cover = useSharedValue(1);
   const leaving = useSharedValue(false);
   const [entered, setEntered] = useState(false);
-  // Lớp nền phủ đang hiện (đang trượt vào / đang vuốt / đang trượt ra): chạy kèm hiệu ứng nền cho khớp
-  const [live, setLive] = useState(true);
-  const coverDone = useCallback(() => setLive(false), []);
 
   const { theme } = useTheme();
   const veiled = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
-  const markEntered = useCallback(() => setEntered(true), []);
+  const markEntered = useCallback(() => {
+    endMotion('src/nav/SwipeBack.tsx');
+    setEntered(true);
+  }, []);
   const back = useCallback(() => onBack(), [onBack]);
 
   // Trượt vào
@@ -69,14 +68,19 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     // (recording 20/12 00:46: with the sheet curve the change read as a cut)
     const enter = veiled ? { duration: 440, easing: Easing.linear } : { duration: ENTER_MS, easing: SHEET };
     const wait = veiled ? 60 : 0;
-    if (fade) fade.value = withDelay(wait, withTiming(0, enter));
-    x.value = withDelay(wait, withTiming(0, enter, (done) => {
-      if (!done) return;
-      cover.value = withTiming(0, { duration: 180 }, (ok) => {
-        if (ok) scheduleOnRN(coverDone);
+    // Two frames later: the page has just been built and the phone is still putting its views on screen. Starting at once
+    // lost the first frames of the slide, which are its fastest, so the page seemed to jump in (Tyson 23/12, 120 Hz)
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        if (leaving.value) return;
+        beginMotion('open page');
+        if (fade) fade.value = withDelay(wait, withTiming(0, enter));
+        x.value = withDelay(wait, withTiming(0, enter, (done) => {
+          if (done) scheduleOnRN(markEntered);
+        }));
       });
-      scheduleOnRN(markEntered);
-    }));
+    });
+    return () => cancelAnimationFrame(raf);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Trượt ra rồi đóng trang (dùng cho cả nút back và vuốt)
@@ -85,8 +89,6 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     'worklet';
     if (leaving.value) return;
     leaving.value = true;
-    cover.value = 1;
-    scheduleOnRN(setLive, true);
     const finish = (done?: boolean) => {
       'worklet';
       if (done) scheduleOnRN(back);
@@ -108,8 +110,6 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
   // Vuốt từ cạnh trái
   const onActivate = () => {
     'worklet';
-    cover.value = 1;
-    scheduleOnRN(setLive, true);
     scheduleOnRN(swipeLog, 'bắt đầu vuốt từ cạnh trái');
     scheduleOnRN(beginMotion, 'vuốt quay lại', '');
   };
@@ -131,12 +131,7 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     scheduleOnRN(swipeLog, `thả tay → ở lại trang (kéo ${Math.round(e.translationX)}px)`);
     const back0 = { duration: 400, dampingRatio: 1, velocity: e.velocityX, overshootClamping: true };
     if (fade) fade.value = withSpring(0, { ...back0, velocity: -e.velocityX / Math.max(1, w.value) });
-    x.value = withSpring(0, back0, (done) => {
-      if (done)
-        cover.value = withTiming(0, { duration: 180 }, (ok) => {
-          if (ok) scheduleOnRN(coverDone);
-        });
-    });
+    x.value = withSpring(0, back0);
   };
   const pan = usePanGesture({
     hitSlop: { left: 0, width: EDGE },
@@ -153,10 +148,6 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
   // background copy of its own. The swipe from the left edge runs the same two halves backwards, with the finger
   const pageStyle = useAnimatedStyle(() => ({ transform: [{ translateX: veiled ? (x.value > w.value * 0.5 ? w.value : 0) : x.value }] }));
   const pageVeil = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, (2 * x.value) / Math.max(1, w.value))) }));
-  // Nền đứng yên: trang dịch sang phải bao nhiêu thì lớp nền bên trong dịch ngược lại bấy nhiêu
-  const coverStyle = useAnimatedStyle(() => ({ opacity: cover.value, transform: [{ translateX: -x.value }] }));
-  // Bóng mép trái chỉ hiện khi trang đang trượt (màn hình ngang có chừa tai thỏ bên trái → nếu luôn hiện sẽ thành một lằn tối)
-  const shadowStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, x.value / 24) }));
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -164,18 +155,6 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
         <EnteredContext.Provider value={entered}>
           <GestureDetector gesture={pan}>
             <Animated.View style={[StyleSheet.absoluteFill, pageStyle]}>
-              {/* Bóng mềm ngay bên trái mép trang (chỉ thấy khi trang đã trượt sang phải) */}
-              {!veiled && <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, left: -SHADOW_W, width: SHADOW_W }, shadowStyle]}>
-                <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.16)']} style={StyleSheet.absoluteFill} />
-              </Animated.View>}
-              {/* Trong lúc trượt: phủ một bản sao nền chung (đứng yên, cắt theo khung trang) để che tab / trang phía dưới */}
-              {!veiled && (
-                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-                  <Animated.View style={[StyleSheet.absoluteFill, coverStyle]}>
-                    <PageBackdrop live={live} />
-                  </Animated.View>
-                </View>
-              )}
               {children}
               {veiled && (
                 <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, pageVeil]}>
@@ -191,7 +170,7 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
 }
 
 // Lớp có độ hiện theo một shared value (tab bên dưới, hoặc trang bên dưới trang trên cùng)
-// While covered it also sits a little to the left, and slides back in with the swipe (parallax, like iOS)
+// While a page is open it stands one screen to the left, right beside the page, and comes back with it (23/12)
 export function FadeLayer({ value, style, pointerEvents, children }: {
   value: SharedValue<number>;
   style?: any;
@@ -206,8 +185,8 @@ export function FadeLayer({ value, style, pointerEvents, children }: {
   const { theme } = useTheme();
   const veiled = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
   const s = useAnimatedStyle(() => ({
-    opacity: veiled ? 1 : value.value,
-    transform: [{ translateX: veiled ? 0 : -(1 - value.value) * width * PARALLAX }],
+    opacity: veiled || value.value > 0.001 ? 1 : 0, // fully away: nothing to draw, and a screen reader skips it
+    transform: [{ translateX: veiled ? 0 : -(1 - value.value) * width }],
   }));
   const veil = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.max(0, (value.value - 0.5) * 2)) }));
   return (

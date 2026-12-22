@@ -14,6 +14,7 @@ import Animated, { SharedValue, useAnimatedStyle, useReducedMotion, useSharedVal
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { BlurView } from './Blur';
+import { isHaze } from '../../theme/skin';
 import { Ionicons } from '@expo/vector-icons';
 import { SmartImage } from '../Cover';
 import { Tap } from '../Tap';
@@ -153,7 +154,7 @@ function Deck({ onClose, title, meta, hint, items, onPick, playingKey, playingLa
         <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.bg, opacity: 0.94 }]} />
       ) : (
         <>
-          <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+          <BlurView flat={isHaze() ? 'panel' : undefined} intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,8,12,0.45)' }]} />
         </>
       )}

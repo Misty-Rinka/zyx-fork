@@ -54,6 +54,9 @@ function colourful(c: { r: number; g: number; b: number }) {
 }
 
 export const SQUISH = { stiffness: 600, damping: 28, mass: 1 };
+// Cartoon (22/12, Tyson: buttons should feel springy): pressed, a block sinks and squashes onto its thick edge; let
+// go, it jumps back up past its size and settles
+const BOUNCE = { stiffness: 420, damping: 12, mass: 1 };
 const APressable = Animated.createAnimatedComponent(Pressable);
 
 export type TapKind = 'button' | 'card' | 'row';
@@ -77,27 +80,31 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   // Pop boxes that keep their own shadow size / colour (player buttons, song rows): these replace the theme's values
   popOffset?: number;
   popColor?: string;
+  bounce?: 'none'; // the springy timing without moving this view: the child draws its own press (the fireplace's pillows)
 };
 
-export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk = false, style, children, onPressIn, onPressOut, onPress, disabled, ref, popOffset, popColor, ...rest }: Props) {
+export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk = false, style, children, onPressIn, onPressOut, onPress, disabled, ref, popOffset, popColor, bounce, ...rest }: Props) {
   const reduced = useReducedMotion();
   const p = useSharedValue(0);
   const pop = popMode.on;
   const o = shadow === 'none' ? 0 : popOffset != null ? popOffset : pop && popMode.offset ? popShadowOffset(radius) : 0;
   const sink = kind !== 'row' && o > 0; // Pop with a hard shadow: slide onto it
   const ownShadow = sink && shadow === 'self';
-  const shrink = kind === 'button' ? 0.06 : kind === 'card' ? 0.02 : 0;
+  const toon = skinMode.id === 'cartoon' && kind !== 'row';
+  const up = toon || bounce ? BOUNCE : SQUISH;
+  const shrink = toon ? (kind === 'button' ? 0.09 : 0.035) : kind === 'button' ? 0.06 : kind === 'card' ? 0.02 : 0;
   const shadowColor = popColor ?? popMode.shadow;
 
   const animated = useAnimatedStyle(() => {
     const v = p.get();
-    if (reduced) return {}; // reduced motion: only the highlight below
+    if (reduced || bounce) return {}; // reduced motion: only the highlight below
     if (sink) {
       const d = o * v;
       return ownShadow
         ? { transform: [{ translateX: d }, { translateY: d }], boxShadow: `${o - d}px ${o - d}px 0px ${shadowColor}` }
         : { transform: [{ translateX: d }, { translateY: d }] };
     }
+    if (toon) return { transform: [{ translateY: 3 * v }, { scaleX: 1 - shrink * 0.45 * v }, { scaleY: 1 - shrink * v }] };
     if (shrink) return { transform: [{ scale: 1 - shrink * v }] };
     return {};
   });
@@ -136,7 +143,7 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
       onPressOut={(e) => {
         // a quick tap must still read as a press: finish going down, then spring back
         const now = p.get();
-        p.set(reduced ? withTiming(0, { duration: 140 }) : now < 0.6 ? withSequence(withTiming(1, { duration: 70 }), withSpring(0, SQUISH)) : withSpring(0, SQUISH));
+        p.set(reduced ? withTiming(0, { duration: 140 }) : now < 0.6 ? withSequence(withTiming(1, { duration: 70 }), withSpring(0, up)) : withSpring(0, up));
         onPressOut?.(e);
       }}
       onPress={(e) => {

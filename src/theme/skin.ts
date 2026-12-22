@@ -200,3 +200,12 @@ export const matChip = (on: boolean) =>
   skinMode.id === 'material'
     ? ({ flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, borderWidth: 1, borderColor: on ? 'transparent' : 'rgba(128,128,128,0.45)', backgroundColor: on ? skinMode.look.tonal : 'transparent' } as const)
     : null;
+
+// The one colour a Cartoon page fades into at its top and bottom edge: the page colour, or the average of the picture
+// (measured on the bundled ice / night pictures). null = the user's own photo or video, which has no one colour
+export function toonSky(c: { bg: string; dark?: boolean } | undefined, page: string): string | null {
+  if (!c || c.bg === 'image' || c.bg === 'video') return null;
+  if (c.bg === 'ice') return c.dark ? '#1B5188' : '#8BC9F1';
+  if (c.bg === 'night') return c.dark ? '#101736' : '#D2DEF1';
+  return page;
+}

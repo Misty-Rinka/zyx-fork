@@ -77,6 +77,7 @@ import { ThemeTransition } from './src/theme/ThemeTransition';
 import { AppUpdater } from './src/components/AppUpdater';
 import { AppGateLock } from './src/components/AppGateLock';
 import { UpdateNotice } from './src/components/UpdateNotice';
+import { StatusVeil } from './src/components/TabHeader';
 import { AuthGate } from './src/screens/AuthGate';
 import { AdminDeviceScreen, AdminScreen } from './src/screens/AdminScreen';
 import { NotificationsScreen } from './src/screens/NotificationsScreen';
@@ -658,6 +659,7 @@ function Root() {
                 ) : (
                   <ThemeStudioScreen />
                 )}
+                {pg.type === 'collection' || pg.type === 'artist' || pg.type === 'user' || pg.type === 'myCollection' ? null : <StatusVeil />}
               </SwipeBack>
               </Freeze>
               </PageGlass>

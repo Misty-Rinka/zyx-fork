@@ -23,7 +23,7 @@ import { TabId } from '../theme/types';
 import { requestSearchFocus } from '../screens/searchFocus';
 import { DockGlyph } from './DockIcons';
 import { LABELS } from './FloatingDock';
-import { skinMode, toonEdge } from '../theme/skin';
+import { skinMode, toonEdge, toonSky } from '../theme/skin';
 import { GlassFill, glassShadow, hasLiquidGlass } from './Glass';
 import { SmartImage } from './Cover';
 import { usePlayerPick, ViewRef } from '../player/PlayerProvider';
@@ -297,6 +297,8 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const colW = W - M * 2 - H * 2 - GAP * 2 + (hasSearch ? 0 : H + GAP);
   const dropY = H + MGAP - (H - MH) / 2; // đầy đủ: nằm trên thanh; thu: hạ xuống ngang hàng thanh
   const pp = playerProgress;
+  const cart = skinMode.id === 'cartoon' ? theme.cartoon : undefined;
+  const fadeTo = cart ? toonSky(cart, theme.colors.bg) : null;
   const scrim = useAnimatedStyle(() => ({ transform: [{ translateY: c.value * (track ? MH + MGAP : 0) }] }));
   // two pills laid out once (11/12): the full-width one above the bar and the short one beside the round button.
   // The full one sinks and fades out, the short one settles in from above — no width changes, no text re-flow per frame
@@ -338,16 +340,16 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
       onIn?.();
       sv.value = withSpring(reduced ? 1 : k, SQUISH);
     },
-    onPressOut: () => (sv.value = withSpring(1, SQUISH)),
+    onPressOut: () => (sv.value = withSpring(1, skinMode.id === 'cartoon' ? { stiffness: 420, damping: 12, mass: 1 } : SQUISH)),
   });
 
   return (
     <View pointerEvents={hidden ? 'none' : 'box-none'} style={StyleSheet.absoluteFill}>
       {/* Cartoon: white cards slid behind the white dock and the two ran into each other. The page fades into its own
-          background before it gets there (not over a picture, which has no one colour to fade into) */}
-      {skinMode.id === 'cartoon' && (theme.cartoon?.bg === 'plain' || theme.cartoon?.bg === 'palette') ? (
+          background before it gets there (over ice and night snow: into that picture's own colour; not over your photo or video) */}
+      {fadeTo ? (
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: bottom + H + MGAP + MH + 34 }, scrim]}>
-          <LinearGradient colors={[`${theme.colors.bg}00`, `${theme.colors.bg}D9`, theme.colors.bg]} locations={[0, 0.42, 1]} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={[`${fadeTo}00`, `${fadeTo}D9`, fadeTo]} locations={[0, 0.42, 1]} style={StyleSheet.absoluteFill} />
         </Animated.View>
       ) : null}
       <View pointerEvents="box-none" style={[styles.layer, { left: 0, right: 0, bottom, height: H + MGAP + MH + 20 }]}>

@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // The shared top row of every tab (08/12 design): Alex on the left, the title (or Home's Song / Feed switch) in the
 // middle, one action on the right. It floats over the page, so it stays put while the list scrolls under it.
 //
@@ -5,7 +6,7 @@
 // it — once the list has scrolled a little, the content passing under the row is blurred and faded out towards the
 // status bar, so titles and cards never collide with Alex, the title, the avatar or the clock (HIG: scroll edge
 // effect instead of a solid bar).
-import { skinMode } from '../theme/skin';
+import { skinMode, toonSky } from '../theme/skin';
 import { usePerfFlags } from '../debug/perfFlags';
 import React from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
@@ -24,6 +25,7 @@ import { Tap } from './Tap';
 
 // the app icon's letters cut out of their tile (from assets/app-icons/zxal-teal-android-fg.png)
 const ZXAL = require('../../assets/zxal-mark.png');
+const ZXAL_NOEL = require('../../assets/cartoon/zxal-noel.png'); // Cartoon: his Christmas lettering with the hat
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 
 export const HEADER_H = 52;
@@ -44,12 +46,12 @@ export function ScrollEdge({ y, top, inRow }: { y: SharedValue<number>; top: num
   // Pop is flat: the page colour fades in, no blur
   // Dot and Material too (11/12): this was the last live blur left on every tab page in those styles
   if (popMode.on || skinMode.id || Platform.OS === 'web') {
-    const c = theme.colors.bg;
-    // Cartoon (22/12, Tyson: "too solid"): only a light veil so the header stays readable; over a picture (ice, night
-    // snow, your photo) a slab of one colour looked like a lid on the page, so it is lighter still
+    // Cartoon (22/12, Tyson: "too solid"): a light veil in the background's own colour (ice blue over the ice, not the
+    // page's navy), just enough to read the header; lighter still over a photo or a video
     const toon = skinMode.id === 'cartoon';
-    const soft = toon && theme.cartoon?.bg !== 'plain' && theme.cartoon?.bg !== 'palette';
-    const fade = (toon ? (soft ? [`${c}8C`, `${c}4D`, `${c}00`] : [`${c}D9`, `${c}80`, `${c}00`]) : [c, c, `${c}00`]) as [string, string, string];
+    const sky = toon ? toonSky(theme.cartoon, theme.colors.bg) : null;
+    const c = sky ?? theme.colors.bg;
+    const fade = (toon ? (sky ? [`${c}D9`, `${c}80`, `${c}00`] : [`${c}8C`, `${c}4D`, `${c}00`]) : [c, c, `${c}00`]) as [string, string, string];
     return (
       <Animated.View pointerEvents="none" style={[frame, style]}>
         <LinearGradient colors={fade} locations={toon ? [0, 0.6, 1] : [0, 0.7, 1]} style={StyleSheet.absoluteFill} />
@@ -81,7 +83,7 @@ export function TabHeader({ top, title, right, center, y }: { top: number; title
         )}
       </View>
       {/* ZYX Lab (20/12, Tyson): Alex is hidden; the ZX AL lettering, with no tile behind it, takes his corner */}
-      {IS_LAB ? <Image source={ZXAL} accessibilityLabel="ZYX" style={{ width: 44, height: 44 }} /> : <AlexButton size={44} />}
+      {IS_LAB ? <Image source={skinMode.id === 'cartoon' ? ZXAL_NOEL : ZXAL} accessibilityLabel="ZYX" resizeMode="contain" style={skinMode.id === 'cartoon' ? { width: 56, height: 56, marginLeft: -4, marginVertical: -6 } : { width: 44, height: 44 }} /> : <AlexButton size={44} />}
       <View style={{ flex: 1 }} />
       <View>{right}</View>
     </View>
@@ -106,3 +108,13 @@ export function HeaderCircle({ icon, label, onPress, active }: { icon: React.Com
   );
 }
 const circle = StyleSheet.create({ btn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' } });
+
+// Cartoon: pages opened over a tab scroll right up under the phone's clock, and their words ran through the digits
+// (Support ZYX, 22/12). A short veil in the background's own colour behind the clock; other styles are left as they are
+export function StatusVeil() {
+  const { theme } = useTheme();
+  const { top } = useSafeAreaInsets();
+  if (skinMode.id !== 'cartoon' || !top) return null;
+  const c = toonSky(theme.cartoon, theme.colors.bg) ?? theme.colors.bg;
+  return <LinearGradient pointerEvents="none" colors={[`${c}F2`, `${c}D9`, `${c}00`]} locations={[0, 0.7, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 14 }} />;
+}

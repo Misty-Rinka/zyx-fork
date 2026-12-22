@@ -266,7 +266,7 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
   };
   const toon = skinMode.id === 'cartoon';
   const tile = (key: string, title: string, sub: string | undefined, onPress: () => void, cover: React.ReactNode, wide?: boolean, thumb?: string) => (
-    <Tap key={key} kind="card" radius={CHIP_R} shadow="fill" onPress={onPress} accessibilityLabel={title} style={[styles.chip, wide && styles.chipWide, glassShadow(0.8, theme.colors.glassTint !== 'dark')]}>
+    <Tap key={key} kind="card" radius={CHIP_R} shadow="fill" onPress={onPress} accessibilityLabel={title} style={[styles.chip, toon && !wide && { width: '47%' }, wide && styles.chipWide, glassShadow(0.8, theme.colors.glassTint !== 'dark')]}>
       {toon ? (
         <ToonTile thumb={thumb} liked={key === 'liked'} title={title} sub={sub} cover={cover} />
       ) : (p) => (

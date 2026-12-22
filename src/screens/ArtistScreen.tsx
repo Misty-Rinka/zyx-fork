@@ -1,3 +1,5 @@
+import { ToonFill } from '../components/kit/ToonTile';
+import { toonEdge } from '../theme/skin';
 import { skinMode } from '../theme/skin';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { GlassScroll } from '../components/glass/scrollContext';
@@ -36,7 +38,7 @@ import { Tap } from '../components/Tap';
 const PAD = 16;
 const HERO_H = 520;
 const HERO_FLAT = 400; // Dot / Material: the photo's height before the sheet covers its foot
-const PlainFill = ({ children }: { children: React.ReactNode; from?: number }) => <View style={StyleSheet.absoluteFill}>{children}</View>;
+const PlainFill = ({ children }: { children: React.ReactNode; from?: number }) => <View style={[StyleSheet.absoluteFill, skinMode.id === 'cartoon' && { borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' }]}>{children}</View>;
 const CARD = 140;
 
 // Trang nghệ sĩ đã tải: mở lại trong cùng phiên thì hiện ngay
@@ -138,7 +140,9 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
     if (cards.some((c) => c.kind === 'album')) return 'albums';
     return 'other';
   };
-  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [HERO_H - 160, HERO_H - 80], [0, 1], 'clamp') }));
+  // Cartoon: the bar is there before the name on the page slides under the back button
+  const toonBar = skinMode.id === 'cartoon' ? [HERO_FLAT - pad.top - 76, HERO_FLAT - pad.top - 40] : [HERO_H - 160, HERO_H - 80];
+  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, toonBar, [0, 1], 'clamp') }));
   const lastDay = (at: number) => new Date(at).toLocaleDateString(undefined, { weekday: 'long' });
   const ink = popMode.ink;
 
@@ -146,7 +150,25 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
   // (white text); sideways they sit on the page, so they take the theme's colours
   // Material: Follow is the key block, Following an outlined pill with a tick
   const matFollow = skinMode.id === 'material' && !isPop ? (following ? { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(128,128,128,0.45)' } : { backgroundColor: theme.colors.accent, borderWidth: 0, borderRadius: 16 }) : null;
-  const actionsEl = (onPhoto: boolean) => (
+  const toon = skinMode.id === 'cartoon';
+  const actionsEl = (onPhoto: boolean) => toon ? (
+    <View style={[styles.actions, { gap: 12, marginTop: 20 }]}>
+      <Tap kind="button" radius={18} haptic="light" onPress={() => playAll(false)} disabled={!songs.length} accessibilityLabel={t('home.play')} style={[styles.toonBtn, { flex: 1.15, opacity: songs.length ? 1 : 0.4 }]}>
+        <ToonFill color={accent} radius={18} snow={0} />
+        <Ionicons name="play" size={17} color={onAccent} />
+        <Text style={{ color: onAccent, fontWeight: '800', fontSize: 16 }}>{t('home.play')}</Text>
+      </Tap>
+      <Tap kind="button" radius={18} haptic="light" onPress={toggleFollow} accessibilityState={{ selected: following }} style={[styles.toonBtn, { flex: 1 }]}>
+        <ToonFill radius={18} snow={0} />
+        {following && <Ionicons name="checkmark" size={17} color={accentText} />}
+        <Text numberOfLines={1} style={{ color: text, fontWeight: '800', fontSize: 16 }}>{t(following ? 'artist.following' : 'artist.follow')}</Text>
+      </Tap>
+      <Tap kind="button" radius={18} haptic="select" onPress={() => playAll(true)} disabled={!songs.length} accessibilityLabel={t('artist.shuffle')} style={[styles.toonBtn, { width: 52 }]}>
+        <ToonFill radius={18} snow={0} />
+        <Ionicons name="shuffle" size={21} color={shuffle ? accentText : text} />
+      </Tap>
+    </View>
+  ) : (
             <View style={styles.actions}>
               <Tap kind="button" radius={23} haptic="light" onPress={() => playAll(false)} disabled={!songs.length} accessibilityLabel={t('home.play')} style={[styles.pillBtn, !onPhoto && styles.pillFit, { backgroundColor: accent, opacity: songs.length ? 1 : 0.4 }, isPop && { borderWidth: 2.5, borderColor: ink }]}>
                 <Ionicons name="play" size={16} color={onAccent} />
@@ -177,7 +199,7 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
   );
   const mineEl = (
 mine.top && (
-            <Tap kind="row" radius={20} shadow="fill" onPress={() => playTrack(mine.top!.track, [mine.top!.track], ctx)} style={styles.mineRow}>
+            <Tap kind="row" radius={20} shadow="fill" onPress={() => playTrack(mine.top!.track, [mine.top!.track], ctx)} style={[styles.mineRow, toon && { marginTop: 26, paddingTop: 22 }]}>
               {(p) => (
                 <>
                   <GlassFill radius={20} solid={0.45} slab press={p} />
@@ -187,7 +209,7 @@ mine.top && (
                     <Text numberOfLines={1} style={{ color: text, fontSize: 15, fontWeight: '700', marginTop: 2 }}>{mine.top!.track.title}</Text>
                     <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12 }}>{t('artist.mostLine', { n: mine.top!.plays, day: lastDay(mine.top!.lastAt) })}</Text>
                   </View>
-                  <View style={[styles.minePlay, { backgroundColor: accent }, isPop && { borderWidth: 2, borderColor: ink }]}>
+                  <View style={[styles.minePlay, { backgroundColor: accent }, toon && { borderRadius: 13, height: 35, boxShadow: `0px 3px 0px ${toonEdge(accent)}` }, isPop && { borderWidth: 2, borderColor: ink }]}>
                     <Ionicons name="play" size={14} color={onAccent} style={{ marginLeft: 2 }} />
                   </View>
                 </>
@@ -200,6 +222,9 @@ mine.top && (
   const songsEl = (
     <>
           {songs.length > 0 && <Text style={[styles.section, { color: text }]}>{t('artist.topSongs')}</Text>}
+          {/* Cartoon: the list is one card, so the names never lie on the ice or the night picture */}
+          <View style={toon && songs.length ? { marginTop: 12, paddingTop: 20, paddingBottom: 8, paddingHorizontal: 12 } : null}>
+          {toon && songs.length ? <ToonFill radius={22} snow={1} /> : null}
           {songs.map((s, i) => (
             <Tap kind="row" radius={16} key={s.id} onPress={() => playTrack(s, songs, ctx)} onLongPress={() => songMenu(s)} style={[styles.row, skinMode.id === 'material' ? { backgroundColor: s.id === track.id ? skinMode.look.tint : surface, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 8, marginVertical: 1.5 } : null]}>
               <Text style={{ width: 20, color: s.id === track.id ? accentText : text, fontSize: 14, fontWeight: '500', fontVariant: ['tabular-nums'], textAlign: 'center', opacity: s.id === track.id ? 1 : 0.55 }}>{i + 1}</Text>
@@ -217,6 +242,7 @@ mine.top && (
               </Tap>
             </Tap>
           ))}
+          </View>
     </>
   );
   const shelvesEl = (side: number) =>
@@ -292,7 +318,7 @@ mine.top && (
     <View style={StyleSheet.absoluteFill}>
       <GlassScroll y={scrollY}>
       <Animated.ScrollView showsVerticalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: pad.bottom + pad.endPadding }}>
-        <View style={{ height: flat ? HERO_FLAT : HERO_H }}>
+        <View style={[{ height: flat ? HERO_FLAT : HERO_H }, toon && { borderBottomLeftRadius: 34, borderBottomRightRadius: 34, backgroundColor: surface, boxShadow: `0px 7px 0px ${theme.colors.glassTint === 'dark' ? '#161B33' : 'rgba(60,70,100,0.28)'}` }]}>
           <StretchyBg scrollY={scrollY} height={flat ? HERO_FLAT : HERO_H}>
             <HeroWrap from={0.62}>
               {thumb ? (
@@ -302,7 +328,7 @@ mine.top && (
                   <Ionicons name="person" size={96} color={textSecondary} />
                 </View>
               )}
-              <LinearGradient colors={['rgba(0,0,0,0.3)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.45)']} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
+              <LinearGradient colors={['rgba(0,0,0,0.3)', 'rgba(0,0,0,0)', toon ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,0.45)']} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
             </HeroWrap>
             {/* the lower part of the photo blurs in gradually. A sibling of FadeBottom, not inside it: two masks
                 nested drew the blur at the top of the screen with a hard edge on iPhone (Tyson 07/12) */}
@@ -325,7 +351,7 @@ mine.top && (
         {/* Dot / Material (11/12, Tyson): the page is a sheet with round top corners lying over the photo; the name and
             the buttons sit on the sheet, not on the picture */}
         {flat && (
-          <View style={{ marginTop: -40, borderTopLeftRadius: 36, borderTopRightRadius: 36, borderCurve: 'continuous', backgroundColor: theme.colors.bg, paddingHorizontal: PAD + 4, paddingTop: 26, boxShadow: skinMode.id === 'dot' ? '0px -10px 24px rgba(0,0,0,0.18)' : undefined }}>
+          <View style={toon ? { paddingHorizontal: PAD + 4, paddingTop: 26 } : { marginTop: -40, borderTopLeftRadius: 36, borderTopRightRadius: 36, borderCurve: 'continuous', backgroundColor: theme.colors.bg, paddingHorizontal: PAD + 4, paddingTop: 26, boxShadow: skinMode.id === 'dot' ? '0px -10px 24px rgba(0,0,0,0.18)' : undefined }}>
             <Text numberOfLines={2} style={[styles.name, { color: text }]}>{name}</Text>
             <Text numberOfLines={1} style={[styles.heroSub, { color: textSecondary }]}>
               {mine.plays ? t('artist.playedTimes', { n: mine.plays }) : t('kind.artist')}
@@ -334,7 +360,7 @@ mine.top && (
           </View>
         )}
 
-        <View style={{ paddingHorizontal: PAD, paddingTop: 8, backgroundColor: flat ? theme.colors.bg : undefined }}>
+        <View style={{ paddingHorizontal: PAD, paddingTop: 8, backgroundColor: flat && !toon ? theme.colors.bg : undefined }}>
           {/* Your most played: the song of this artist played most on this phone */}
           {mineEl}
 
@@ -358,7 +384,7 @@ mine.top && (
         {isPop ? (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.bg, borderBottomWidth: 2.5, borderColor: ink }]} />
         ) : flat ? (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.bg }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.bg }, toon && { bottom: 0, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, backgroundColor: surface, boxShadow: skinMode.look.upShadow }]} />
         ) : (
           <MaskedView style={StyleSheet.absoluteFill} maskElement={<LinearGradient colors={['#000', '#000', 'transparent']} locations={[0, 0.6, 1]} style={{ flex: 1 }} />}>
             <BlurView intensity={40} tint={theme.colors.glassTint === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
@@ -367,13 +393,13 @@ mine.top && (
         )}
         <Text numberOfLines={1} style={[styles.barName, { top: pad.top + 18, color: text }]}>{name}</Text>
       </Animated.View>
-      <Tap kind="button" radius={BACK_R} onPress={goBack} hitSlop={10} accessibilityLabel={t('common.back')} style={[styles.back, { borderRadius: BACK_R, top: pad.top + 8, left: PAD }, !isPop && styles.backFrost]}>
-        {!isPop && <FrostFill radius={BACK_R} dark wash={0.2} />}
-        <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
+      <Tap kind="button" radius={BACK_R} onPress={goBack} hitSlop={10} accessibilityLabel={t('common.back')} style={[styles.back, { borderRadius: BACK_R, top: pad.top + 8, left: PAD }, !isPop && styles.backFrost, toon && { overflow: 'visible' }]}>
+        {toon ? <ToonFill radius={21} snow={0} edge={4} /> : !isPop && <FrostFill radius={BACK_R} dark wash={0.2} />}
+        <Ionicons name="chevron-back" size={22} color={toon ? text : '#FFFFFF'} />
       </Tap>
-      <Tap kind="button" radius={BACK_R} onPress={openMore} hitSlop={10} accessibilityLabel={t('home.more')} style={[styles.back, { borderRadius: BACK_R, top: pad.top + 8, right: PAD }, !isPop && styles.backFrost]}>
-        {!isPop && <FrostFill radius={BACK_R} dark wash={0.2} />}
-        <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
+      <Tap kind="button" radius={BACK_R} onPress={openMore} hitSlop={10} accessibilityLabel={t('home.more')} style={[styles.back, { borderRadius: BACK_R, top: pad.top + 8, right: PAD }, !isPop && styles.backFrost, toon && { overflow: 'visible' }]}>
+        {toon ? <ToonFill radius={21} snow={0} edge={4} /> : !isPop && <FrostFill radius={BACK_R} dark wash={0.2} />}
+        <Ionicons name="ellipsis-horizontal" size={20} color={toon ? text : '#FFFFFF'} />
       </Tap>
     </View>
   );
@@ -429,6 +455,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 },
   // sideways the buttons share the left column's width instead of overflowing it (10/12)
   pillFit: { flex: 1, paddingHorizontal: 10 },
+  toonBtn: { height: 48, borderRadius: 18, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   pillBtn: { height: 46, borderRadius: 23, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   roundBtn: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   mineRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 20, marginTop: 6 },

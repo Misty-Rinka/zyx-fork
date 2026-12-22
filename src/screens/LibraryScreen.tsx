@@ -1,4 +1,4 @@
-import { TOON_GAP, ToonTile } from '../components/kit/ToonTile';
+import { TOON_GAP, ToonFill, ToonTile } from '../components/kit/ToonTile';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GlassScroll } from '../components/glass/scrollContext';
 import { useActionSheet, type SheetAction } from '../components/ActionSheet';
@@ -460,7 +460,7 @@ export function LibraryScreen() {
     } else if (layout === 'columns') {
       const cols = Math.max(2, Math.floor(innerW / 220));
       const toon = skinMode.id === 'cartoon';
-      const gx = toon ? 14 : 8;
+      const gx = toon ? 20 : 8;
       const w = (innerW - gx * (cols - 1)) / cols;
       grid = { columns: cols, cellWidth: w, gapX: gx, gapY: toon ? TOON_GAP : 8 };
       // Glass cells on the Default style too (07/12: the flat cells looked unfinished over a photo background).
@@ -745,8 +745,11 @@ export function LibraryScreen() {
       <View style={{ paddingTop: pad.top + HEADER_GAP, paddingHorizontal: H_PAD }}>
         {/* the page title (the name) floats over this spot: TabHeader below */}
         <View style={{ height: HEADER_H }} />
-        <View style={{ marginTop: 14 }}>
-          <View style={[{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: profile.wallColor }, popMode.on && { borderWidth: popMode.line, borderColor: popMode.ink, borderCurve: 'circular' }]}>
+        <View style={{ marginTop: skinMode.id === 'cartoon' ? 24 : 14 }}>
+          {/* Cartoon: the cover, the avatar and the two numbers are one chunky card with snow on it (over the ice the
+              numbers used to lie bare on the picture) */}
+          {skinMode.id === 'cartoon' ? <ToonFill radius={26} snow={1.2} /> : null}
+          <View style={[{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: profile.wallColor }, skinMode.id === 'cartoon' && { margin: 7, marginBottom: 0, height: COVER2_H - 7, borderRadius: 20, borderCurve: 'circular' }, popMode.on && { borderWidth: popMode.line, borderColor: popMode.ink, borderCurve: 'circular' }]}>
             {hasCover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
             {hasCover && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />}
             <Text numberOfLines={1} style={[{ position: 'absolute', left: 24 + 96 + 12, right: 14, bottom: 12, color: hasCover || skinMode.id === 'cartoon' ? '#FFFFFF' : text, fontSize: 14, fontWeight: '600' }, heroShadow]}>
@@ -754,7 +757,7 @@ export function LibraryScreen() {
             </Text>
           </View>
           <Tap kind="button" radius={48} onPress={() => setMeOpen(true)} accessibilityLabel={profile.name} style={{ position: 'absolute', left: 24, top: COVER2_H - 62, width: 96, height: 96 }}>
-            <View style={[styles.avatar2, { backgroundColor: profile.avatarColor }, popMode.on && { borderColor: popMode.ink }, avatarFrame ? { borderWidth: 0 } : null]}>
+            <View style={[styles.avatar2, { backgroundColor: profile.avatarColor }, skinMode.id === 'cartoon' && { borderWidth: 4, borderColor: skinMode.look.up, boxShadow: '0px 5px 0px rgba(20,28,60,0.28)' }, popMode.on && { borderColor: popMode.ink }, avatarFrame ? { borderWidth: 0 } : null]}>
               <View style={[StyleSheet.absoluteFill, { borderRadius: 48, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }]}>
                 {profile.avatar ? (
                   <Image source={{ uri: profile.avatar }} resizeMode="cover" style={StyleSheet.absoluteFill} />
@@ -769,7 +772,7 @@ export function LibraryScreen() {
               )}
             </View>
           </Tap>
-          <View style={{ height: 44, marginTop: 8, paddingRight: 14, flexDirection: 'row', justifyContent: 'flex-end', gap: 22 }}>
+          <View style={{ height: skinMode.id === 'cartoon' ? 56 : 44, marginTop: 8, paddingRight: skinMode.id === 'cartoon' ? 20 : 14, flexDirection: 'row', justifyContent: 'flex-end', gap: 22 }}>
             {[
               [myFollowers, t('community.followers')] as const,
               [myFollowing, t('community.followingCount')] as const,
@@ -782,7 +785,7 @@ export function LibraryScreen() {
           </View>
         </View>
       </View>
-      <View style={{ paddingHorizontal: H_PAD, marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: popMode.on ? 14 : 8, marginBottom: popMode.on ? 6 : 0 }}>
+      <View style={{ paddingHorizontal: H_PAD, marginTop: skinMode.id === 'cartoon' ? 22 : 14, flexDirection: 'row', alignItems: 'center', gap: popMode.on ? 14 : 8, marginBottom: popMode.on ? 6 : 0 }}>
         <View style={[styles.field2, { flex: 1, minWidth: 0, height: 40, borderRadius: 20, paddingRight: 4 }]}>
           {/* Dot: a field is pressed in, the round buttons beside it are raised */}
           <GlassFill radius={20} solid={0.5} slab sunk={skinMode.id === 'dot'} />

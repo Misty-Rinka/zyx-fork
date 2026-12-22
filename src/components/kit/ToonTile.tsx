@@ -15,8 +15,11 @@ export function ToonTile({ thumb, liked, face: own, title, sub, cover }: { thumb
   return (
     <>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 18, borderCurve: 'circular', backgroundColor: c.face, boxShadow: `0px 5px 0px ${c.edge}` }]} />
-      {cover}
-      <View style={{ flex: 1, marginLeft: 10, marginRight: 8, paddingTop: 5 }}>
+      {/* the cover a little smaller than in the other styles: the two columns stand further apart here */}
+      <View style={{ width: 44, height: 50, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ transform: [{ scale: 0.9 }] }}>{cover}</View>
+      </View>
+      <View style={{ flex: 1, marginLeft: 9, marginRight: 6, paddingTop: 5 }}>
         <Text numberOfLines={1} style={{ color: c.ink, fontSize: 14, fontWeight: '800' }}>{title}</Text>
         {!!sub && <Text numberOfLines={1} style={{ color: c.soft, fontSize: 11.5, fontWeight: '500', marginTop: 1 }}>{sub}</Text>}
       </View>

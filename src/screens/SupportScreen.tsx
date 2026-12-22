@@ -151,8 +151,11 @@ export function SupportScreen() {
         kind="button"
         radius={20}
         onPress={() => setWay(id)}
-        style={[styles.wayTile, toon && { paddingTop: 24 }, skin(18), on ? { borderWidth: pop ? popMode.line + 1 : 2, borderColor: pop ? popMode.ink : accent } : null, pop && on ? { backgroundColor: POP_ACCENTS.yellow } : null]}
+        style={[styles.wayTile, toon && { paddingTop: 24 }, skin(18), on && !toon ? { borderWidth: pop ? popMode.line + 1 : 2, borderColor: pop ? popMode.ink : accent } : null, pop && on ? { backgroundColor: POP_ACCENTS.yellow } : null]}
       >
+        {/* Cartoon: the ring is a view of its own under the snow, round the block and its edge (a border pushed the block
+            out of line and stuck out on the sides, 22/12) */}
+        {toon && on ? <View pointerEvents="none" style={{ position: 'absolute', left: -3, right: -3, top: -3, bottom: -9, borderRadius: 23, backgroundColor: accent }} /> : null}
         {!pop && <FrostFill radius={20} />}
         {toon ? <ToonBadge color={id === 'vn' ? '#2FB37F' : '#8F7BF2'}><Ionicons name={icon} size={20} color="#FFFFFF" /></ToonBadge> : <Ionicons name={icon} size={24} color={pop ? '#111111' : on ? accent : text} />}
         <Text style={{ color: pop ? '#111111' : text, fontSize: 15.5, fontWeight: '700', marginTop: 10 }}>{label}</Text>

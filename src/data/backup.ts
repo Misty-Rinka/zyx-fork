@@ -1,13 +1,14 @@
 // Sao lưu thư viện theo tài khoản (bảng library_backups, xem supabase/008_library_backup.sql).
 // Dữ liệu thư viện (playlist, Liked Songs, mục đã lưu, lịch sử nghe) nằm trong máy. Cài lại app = mất sạch,
 // nên app tự gửi một bản sao lên tài khoản:
-//  - có thay đổi → gửi sau ít nhất 90 giây kể từ lần gửi trước (gom nhiều thay đổi thành một lần), chuyển app xuống nền → gửi ngay
+//  - playlist / bài thích / mục đã lưu / Collection đổi → gửi sau ít nhất 90 giây kể từ lần gửi trước, chuyển app xuống nền → gửi ngay
+//  - chỉ lịch sử nghe hoặc theme đổi → nhiều nhất 30 phút một lần (QUIET_GAP)
 //  - nội dung y như lần gửi trước thì không gửi
 // Khôi phục: đăng nhập trên máy có thư viện TRỐNG (vừa cài lại) → tải bản sao về. Chưa có bản sao (bản app cũ chưa sao lưu)
 // thì kéo về những playlist từng để Công khai.
 // Một máy chỉ sao lưu cho tài khoản đầu tiên dùng nó (đăng nhập tài khoản khác trên cùng máy thì không ghi đè bản của người kia).
 import { AppState, Platform } from 'react-native';
-import { cacheGet, cacheSet, exportLibrary, importLibrary, subscribeDb, type LibraryDump } from './db';
+import { cacheGet, cacheSet, exportLibrary, importLibrary, libraryMark, subscribeDb, type LibraryDump } from './db';
 import { log } from './applog';
 
 const sb = () => (require('../backend/supabase') as typeof import('../backend/supabase')).supabase;
@@ -16,6 +17,12 @@ const OWNER = 'backup:owner';
 const CHECKED = (uid: string) => `backup:checked2:${uid}`;
 const HASH = (uid: string) => `backup:hash:${uid}`;
 const MIN_GAP = 90_000;
+// 23/12: playing songs or changing the theme used to send the whole library (up to ~800 KB) again every 90 s, on every
+// launch and every time the app was left. That was most of what the server wrote, and the phone had to read and turn
+// the whole library into text each time. Now: a change to playlists, Liked, saved items or My Collection is sent as
+// before; when only the play history or the theme changed, at most once every 30 minutes, across launches too
+const QUIET_GAP = 30 * 60_000;
+const MARK = (uid: string) => `backup:mark:${uid}`; // what the important parts looked like at the last save (its time = `at`)
 
 // Theme cũng được sao lưu: ThemeProvider đăng ký cách đọc / đặt theme ở đây
 export const themeBridge: { get?: () => unknown; set?: (raw: any) => void } = {};
@@ -29,6 +36,7 @@ let dirty = false;
 let busy = false;
 let lastAt = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
+let quiet = false; // the timer above is a long wait (only history / theme changed so far)
 let noTable = false; // server chưa có bảng library_backups (chưa chạy file SQL 008): thôi thử lại tới lần mở app sau
 
 const hashOf = (s: string) => {
@@ -42,13 +50,25 @@ export function markBackupDirty() {
   schedule();
 }
 
+const markNow = () => `${libraryMark() ?? '?'}|${hashOf(JSON.stringify(collectionBridge.get?.() ?? null))}`;
+
+// How long a change that only touches the play history or the theme still has to wait (0 = send it)
+function quietFor(me: string): number {
+  const last = cacheGet<string>(MARK(me));
+  if (!last || last.value !== markNow()) return 0;
+  return Math.max(0, Math.min(QUIET_GAP, last.at + QUIET_GAP - Date.now()));
+}
+
 function schedule(now = false) {
   if (!uid || !ready || !dirty || noTable) return;
   if (timer) {
-    if (!now) return;
+    // a long quiet wait must not hold back an important change that comes after it
+    if (!now && (!quiet || quietFor(uid) > 0)) return;
     clearTimeout(timer);
+    timer = null;
   }
-  const wait = now ? 0 : Math.max(8000, MIN_GAP - (Date.now() - lastAt));
+  const wait = Math.max(now ? 0 : Math.max(8000, MIN_GAP - (Date.now() - lastAt)), quietFor(uid));
+  quiet = wait > MIN_GAP;
   timer = setTimeout(() => {
     timer = null;
     upload().catch(() => {});
@@ -61,6 +81,8 @@ async function upload() {
   busy = true;
   dirty = false;
   try {
+    const t0 = Date.now();
+    const mark = markNow();
     const dump = exportLibrary();
     if (!dump) return;
     // Ảnh bìa playlist tự chọn đang là file trong máy → đưa lên server (mỗi ảnh một lần) để máy khác / lần cài sau còn thấy
@@ -71,11 +93,16 @@ async function upload() {
     const data = { ...dump, theme: themeBridge.get?.() ?? null, collection: collectionBridge.get?.() ?? null };
     const json = JSON.stringify(data);
     const h = hashOf(json);
-    if (cacheGet<string>(HASH(me))?.value === h) return;
+    const prep = Date.now() - t0;
+    if (cacheGet<string>(HASH(me))?.value === h) {
+      cacheSet(MARK(me), mark);
+      return;
+    }
     const { error } = await sb().from('library_backups').upsert({ data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
     if (error) throw error;
     cacheSet(HASH(me), h);
-    log('ui', `sao lưu thư viện: ${dump.playlists.length} playlist, ${dump.liked.length} bài thích, ${dump.history.length} lượt nghe (${Math.round(json.length / 1024)}KB)`);
+    cacheSet(MARK(me), mark);
+    log('ui', `sao lưu thư viện: ${dump.playlists.length} playlist, ${dump.liked.length} bài thích, ${dump.history.length} lượt nghe (${Math.round(json.length / 1024)}KB, prep ${prep}ms)`);
   } catch (e: any) {
     dirty = true;
     const m = String(e?.message ?? e);

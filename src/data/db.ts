@@ -124,15 +124,18 @@ export function subscribeDb(l: () => void) {
 }
 export const dbVersion = () => version;
 
-export function useDbVersion() {
+// on = false: do not redraw for changes (something closed or hidden)
+export function useDbVersion(on = true) {
   const [v, setV] = useState(version);
   useEffect(() => {
+    if (!on) return;
+    setV(version);
     const l = () => setV(version);
     listeners.add(l);
     return () => {
       listeners.delete(l);
     };
-  }, []);
+  }, [on]);
   return v;
 }
 
@@ -995,6 +998,25 @@ export function exportLibrary(historyLimit = 6000): LibraryDump | null {
       saved: saved.map((r) => [r.kind, r.id, r.title, r.subtitle, r.thumb, r.saved_at]),
       history: history.map((r) => [r.track_id, r.played_at, r.ctx_kind, r.ctx_id, r.ctx_title, r.ctx_thumb, r.secs]),
     };
+  });
+}
+
+// A short text that changes when a playlist, its songs, Liked or the saved list changes, and NOT when a song is only
+// played. SQLite counts and adds up, so it costs next to nothing: the backup uses it to skip exporting the whole library
+export function libraryMark(): string | null {
+  return safe(null, (d) => {
+    const r = d.getFirstSync<Record<string, number | null>>(
+      `SELECT
+        (SELECT count(*) FROM playlists) a,
+        (SELECT total(updated_at % 1000000007) + total(length(title)) + total(is_public) FROM playlists) b,
+        (SELECT count(*) FROM playlist_tracks) c,
+        (SELECT total((position + 1) * (added_at % 1000003)) FROM playlist_tracks) e,
+        (SELECT count(*) FROM liked) f,
+        (SELECT total(liked_at % 1000000007) FROM liked) g,
+        (SELECT count(*) FROM saved) h,
+        (SELECT total(saved_at % 1000000007) FROM saved) i`
+    );
+    return r ? [r.a, r.b, r.c, r.e, r.f, r.g, r.h, r.i].join(',') : null;
   });
 }
 

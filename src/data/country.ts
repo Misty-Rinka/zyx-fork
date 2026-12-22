@@ -27,6 +27,14 @@ export const COUNTRIES: { code: string; name: string }[] = RAW.split('|').map((s
 const BY_CODE = new Map(COUNTRIES.map((c) => [c.code, c.name]));
 export const countryName = (code: string) => BY_CODE.get(code) ?? code;
 
+// A playlist search that fits a country: Vietnam gets its Vietnamese words, countries where English is the everyday
+// language the plain English ones, any other country the English ones with its name added ("evening unwind music Japan")
+const ENGLISH_HOME = ['US', 'GB', 'AU', 'CA', 'NZ', 'IE'];
+export function queryFor(country: string, vi: string, en: string): string {
+  if (country === 'VN') return vi;
+  return !country || ENGLISH_HOME.includes(country) ? en : `${en} ${countryName(country)}`;
+}
+
 const KEY = 'user.country';
 const subs = new Set<() => void>();
 let picked: string | null = (() => {

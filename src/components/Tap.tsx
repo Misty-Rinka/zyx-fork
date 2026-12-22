@@ -81,10 +81,9 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   // Pop boxes that keep their own shadow size / colour (player buttons, song rows): these replace the theme's values
   popOffset?: number;
   popColor?: string;
-  bounce?: 'none'; // this view stays still: the child draws its own press from the value it is given (the fireplace's pillows)
 };
 
-export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk = false, style, children, onPressIn, onPressOut, onPress, disabled, ref, popOffset, popColor, bounce, ...rest }: Props) {
+export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk = false, style, children, onPressIn, onPressOut, onPress, disabled, ref, popOffset, popColor, ...rest }: Props) {
   const reduced = useReducedMotion();
   const p = useSharedValue(0);
   const pop = popMode.on;
@@ -92,13 +91,13 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
   const sink = kind !== 'row' && o > 0; // Pop with a hard shadow: slide onto it
   const ownShadow = sink && shadow === 'self';
   const toon = skinMode.id === 'cartoon' && kind !== 'row';
-  const straight = toon || !!bounce;
+  const straight = toon;
   const shrink = toon ? 0 : kind === 'button' ? 0.06 : kind === 'card' ? 0.02 : 0;
   const shadowColor = popColor ?? popMode.shadow;
 
   const animated = useAnimatedStyle(() => {
     const v = p.get();
-    if (reduced || bounce) return {}; // reduced motion: only the highlight below
+    if (reduced) return {}; // reduced motion: only the highlight below
     if (sink) {
       const d = o * v;
       return ownShadow
@@ -124,7 +123,7 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
       face = { radius: typeof f.borderRadius === 'number' ? f.borderRadius : radius, tint };
     }
   }
-  const pressScale = React.useMemo(() => ({ v: p, shrink: reduced || sink ? 0 : shrink, sink: toon && !reduced && !bounce }), [p, reduced, sink, shrink, toon, bounce]);
+  const pressScale = React.useMemo(() => ({ v: p, shrink: reduced || sink ? 0 : shrink, sink: toon && !reduced }), [p, reduced, sink, shrink, toon]);
 
   return (
     <APressable

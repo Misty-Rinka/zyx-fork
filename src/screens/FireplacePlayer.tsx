@@ -11,13 +11,13 @@
 //   buttons  embroidered pillows lying flat on the rug (the room picture carries them; play / pause swaps)
 // Opening it from the mini player, a wooden door fills the screen and swings open into the room (Door below).
 // The room is laid out on a 390 × 844 stage scaled to cover the screen. Upright only.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StatusBar, StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useDerivedValue, interpolate, useFrameCallback, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useDerivedValue, interpolate, useFrameCallback, useReducedMotion, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Blur, BlurMask, Canvas, Circle, Group, Image as SkImage, Oval, Path, RadialGradient, Rect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
-import { hapticTick } from '../components/haptics';
+import { hapticSnap, hapticTick } from '../components/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../components/T';
 import { Tap } from '../components/Tap';
@@ -35,6 +35,8 @@ const ROOM = require('../../assets/cartoon/fp-room.jpg');
 const LOGS = require('../../assets/cartoon/fp-logs.png');
 const PILLOWS_PLAY = require('../../assets/cartoon/fp-btns-play.png');
 const PILLOWS_PAUSE = require('../../assets/cartoon/fp-btns-pause.png');
+// the same pillows in gold: shuffle, repeat or like switched on (the heart is filled in red there)
+const PILLOWS_ON = require('../../assets/cartoon/fp-btns-on.png');
 const DOOR = require('../../assets/cartoon/door.jpg');
 
 // ---- the stage (numbers from the approved mock, fireplace/build3.py)
@@ -155,8 +157,8 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const reduced = useReducedMotion();
   const stage = usePlayerTransition();
   const pickFx = useSoundSheet();
-  const { track, isPlaying, duration, togglePlay, next, prev, toggleShuffle, cycleRepeat, liked, toggleLike, seekTo } = usePlayerPick(
-    'track', 'isPlaying', 'duration', 'togglePlay', 'next', 'prev', 'toggleShuffle', 'cycleRepeat', 'liked', 'toggleLike', 'seekTo'
+  const { track, isPlaying, duration, togglePlay, next, prev, toggleShuffle, cycleRepeat, liked, toggleLike, seekTo, shuffle, repeat } = usePlayerPick(
+    'track', 'isPlaying', 'duration', 'togglePlay', 'next', 'prev', 'toggleShuffle', 'cycleRepeat', 'liked', 'toggleLike', 'seekTo', 'shuffle', 'repeat'
   );
   const idle = track.id === 'none';
   const title = (idle ? t('np.idleTitle') : track.title).toLocaleUpperCase();
@@ -395,19 +397,26 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const fireClip = useMemo(() => Skia.XYWHRect(FB.x0, FB.y0, FB.x1 - FB.x0, FB.y1 - FB.y0), []);
 
   // ---- the pillows: a short squash on the one pressed
-  const btn = (key: keyof typeof PILLOW, label: string, onPress: () => void, selected?: boolean) => {
+  const btn = (key: keyof typeof PILLOW, label: string, onPress: () => void, selected?: boolean, one?: boolean) => {
     const [cx, cy, w] = PILLOW[key];
     const h = w * 0.86;
     const [x0, y0, x1, y1] = CUT[key];
     const left = cx - w / 2, top = cy - h / 2;
     return (
-      <Tap key={key} kind="button" radius={12} haptic="light" bounce="none" onPress={onPress} accessibilityLabel={label} accessibilityState={selected == null ? undefined : { selected }} style={at(left, top, w, h)}>
-        {(press) => (
-          <Pillow press={press} style={{ position: 'absolute', left: (x0 - left) * k, top: (y0 - top) * k, width: (x1 - x0) * k, height: (y1 - y0) * k }}>
-            <Image source={isPlaying ? PILLOWS_PAUSE : PILLOWS_PLAY} fadeDuration={0} style={{ position: 'absolute', left: (PILLOWS_AT.x - x0) * k, top: (PILLOWS_AT.y - y0) * k, width: PILLOWS_AT.w * k, height: PILLOWS_AT.h * k }} />
-          </Pillow>
+      <PillowButton key={key} label={label} selected={selected} reduced={!!reduced} onPress={onPress} style={at(left, top, w, h)} pillow={{ position: 'absolute', left: (x0 - left) * k, top: (y0 - top) * k, width: (x1 - x0) * k, height: (y1 - y0) * k }}>
+        {/* both pictures stay mounted, so switching never flashes an empty pillow while one is decoded */}
+        {([[isPlaying ? PILLOWS_PAUSE : PILLOWS_PLAY, !selected], [PILLOWS_ON, !!selected]] as const).map(([src, show], i) =>
+          i === 1 && selected == null ? null : (
+            <Image key={i} source={src} fadeDuration={0} style={{ position: 'absolute', left: (PILLOWS_AT.x - x0) * k, top: (PILLOWS_AT.y - y0) * k, width: PILLOWS_AT.w * k, height: PILLOWS_AT.h * k, opacity: show ? 1 : 0 }} />
+          )
         )}
-      </Tap>
+        {/* repeat one song: a "1" on the corner of the lit pillow */}
+        {one ? (
+          <View style={{ position: 'absolute', right: 8 * k, top: 1.5 * k, width: 15 * k, height: 15 * k, borderRadius: 7.5 * k, backgroundColor: '#C8323C', borderWidth: 1.5 * k, borderColor: '#FFF4E2', alignItems: 'center', justifyContent: 'center' }}>
+            <Text allowFontScaling={false} style={{ color: '#FFF4E2', fontSize: 9 * k, lineHeight: 11 * k, fontWeight: '900' }}>1</Text>
+          </View>
+        ) : null}
+      </PillowButton>
     );
   };
 
@@ -553,11 +562,11 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       ))}
 
       {/* the pillows on the rug (drawn in the room's perspective; the play pillow shows play or pause) */}
-      {btn('shuf', 'Shuffle', toggleShuffle)}
+      {btn('shuf', 'Shuffle', toggleShuffle, shuffle)}
       {btn('prev', 'Previous', prev)}
       {btn('play', isPlaying ? 'Pause' : 'Play', togglePlay)}
       {btn('next', 'Next', next)}
-      {btn('rep', 'Repeat', cycleRepeat)}
+      {btn('rep', repeat === 'one' ? 'Repeat one' : 'Repeat', cycleRepeat, repeat !== 'off', repeat === 'one')}
       {btn('heart', 'Like', () => !idle && toggleLike(track.id), isLiked)}
       {btn('phones', t('fx.title'), pickFx)}
       {btn('queue', t('queue.title'), () => setQueueOpen(true))}
@@ -580,13 +589,42 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   );
 }
 
-// A pillow button under a finger: pressed flat onto the rug, its foot staying where it is, then straight back up
-function Pillow({ press, style, children }: { press: SharedValue<number>; style: object; children: React.ReactNode }) {
-  const squash = useAnimatedStyle(() => ({ transform: [{ scaleY: 1 - 0.11 * press.value }] }));
+// A pillow button: pressed flat onto the rug, its foot staying where it is, then straight back up. The press runs on the
+// UI thread from the finger itself: through a JS press handler the pillow stayed down for as long as JS was busy loading
+// the next song (Tyson 22/12). maxDuration ends just before the 450 ms hold that opens the player picker
+function PillowButton({ label, selected, reduced, onPress, style, pillow, children }: { label: string; selected?: boolean; reduced: boolean; onPress: () => void; style: object; pillow: object; children: React.ReactNode }) {
+  const press = useSharedValue(0);
+  const latest = useRef(onPress);
+  latest.current = onPress;
+  const fire = useCallback(() => {
+    hapticSnap();
+    latest.current();
+  }, []);
+  const tap = useTapGesture({
+    maxDuration: 440,
+    onBegin: () => {
+      'worklet';
+      press.value = withTiming(1, { duration: 55 });
+    },
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(fire);
+    },
+    onFinalize: () => {
+      'worklet';
+      // even the quickest tap goes all the way down first
+      press.value = withSequence(withTiming(1, { duration: 45 }), withTiming(0, { duration: 130, easing: Easing.out(Easing.cubic) }));
+    },
+  });
+  const flat = useAnimatedStyle(() => ({ transform: [{ scaleY: reduced ? 1 : 1 - 0.11 * press.value }] }));
   return (
-    <Animated.View pointerEvents="none" style={[style, { overflow: 'hidden', transformOrigin: 'center bottom' }, squash]}>
-      {children}
-    </Animated.View>
+    <GestureDetector gesture={tap}>
+      <View collapsable={false} accessible accessibilityRole="button" accessibilityLabel={label} accessibilityState={selected == null ? undefined : { selected }} onAccessibilityTap={fire} style={style}>
+        <Animated.View pointerEvents="none" style={[pillow, { overflow: 'hidden', transformOrigin: 'center bottom' }, flat]}>
+          {children}
+        </Animated.View>
+      </View>
+    </GestureDetector>
   );
 }
 

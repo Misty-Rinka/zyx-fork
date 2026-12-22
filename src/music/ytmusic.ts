@@ -43,6 +43,21 @@ export function getBrowseSession(): Promise<Innertube> {
   return browsePromise;
 }
 
+// A browsing session placed in a country (ISO code). The plain one takes its region from the network, so a listener in
+// Vietnam who picked United States still got Vietnamese results. Only the last country is kept
+let placed: { country: string; session: Promise<Innertube> } | null = null;
+function getBrowseSessionIn(country: string): Promise<Innertube> {
+  if (!country) return getBrowseSession();
+  if (placed?.country !== country) {
+    const mine = { country, session: Innertube.create({ retrieve_player: false, location: country }) };
+    placed = mine;
+    mine.session.catch(() => {
+      if (placed === mine) placed = null; // the next search tries again
+    });
+  }
+  return placed!.session;
+}
+
 export function getSession(log?: Log): Promise<Innertube> {
   if (!sessionPromise) {
     const t0 = Date.now();
@@ -892,8 +907,9 @@ export async function searchMusic(query: string, kind: SearchKind): Promise<Sear
 }
 
 // Playlists for a query (Home "For right now", 08/12): YouTube Music's playlist filter, playlist cards only
-export async function searchPlaylists(query: string): Promise<Card[]> {
-  const yt = await getBrowseSession();
+// country = the region the results should come from ('' = where the network is)
+export async function searchPlaylists(query: string, country = ''): Promise<Card[]> {
+  const yt = await getBrowseSessionIn(country);
   const res: any = await yt.music.search(query, { type: 'playlist' });
   const out: Card[] = [];
   for (const section of (res.contents ?? []) as any[]) {

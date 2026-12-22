@@ -17,7 +17,7 @@ import { dayKey } from './streak';
 import type { AlexMood } from './alex';
 import { searchPlaylists, type Card } from '../music/ytmusic';
 import { log } from './applog';
-import { countryName, getCountry, useCountry } from './country';
+import { getCountry, queryFor, useCountry } from './country';
 
 export type AlexPhase = 'morning' | 'busy' | 'lunch' | 'fun' | 'bed' | 'asleep';
 
@@ -90,11 +90,8 @@ const BASE_EN: Record<Exclude<AlexPhase, 'asleep'>, () => string> = {
   fun: () => 'upbeat feel good music playlist',
   bed: () => 'sleep relaxing music playlist',
 };
-const ENGLISH_HOME = ['US', 'GB', 'AU', 'CA', 'NZ', 'IE'];
 function baseFor(phase: Exclude<AlexPhase, 'asleep'>, country: string): string {
-  if (country === 'VN') return BASE_VI[phase]();
-  const en = BASE_EN[phase]();
-  return !country || ENGLISH_HOME.includes(country) ? en : `${en} ${countryName(country)}`;
+  return queryFor(country, BASE_VI[phase](), BASE_EN[phase]());
 }
 function taste(): string {
   const genres = kvGet<string[]>('zyx.favGenres') ?? [];
@@ -114,8 +111,8 @@ async function pickFor(phase: Exclude<AlexPhase, 'asleep'>): Promise<Card | null
     p = (async () => {
       const base = baseFor(phase, country);
       const tt = taste();
-      let list = tt ? await searchPlaylists(`${base} ${tt}`).catch(() => [] as Card[]) : [];
-      if (!list.length) list = await searchPlaylists(base).catch(() => [] as Card[]);
+      let list = tt ? await searchPlaylists(`${base} ${tt}`, country).catch(() => [] as Card[]) : [];
+      if (!list.length) list = await searchPlaylists(base, country).catch(() => [] as Card[]);
       const card = list.find((c) => c.thumb) ?? list[0] ?? null;
       if (card) kvSet(K_PICK, { day, phase, country, card });
       log('ui', `alex: ${phase} → ${card ? card.title : 'no playlist'} (country: ${country || '?'}${tt ? `, taste: ${tt}` : ''})`);

@@ -1,5 +1,5 @@
 import { skinMode } from '../theme/skin';
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { startTransition, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +16,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
 import { QueueItem, usePlayerPickLater } from '../player/PlayerProvider';
 import { Cover } from './Cover';
+import { LIGHT_OPEN, useHeavyReady } from './lightOpen';
 import { Reorderable } from './Reorderable';
 import { ReorderableScrollView } from './ReorderableScrollView';
 import { Tap } from './Tap';
@@ -46,6 +47,7 @@ const PAD = 16;
 const SHOW_WHY = false;
 const ROW_H = 60;
 const HISTORY_MAX = 50; // Queue › History shows this many songs, newest first (Tyson 20/12)
+const FIRST_ROWS = 10; // Android, queue closed or just sliding up
 const PAGE = 40; // số bài chờ dựng mỗi lần // mỗi bài trong hàng đợi cao đúng chừng này (ảnh 48 + đệm 6 trên dưới)
 
 // Lò xo mềm, không nảy quá đà: mở / kéo lên xem hết / thả về đều trượt êm
@@ -90,11 +92,22 @@ function Sheet({ visible, onClose, inModal }: SheetProps) {
   // Dựng sẵn tấm sau khi player đã mở xong (dựng ngay lúc mở player sẽ làm hiệu ứng phóng to bị khựng).
   // Bấm Queue trước lúc đó thì dựng luôn
   const [armed, setArmed] = useState(visible);
+  const heavy = useHeavyReady(); // Android: not while the player is growing (lightOpen.ts)
   useEffect(() => {
     if (visible) return setArmed(true);
-    const id = setTimeout(() => setArmed(true), 900);
+    if (!heavy) return;
+    const id = setTimeout(() => (LIGHT_OPEN ? startTransition(() => setArmed(true)) : setArmed(true)), 900);
     return () => clearTimeout(id);
-  }, [visible]);
+  }, [visible, heavy]);
+  // Android: a closed queue keeps only the rows seen when it slides up; the rest are added once it is up
+  const [wide, setWide] = useState(!LIGHT_OPEN);
+  useEffect(() => {
+    if (!LIGHT_OPEN) return;
+    if (!visible && !glass) return setWide(false);
+    if (!visible) return;
+    const id = setTimeout(() => startTransition(() => setWide(true)), 420);
+    return () => clearTimeout(id);
+  }, [visible, glass]);
   // Queue › History (20/12): the songs heard, newest on top, read from the play history only while that tab is open
   const [tab, setTab] = useState<'next' | 'history'>('next');
   const dbVersion = useDbVersion(glass && tab === 'history');
@@ -218,7 +231,7 @@ function Sheet({ visible, onClose, inModal }: SheetProps) {
   // Bài phía sau vẫn nằm trong hàng chờ, bấm "Hiện thêm" để xem tiếp
   const [limit, setLimit] = useState(PAGE);
   const allNext = queue.length - index - 1;
-  const upNext = useMemo(() => queue.slice(index + 1, index + 1 + limit).map((q) => ({ id: q.qid, item: q })), [queue, index, limit]);
+  const upNext = useMemo(() => queue.slice(index + 1, index + 1 + (wide ? limit : FIRST_ROWS)).map((q) => ({ id: q.qid, item: q })), [queue, index, limit, wide]);
   // sheet width minus the list's side padding (10) and the Next up tile's padding (8): the × no longer runs off the edge
   const listW = Math.max(0, Math.min(box.width - 16, 520) - 10 * 2 - 8 * 2);
   // 08/12 (Tyson): rows scrolled up under the header blur out instead of being cut by a hard line. The strip is a static

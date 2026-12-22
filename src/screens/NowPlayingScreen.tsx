@@ -5,6 +5,7 @@ import React, { useCallback, useMemo, useEffect, useRef, useState } from 'react'
 import { squareRadius } from '../components/Glass';
 import { ActivityIndicator, Animated, Easing, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { Text } from '../components/T';
+import { LIGHT_OPEN } from '../components/lightOpen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { PlayerLookScope, useTheme } from '../theme/ThemeProvider';
@@ -855,7 +856,9 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   // Trong lúc phóng to / thu nhỏ player thì tạm dừng xoay (màn player đang được chụp thành ảnh, có gì chuyển động là phải chụp lại mỗi khung hình)
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (swipe.moving || !swipe.active) return;
+    // Android (23/12): the two large blurred covers stand still. Turning them redraws the whole screen on every frame,
+    // and the player was the slowest place in the logs of many Android phones
+    if (LIGHT_OPEN || swipe.moving || !swipe.active) return;
     let alive = true;
     let anim: Animated.CompositeAnimation | null = null;
     // Xoay tiếp từ chỗ đang dừng tới hết vòng, rồi mới lặp vòng mới (không bị giật ngược về góc cũ)

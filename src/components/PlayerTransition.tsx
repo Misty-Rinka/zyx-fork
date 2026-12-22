@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -10,6 +10,7 @@ import { usePlayerPick } from '../player/PlayerProvider';
 import { SmartImage } from './Cover';
 import { ArtSlab, GlassInside, NoLens, glassShadow as liftShadow } from './Glass';
 import { Freeze } from './Freeze';
+import { HeavyContext, LIGHT_OPEN } from './lightOpen';
 import { useTheme } from '../theme/ThemeProvider';
 import { useScreenSize } from './ScreenSize';
 
@@ -172,10 +173,13 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   const [moving, setMoving] = useState(open);
   const onOpenedRef = useRef(onOpened);
   onOpenedRef.current = onOpened;
+  // Android: lyrics and queue wait for this (lightOpen.ts); it stays on until the player has gone back to the mini player
+  const [heavy, setHeavy] = useState(!LIGHT_OPEN);
   const stopMoving = useCallback(() => {
     endMotion(openRef.current ? '' : 'thả tay → bật lại mở');
     setMoving(false);
     if (openRef.current) onOpenedRef.current?.(); // đã phóng to xong hẳn
+    if (openRef.current && LIGHT_OPEN) startTransition(() => setHeavy(true)); // in pieces, so a touch is never kept waiting
   }, []);
 
   useEffect(() => {
@@ -472,6 +476,9 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     };
   }, []);
   useEffect(() => {
+    if (LIGHT_OPEN && !mounted) setHeavy(false);
+  }, [mounted]);
+  useEffect(() => {
     if (mounted) return setFrozen(false);
     // Đợi hẳn một lúc sau khi thu về mới đóng băng: đóng băng = ẩn cả cây màn player trên luồng giao diện (tốn vài
     // chục ms) — làm ngay lúc vừa thu về thì rơi đúng khoảnh khắc cuối của chuyển động → thấy khựng một cái
@@ -511,6 +518,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
           (đó là cái ô vuông thấy được trước khi thành hình tròn). Màn player đã có nền riêng bên trong */}
       <Animated.View pointerEvents={open ? 'auto' : 'none'} style={[styles.frame, win]}>
         <Animated.View style={[styles.innerFrame, inner]}>
+          <HeavyContext.Provider value={heavy}>
           <ActiveContext.Provider value={ready}>
           <TransitionContext.Provider value={ctx}>
             <Animated.View style={[{ width: '100%', height: '100%' }, screen]} shouldRasterizeIOS={moving && !fire} renderToHardwareTextureAndroid={moving && !fire}>
@@ -531,6 +539,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
             )}
           </TransitionContext.Provider>
           </ActiveContext.Provider>
+          </HeavyContext.Provider>
         </Animated.View>
       </Animated.View>
       {/* Đang thu về mà chạm vào ảnh đang bay: mở ngược ra lại từ đúng chỗ đó, không phải đợi thu xong */}

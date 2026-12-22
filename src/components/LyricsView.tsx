@@ -6,6 +6,7 @@ import { musicSupported } from '../music/lazy';
 import { getLiveRate } from '../player/fxEngine';
 import { usePlayerPick, playClock } from '../player/PlayerProvider';
 import { useT } from '../i18n';
+import { LIGHT_OPEN, useHeavyReady } from './lightOpen';
 import { usePlayerTransition } from './PlayerTransition';
 import { markRender } from './JankMonitor';
 import { crumb } from '../data/applog';
@@ -202,16 +203,26 @@ function MusicNotes({ active }: { active: boolean }) {
 
 // Text size multiplier (1 = full size). The landscape bento tile uses a smaller size so lines fit the tile
 const ScaleCtx = React.createContext(1);
-export function LyricsView(props: React.ComponentProps<typeof LyricsViewInner> & { ink?: string; mark?: string; scale?: number }) {
-  return (
-    <ScaleCtx.Provider value={props.scale ?? 1}>
-    <InkCtx.Provider value={props.ink ?? null}>
-      <MarkCtx.Provider value={props.mark ?? null}>
-        <LyricsViewInner {...props} />
+type LyricsProps = React.ComponentProps<typeof LyricsViewInner> & { ink?: string; mark?: string; scale?: number };
+export function LyricsView(props: LyricsProps) {
+  // Android, player still growing: a new song's lines are not built yet. What was drawn before is left alone, and hidden
+  // when it belongs to another song; the new lines come as soon as the player is open (lightOpen.ts)
+  const heavy = useHeavyReady();
+  const drawn = useRef<LyricsProps | null>(null);
+  if (heavy) drawn.current = props;
+  const p = drawn.current;
+  if (!p) return <View style={{ flex: 1 }} />;
+  const old = p.lyrics !== props.lyrics || p.status !== props.status;
+  const view = (
+    <ScaleCtx.Provider value={p.scale ?? 1}>
+    <InkCtx.Provider value={p.ink ?? null}>
+      <MarkCtx.Provider value={p.mark ?? null}>
+        <LyricsViewInner {...p} />
       </MarkCtx.Provider>
     </InkCtx.Provider>
     </ScaleCtx.Provider>
   );
+  return LIGHT_OPEN ? <View style={{ flex: 1, opacity: old ? 0 : 1 }}>{view}</View> : view;
 }
 
 function LyricsViewInner({

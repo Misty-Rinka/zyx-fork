@@ -60,13 +60,35 @@ async function asset(rel, contentType, ext) {
   };
 }
 
+// iOS and Android are published apart: a platform whose code, pictures and settings are those of its current update is
+// left alone, so a change made only in *.android.* files gives iPhones nothing to download, and the other way round.
+// The bundle is compared by the name expo export gives it: that follows the platform's own code, while the bytes differ
+// on every export (a temporary folder's path is written into them). FORCE_PUBLISH=1 publishes both whatever they hold.
+async function current(platform) {
+  try {
+    const { data, error } = await db.storage.from(BUCKET).download(`${runtime}/latest-${platform}.json`);
+    return error ? null : JSON.parse(Buffer.from(await data.arrayBuffer()).toString('utf8'));
+  } catch {
+    return null; // unreadable: publish
+  }
+}
+const keysOf = (list) => list.map((a) => a.hash).sort().join();
+function unchanged(old, next) {
+  return !!old?.extra?.bundle && old.extra.bundle === next.extra.bundle && keysOf(old.assets ?? []) === keysOf(next.assets) && JSON.stringify(old.extra.expoClient) === JSON.stringify(next.extra.expoClient);
+}
+
 (async () => {
   for (const platform of ['ios', 'android']) {
     const fm = meta.fileMetadata[platform];
     if (!fm) continue;
-    const launchAsset = await asset(fm.bundle, 'application/javascript', '.bundle');
     const assets = [];
     for (const a of fm.assets) assets.push(await asset(a.path, MIME[a.ext] ?? 'application/octet-stream', `.${a.ext}`));
+    const extra = { expoClient, commit: process.env.GITHUB_SHA ?? null, bundle: path.basename(fm.bundle) };
+    if (process.env.FORCE_PUBLISH !== '1' && unchanged(await current(platform), { assets, extra })) {
+      console.log(`${platform}: nothing changed, the current update stays`);
+      continue;
+    }
+    const launchAsset = await asset(fm.bundle, 'application/javascript', '.bundle');
     const manifest = {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
@@ -74,7 +96,7 @@ async function asset(rel, contentType, ext) {
       launchAsset,
       assets,
       metadata: {},
-      extra: { expoClient, commit: process.env.GITHUB_SHA ?? null },
+      extra,
     };
     await put(`${runtime}/latest-${platform}.json`, Buffer.from(JSON.stringify(manifest)), 'application/json', true);
     console.log(`${platform}: update ${manifest.id} · ${assets.length} assets · runtime ${runtime}`);

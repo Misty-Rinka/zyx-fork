@@ -125,22 +125,62 @@ function engineSetSpeed(s: FxSpeed) {
   flog(`đổi tốc độ → ${s} (${rate()}x)`);
   if (!wasLive) {
     stopGlide();
-    liveRate = rate();
-    audio().setRate(rate());
-    swellNext = engineOn();
     transTok++;
     if (duck !== 1) rampDuck(1, 0.5);
+    swellNext = engineOn();
+    quickSwell = swellNext;
+    // From the plain player: the song keeps its speed until the effects source is running, the sound moves over at the
+    // same speed, and only then the speed glides to the pick. Setting the main player's rate here (until 23/12) gave
+    // three steps in two seconds: the tempo jumped at the old pitch, the volume dipped, then the pitch jumped
+    if (engineOn() && last.playing && curId && failedId !== curId) waitForSource();
+    else settleRate();
     applyMode();
     return;
   }
   if (!engineOn()) {
     // Về tốc độ gốc và không còn chế độ nào: trượt tốc độ về 1× rồi trả tiếng về trình phát chính
-    glideTo(1, () => transition(() => applyMode(true)));
+    glideTo(1, () => transition(() => applyMode(true), QUICK));
     return;
   }
   // Đang nghe qua bộ hiệu ứng: tốc độ (và cao độ) trượt dần như bàn xoay đĩa; bật / tắt vang thì morph
   glideTo(rate());
   applyMode();
+}
+
+// The picked speed at once, without a glide: nothing is heard through the effects yet, or they could not start. A source
+// that is already open just takes the new rate (it used to be closed and opened again)
+function settleRate() {
+  if (rateTimer) clearTimeout(rateTimer);
+  rateTimer = null;
+  stopGlide();
+  const r = rate();
+  liveRate = r;
+  audio().setRate(r);
+  if (source && Math.abs(source.rate - r) > 0.001 && source.setRate(r)) source.rate = r;
+}
+// The file of a song that is not on the phone yet has to come first: past this the speed no longer waits for it
+const RATE_WAIT_MS = 2500;
+let rateTimer: ReturnType<typeof setTimeout> | null = null;
+let warmTimer: ReturnType<typeof setInterval> | null = null;
+function waitForSource() {
+  if (rateTimer) clearTimeout(rateTimer);
+  // Getting ready takes three looks (context running, source started, source moving). The main player reports only every
+  // 0.5 s, so that alone was 1.5 s: look more often until the sound has moved over
+  if (warmTimer) clearInterval(warmTimer);
+  warmTimer = setInterval(() => {
+    if (rateTimer && wantMix !== 1 && engineOn()) {
+      if (source && source.id === curId) sync();
+      return;
+    }
+    if (warmTimer) clearInterval(warmTimer);
+    warmTimer = null;
+  }, 150);
+  rateTimer = setTimeout(() => {
+    rateTimer = null;
+    if (gliding || wantMix === 1 || Math.abs(liveRate - rate()) < 0.001) return;
+    flog(`speed: effects not ready after ${RATE_WAIT_MS} ms, the main player takes ${rate()}x`);
+    settleRate();
+  }, RATE_WAIT_MS);
 }
 
 // ---------- Trượt tốc độ kiểu đĩa than ----------
@@ -219,6 +259,9 @@ async function crossfadeSource() {
     const t0 = c.currentTime;
     s.gain.gain.setValueAtTime(0, t0);
     s.play(expected());
+    // it reports 0 until the jump has landed: without these two the next sync took that for a drift and jumped again
+    lastSeekAt = Date.now();
+    prog = { src: s, p: s.pos(), ok: false };
     s.gain.gain.linearRampToValueAtTime(1, t0 + FADE);
     old.gain.gain.cancelScheduledValues(t0);
     old.gain.gain.setValueAtTime(old.gain.gain.value, t0);
@@ -961,6 +1004,8 @@ function setMix(target: number, seconds = 0.35) {
 let duck = 1;
 let duckTimer: ReturnType<typeof setInterval> | null = null;
 let transTok = 0;
+let quickSwell = false; // ... with the short dip (a speed change), not the slow swell of 8D
+const QUICK: [number, number] = [0.12, 0.4];
 let swellNext = false; // bộ hiệu ứng sẵn sàng lần tới thì chuyển sang bằng kiểu nhỏ xuống - to lên
 let wantMix = 0;
 
@@ -998,12 +1043,13 @@ function rampDuck(target: number, seconds: number): Promise<void> {
 }
 
 // Nhỏ xuống còn ~30% trong 0,3s → làm thay đổi (đổi chuỗi hiệu ứng / chuyển đường tiếng) → to dần lên trong 1,5s
-async function transition(change: () => void) {
+// times: how long it goes down and up, in seconds
+async function transition(change: () => void, [down, up]: [number, number] = [0.3, 1.5]) {
   const tok = ++transTok;
-  await rampDuck(0.3, 0.3);
+  await rampDuck(0.3, down);
   if (tok !== transTok) return;
   change();
-  await rampDuck(1, 1.5);
+  await rampDuck(1, up);
 }
 
 // ---------- Bám theo trình phát chính ----------
@@ -1222,6 +1268,7 @@ async function loadTrack(id: string) {
     flog(`không dựng được bài ${id}: ${String(e)}`);
     if (failedId !== id) showToast('fx.trackFail');
     failedId = id;
+    if (Math.abs(liveRate - rate()) > 0.001) settleRate();
   } finally {
     if (loadingTok === token) loadingId = null;
   }
@@ -1311,6 +1358,7 @@ function reopen() {
     failedId = curId;
     loadToken++;
     dropSource();
+    if (Math.abs(liveRate - rate()) > 0.001) settleRate();
     if (wantMix !== 0) {
       wantMix = 0;
       setMix(0, 0.2);
@@ -1450,9 +1498,24 @@ function sync(force = false) {
     if (swellNext) {
       // Vừa bật chế độ: nhỏ xuống, chuyển sang bộ hiệu ứng, to dần lên
       swellNext = false;
-      transition(() => setMix(1, 0.05));
-    } else setMix(1, 0.6); // sang bài mới: chuyển êm sang bộ hiệu ứng
+      const quick = quickSwell;
+      quickSwell = false;
+      transition(() => {
+        setMix(1, 0.05);
+        catchUp();
+      }, quick ? QUICK : undefined);
+    } else {
+      setMix(1, 0.6); // sang bài mới: chuyển êm sang bộ hiệu ứng
+      catchUp();
+    }
   }
+}
+
+// The sound has just moved to the effects at the old speed (waitForSource): now the speed glides to the pick
+function catchUp() {
+  if (rateTimer) clearTimeout(rateTimer);
+  rateTimer = null;
+  if (engineOn() && !gliding && Math.abs(liveRate - rate()) > 0.001) setTimeout(() => engineOn() && !gliding && Math.abs(liveRate - rate()) > 0.001 && glideTo(rate()), 90);
 }
 
 // Gọi mỗi lần trình phát chính báo trạng thái (PlayerProvider)

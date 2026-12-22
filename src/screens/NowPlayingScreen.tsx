@@ -359,8 +359,8 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
   const sheetOpen = useSheetOpen();
   const upright = win.height > win.width;
   // Halo (12/12) is an upright layout and Lab only: sideways it is not offered and the classic player takes its place.
-  // Đĩa than dùng cả khi xoay ngang (đĩa trái · lời phải, VinylPlayer tự đổi bố cục)
-  const looks = useMemo<Look[]>(() => (IS_LAB && upright ? ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame'] : ['classic', 'vinyl']), [upright]);
+  // Frame has a sideways layout of its own (23/12). Đĩa than dùng cả khi xoay ngang (đĩa trái · lời phải, VinylPlayer tự đổi bố cục)
+  const looks = useMemo<Look[]>(() => (IS_LAB && upright ? ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame'] : IS_LAB ? ['classic', 'vinyl', 'frame'] : ['classic', 'vinyl']), [upright]);
   const picked = (theme.player.look ?? 'classic') as Look;
   const sel = Math.max(0, looks.indexOf(picked));
   const [picking, setPicking] = useState(false);

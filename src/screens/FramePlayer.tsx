@@ -1,4 +1,4 @@
-// "Frame" player look (22/12, Tyson; approved mock: player-khung-vuong-4, play button A). Upright only, Lab only.
+// "Frame" player look (22/12, Tyson; approved mock: player-khung-vuong-4, play button A). Lab only.
 //  - the artist at the very top, between close and like; the cover in a rounded square with the time running round it
 //    (drag the line to seek); the song's name under it
 //  - below, three columns: a standing volume bar on the left, the lyrics in the middle, and on the right, top to bottom,
@@ -6,6 +6,8 @@
 //  - tapping the lyrics opens them: the cover shrinks into the top left corner with the artist and, under it, the song's name
 //    beside it, the volume leaves and the words take its place up to the header. Tapping the cover (or the two corner
 //    brackets) runs the same way back. One value does it all on the UI thread: lp, 0 = player, 1 = lyrics
+//  - sideways (23/12, approved mock 1): the same parts in the same order from left to right: volume, frame, then the names over
+//    the lyrics with the pill under them, and the buttons in their column at the right thumb. Lyrics open the same way
 //  - a song without lyrics shows the next songs in the queue in the middle instead
 //  - the background is a gradient of the cover's own colours. The strongest one fills the screen and darkens downwards; the
 //    others only glow from the sides, each as strongly as it is present in the picture (equal shares turned blue covers brown)
@@ -228,21 +230,34 @@ export function FrameNowPlaying({
   );
 
   // ---- layout: the pill and the columns are placed from the bottom, the frame takes what is left above them
-  const k = Math.min(1.16, Math.max(0.82, (H - insets.top - insets.bottom) / 734));
-  const PILL = 52;
-  const pillTop = H - Math.max(insets.bottom + 8, 16) - PILL;
+  const land = W > H;
+  const IN = 18; // from the line's outer edge to the cover
+  const VOL = 36;
+  const COL = land ? 62 : Math.round(Math.min(68, W * 0.165));
+  const EDGE = land ? Math.max(insets.left, 8) + 12 : 20; // left
+  const EDGER = land ? Math.max(insets.right, 8) + 12 : 20; // right
+  const PILL = land ? 46 : 52;
+  // sideways: what is free between the top and the home bar
+  const freeTop = Math.max(insets.top, 10);
+  const freeEnd = H - Math.max(insets.bottom, 12);
+  const k = land ? Math.min(1.16, Math.max(0.8, (freeEnd - freeTop - 20) / 312)) : Math.min(1.16, Math.max(0.82, (H - insets.top - insets.bottom) / 734));
+  const pillTop = land ? freeEnd - PILL : H - Math.max(insets.bottom + 8, 16) - PILL;
   const colH = Math.round(272 * k);
-  const colTop = pillTop - 16 - colH;
-  const headTop = insets.top + 4;
+  const colTop = land ? Math.round(freeTop + (freeEnd - freeTop - colH) / 2) : pillTop - 16 - colH;
+  const headTop = land ? freeTop - 2 : insets.top + 4;
   const under = 82; // the times, the name and the gaps round them
   const room = colTop - (headTop + 44 + 8) - under;
-  const S = Math.round(Math.min(W * 0.74, room));
-  const stageTop = headTop + 44 + 8 + Math.max(0, (room - S) / 2);
+  const S = land ? Math.round(Math.min(freeEnd - freeTop - 36, W * 0.33)) : Math.round(Math.min(W * 0.74, room));
+  const stageX = land ? EDGE + VOL + 21 : (W - S) / 2;
+  const stageTop = land ? Math.round(freeTop + (freeEnd - freeTop - S - 22) / 2) : headTop + 44 + 8 + Math.max(0, (room - S) / 2);
   const corner = Math.round(S * 0.17);
-  const IN = 18; // from the line's outer edge to the cover
-  const COL = Math.round(Math.min(68, W * 0.165));
-  const VOL = 36;
-  const EDGE = 20;
+  const volTop = land ? headTop + 48 : colTop;
+  const volH = land ? colTop + colH - volTop : colH;
+  // the small lyrics' box, and how far the lyrics reach to the right
+  const wordsLeft = land ? stageX + S + 28 : EDGE + VOL + 16;
+  const wordsRight = EDGER + COL + (land ? 18 : 14);
+  const wordsTop = land ? headTop + 62 : colTop;
+  const wordsH = land ? pillTop - 10 - wordsTop : colH;
 
   // ---- seek: drag the line round the cover, or tap it
   const scrub = useSharedValue(-1);
@@ -306,34 +321,34 @@ export function FrameNowPlaying({
     if (gone && full) open(false);
   }, [gone, full, open]);
   const C = S - IN * 2; // the cover's side
-  const cornerTop = headTop + (44 - SMALL) / 2; // in line with the heart
+  const cornerTop = land ? headTop : headTop + (44 - SMALL) / 2; // in line with the heart
   const coverMove = useAnimatedStyle(() => {
     const z = interpolate(lp.value, [0, 1], [1, SMALL / C]);
     return {
       borderRadius: interpolate(lp.value, [0, 1], [corner - 5, (14 * C) / SMALL]),
       transform: [
-        { translateX: (EDGE + SMALL / 2 - W / 2) * lp.value },
+        { translateX: (EDGE + SMALL / 2 - (stageX + S / 2)) * lp.value },
         { translateY: (cornerTop + SMALL / 2 - (stageTop + S / 2)) * lp.value },
         { scale: z },
       ],
     };
   });
   const early = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0, 0.35], [1, 0], 'clamp') })); // the line, the times, the close arrow
-  const nameOut = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0, 0.4], [1, 0], 'clamp'), transform: [{ translateY: -70 * lp.value }, { scale: 1 - 0.2 * lp.value }] }));
+  const nameOut = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0, 0.4], [1, 0], 'clamp'), transform: [{ translateX: land ? -60 * lp.value : 0 }, { translateY: land ? 0 : -70 * lp.value }, { scale: land ? 1 : 1 - 0.2 * lp.value }] }));
   const late = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0.8, 1], [0, 1], 'clamp') })); // the brackets
   // the name rides on the cover's right edge all the way, so the two never cross
-  const rideX = W / 2 + C / 2 - EDGE - SMALL;
+  const rideX = stageX + S / 2 + C / 2 - EDGE - SMALL;
   const rideY = stageTop + S / 2 - cornerTop - SMALL / 2;
   const nameIn = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0.62, 0.96], [0, 1], 'clamp'), transform: [{ translateX: rideX * (1 - lp.value) }, { translateY: rideY * (1 - lp.value) }] }));
   const volumeOut = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0, 0.5], [1, 0], 'clamp'), transform: [{ translateX: -(EDGE + VOL) * lp.value }] }));
   // the small words grow towards the large ones as they fade, the large ones come from the small size
   const fullTop = cornerTop + SMALL + 12;
-  const fullH = colTop + colH - fullTop;
-  const lift = (fullTop + fullH / 2 - (colTop + colH / 2)); // between the middles of the two lyric boxes
+  const fullH = land ? wordsTop + wordsH - fullTop : colTop + colH - fullTop;
+  const lift = (fullTop + fullH / 2 - (wordsTop + wordsH / 2)); // between the middles of the two lyric boxes
   const smallWords = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0, 0.4], [1, 0], 'clamp'), transform: [{ translateX: -44 * lp.value }, { translateY: lift * lp.value }, { scale: 1 + 0.2 * lp.value }] }));
   const largeWords = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0.35, 0.85], [0, 1], 'clamp'), transform: [{ translateX: 44 * (1 - lp.value) }, { translateY: -lift * (1 - lp.value) }, { scale: 0.82 + 0.18 * lp.value }] }));
 
-  const bigLyrics = useMemo(() => <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} scale={0.8 * Math.min(1.12, k)} fadeStops={[0.12, 0.88]} />, [lyr.status, lyr.lyrics, seekTo, k]);
+  const bigLyrics = useMemo(() => <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} scale={(land ? 0.86 : 0.8) * Math.min(1.12, k)} fadeStops={[0.12, 0.88]} />, [lyr.status, lyr.lyrics, seekTo, k]);
   const lyrics = useMemo(() => <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} scale={0.63 * Math.min(1.08, k)} fadeStops={[0.2, 0.8]} />, [lyr.status, lyr.lyrics, seekTo, k]);
   const noWords = lyr.status === 'done' && !lyr.lyrics;
   const rest = useMemo(() => (noWords ? queue.slice(index + 1, index + 13) : []), [noWords, queue, index]);
@@ -364,14 +379,14 @@ export function FrameNowPlaying({
       </CloseZone>
 
       <CloseZone>
-        <View collapsable={false} style={[styles.head, { top: headTop }]}>
+        <View collapsable={false} style={[styles.head, land ? { left: EDGE - 4, right: wordsRight - 8, top: headTop } : { top: headTop }]}>
           <Animated.View pointerEvents={full ? 'none' : 'auto'} style={early}>
             <Tap kind="button" radius={22} onPress={onClose} accessibilityLabel={t('common.close')} style={styles.corner}>
               <Ionicons name="chevron-down" size={26} color="#FFFFFF" />
             </Tap>
           </Animated.View>
           <Animated.View pointerEvents="none" style={[{ flex: 1 }, early]}>
-            <Text numberOfLines={1} style={styles.artist}>{artist}</Text>
+            {land ? null : <Text numberOfLines={1} style={styles.artist}>{artist}</Text>}
           </Animated.View>
           <Tap kind="button" radius={22} haptic="light" onPress={() => !idle && toggleLike(track.id)} accessibilityLabel="Like" accessibilityState={{ selected: isLiked }} style={styles.corner}>
             <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={26} color={isLiked ? scene.accent : '#FFFFFF'} />
@@ -380,14 +395,14 @@ export function FrameNowPlaying({
       </CloseZone>
       {/* beside the small cover: the artist, the song's name under it, and the brackets that bring the cover back */}
       <CloseZone>
-        <Animated.View collapsable={false} pointerEvents={full ? 'auto' : 'none'} accessibilityElementsHidden={!full} importantForAccessibility={full ? 'auto' : 'no-hide-descendants'} style={[styles.beside, { left: EDGE + SMALL + 12, right: 12 + 88, top: cornerTop, height: SMALL }, nameIn]}>
+        <Animated.View collapsable={false} pointerEvents={full ? 'auto' : 'none'} accessibilityElementsHidden={!full} importantForAccessibility={full ? 'auto' : 'no-hide-descendants'} style={[styles.beside, { left: EDGE + SMALL + 12, right: land ? wordsRight + 88 : 12 + 88, top: cornerTop, height: SMALL }, nameIn]}>
           <Pressable onPress={() => open(false)} style={{ flex: 1 }}>
             <Text numberOfLines={1} style={{ color: SOFT, fontSize: 14, fontWeight: '500' }}>{artist}</Text>
             <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700', marginTop: 1 }}>{title}</Text>
           </Pressable>
         </Animated.View>
       </CloseZone>
-      <Animated.View pointerEvents={full ? 'auto' : 'none'} accessibilityElementsHidden={!full} importantForAccessibility={full ? 'auto' : 'no-hide-descendants'} style={[{ position: 'absolute', right: 12 + 44, top: headTop }, late]}>
+      <Animated.View pointerEvents={full ? 'auto' : 'none'} accessibilityElementsHidden={!full} importantForAccessibility={full ? 'auto' : 'no-hide-descendants'} style={[{ position: 'absolute', right: land ? wordsRight + 36 : 12 + 44, top: headTop }, late]}>
         <Tap kind="button" radius={22} onPress={() => open(false)} accessibilityLabel={t('player.coverBack')} style={styles.corner}>
           <Ionicons name="contract" size={21} color="#FFFFFF" />
         </Tap>
@@ -395,28 +410,29 @@ export function FrameNowPlaying({
 
       {/* the line's touch band lies under the cover, so only the edge seeks and the cover still closes the player */}
       <GestureDetector gesture={seek}>
-        <View collapsable={false} style={{ position: 'absolute', left: (W - S) / 2 - BAND, top: stageTop - BAND, width: S + BAND * 2, height: S + BAND * 2 }}>
+        <View collapsable={false} style={{ position: 'absolute', left: stageX - BAND, top: stageTop - BAND, width: S + BAND * 2, height: S + BAND * 2 }}>
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: BAND, top: BAND, width: S, height: S }, early]}>
             <Ring size={S} pal={pal} duration={duration} scrub={scrub} corner={corner} />
           </Animated.View>
         </View>
       </GestureDetector>
       <CloseZone>
-        <Animated.View collapsable={false} style={[{ position: 'absolute', left: (W - S) / 2 + IN, top: stageTop + IN, width: C, height: C, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.2)' }, coverMove]}>
+        <Animated.View collapsable={false} style={[{ position: 'absolute', left: stageX + IN, top: stageTop + IN, width: C, height: C, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.2)' }, coverMove]}>
           <Pressable disabled={!full} onPress={() => open(false)} accessibilityLabel={full ? t('player.coverBack') : undefined} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
             {track.thumb ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><SmartImage url={track.thumb} size={Math.round(S * 3)} style={StyleSheet.absoluteFill} /></View> : <Ionicons name="musical-notes" size={56} color={SOFT} />}
           </Pressable>
         </Animated.View>
       </CloseZone>
 
-      <Animated.View pointerEvents="none" style={[styles.times, { left: (W - S) / 2 + 2, width: S - 4, top: stageTop + S + 5 }, early]}>
+      <Animated.View pointerEvents="none" style={[styles.times, { left: stageX + 2, width: S - 4, top: stageTop + S + 5 }, early]}>
         <Times duration={duration} />
       </Animated.View>
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 28, right: 28, top: stageTop + S + 26 }, nameOut]}>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={styles.title}>{title}</Text>
+      <Animated.View pointerEvents="none" style={[land ? { position: 'absolute', left: wordsLeft, right: wordsRight + 44, top: headTop + 2 } : { position: 'absolute', left: 28, right: 28, top: stageTop + S + 26 }, nameOut]}>
+        {land ? <Text numberOfLines={1} style={{ color: SOFT, fontSize: 15, fontWeight: '500' }}>{artist}</Text> : null}
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={[styles.title, land && { textAlign: 'left', fontSize: 23, lineHeight: 30 }]}>{title}</Text>
       </Animated.View>
 
-      <Animated.View pointerEvents={full ? 'none' : 'auto'} style={[{ position: 'absolute', left: EDGE + VOL + 16, right: EDGE + COL + 14, top: colTop, height: colH }, smallWords]}>
+      <Animated.View pointerEvents={full ? 'none' : 'auto'} style={[{ position: 'absolute', left: wordsLeft, right: wordsRight, top: wordsTop, height: wordsH }, smallWords]}>
         {rest.length ? (
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 11, paddingVertical: 2 }}>
             <Text style={{ color: scene.accent, fontSize: 14, fontWeight: '600' }}>{t('queue.next')}</Text>
@@ -438,18 +454,18 @@ export function FrameNowPlaying({
         )}
       </Animated.View>
       {words ? (
-        <Animated.View pointerEvents={full ? 'auto' : 'none'} style={[{ position: 'absolute', left: EDGE + 4, right: EDGE + COL + 14, top: fullTop, height: fullH }, largeWords]}>
+        <Animated.View pointerEvents={full ? 'auto' : 'none'} style={[{ position: 'absolute', left: EDGE + 4, right: wordsRight, top: fullTop, height: fullH }, largeWords]}>
           {bigLyrics}
         </Animated.View>
       ) : null}
 
       {/* above the lyrics: their list is a little wider than the text and would take its touches */}
-      <Animated.View pointerEvents={full ? 'none' : 'auto'} style={[{ position: 'absolute', left: EDGE, top: colTop }, volumeOut]}>
-        <VolumeBar key={colH} width={VOL} height={colH} ink={scene.deep} />
+      <Animated.View pointerEvents={full ? 'none' : 'auto'} style={[{ position: 'absolute', left: EDGE, top: volTop }, volumeOut]}>
+        <VolumeBar key={volH} width={VOL} height={volH} ink={scene.deep} />
       </Animated.View>
 
       <CloseZone>
-        <View collapsable={false} style={{ position: 'absolute', right: EDGE, top: colTop, height: colH, justifyContent: 'space-between' }}>
+        <View collapsable={false} style={{ position: 'absolute', right: EDGER, top: colTop, height: colH, justifyContent: 'space-between' }}>
           {tile('Shuffle', 40, toggleShuffle, shuffleIcon(shuffle ? scene.deep : '#FFFFFF'), shuffle)}
           {tile('Previous', 46, prev, <SkipGlyph size={24} dir="back" />)}
           <Tap kind="button" radius={22} haptic="light" onPress={togglePlay} hitSlop={3} accessibilityLabel={isPlaying ? 'Pause' : 'Play'} style={[styles.mid, { width: COL, height: Math.round(72 * k), borderRadius: 23, backgroundColor: scene.accent }]}>
@@ -461,7 +477,7 @@ export function FrameNowPlaying({
       </CloseZone>
 
       <CloseZone>
-        <View collapsable={false} style={[styles.pill, { top: pillTop, height: PILL, borderRadius: PILL / 2 }]}>
+        <View collapsable={false} style={[styles.pill, { top: pillTop, height: PILL, borderRadius: PILL / 2 }, land && { alignSelf: 'auto', left: (wordsLeft + W - wordsRight) / 2 - (54 * 3 + 16) / 2 }]}>
           {small(t(full ? 'player.coverBack' : 'player.openLyrics'), () => !gone && open(!full), lyricsIcon(gone ? 'rgba(255,255,255,0.35)' : full ? scene.accent : '#FFFFFF'))}
           {small(t('fx.title'), pickFx, <Ionicons name={fxOn ? 'headset' : 'headset-outline'} size={24} color={fxOn ? scene.accent : '#FFFFFF'} />)}
           {small(t('queue.title'), () => setQueueOpen(true), queueIcon('#FFFFFF'))}

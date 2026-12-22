@@ -25,6 +25,7 @@ import { Group, GROUP_COLORS, PageHeader, Row, Seg, Toggle } from '../components
 import { GlassFill, glassShadow } from '../components/Glass';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_NAMES, POP_THEME_ORDER, POP_THEMES, popSystemTheme, type PopThemeId } from '../theme/pop';
 import { Tap } from '../components/Tap';
+import { ThemeShelf } from '../components/ThemeShelf';
 import { ThemeArt } from '../components/ThemeArt';
 import { CenterMenu } from '../components/CenterMenu';
 import { requireOptionalNativeModule } from 'expo-modules-core';
@@ -134,10 +135,13 @@ export function ThemeStudioScreen() {
   const scheme = useColorScheme();
   const t = useT();
   const pad = useContentInsets();
-  const { width } = useScreenSize();
+  const { width, height } = useScreenSize();
   const { pop } = useNav();
   const goBack = useAnimatedBack() ?? pop;
   const [picking, setPicking] = useState<BackgroundType | null>(null);
+  const appDark = theme.colors.glassTint === 'dark';
+  const [shelf, setShelfDark] = useState<boolean | null>(null); // null = as the app is
+  const shelfDark = shelf ?? appDark;
   const [mediaMenu, setMediaMenu] = useState<'image' | 'video' | null>(null); // the Photo / Video tile's source menu
   const { text, textSecondary, accent, border } = theme.colors;
   const bg = theme.background;
@@ -201,11 +205,20 @@ export function ThemeStudioScreen() {
           alignSelf: 'center',
         }}
       >
-        <PageHeader title={t('studio.title')} />
+        {/* light or dark pictures on the shelf; the app itself does not change */}
+        <PageHeader
+          title={t('studio.title')}
+          right={
+            <Tap kind="button" radius={21} haptic="select" hitSlop={8} onPress={() => setShelfDark(!shelfDark)} accessibilityLabel={t(shelfDark ? 'studio.previewLight' : 'studio.previewDark')} style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: theme.style === 'pop' ? 12 : 21, borderCurve: 'continuous', overflow: 'hidden' }}>
+              <FrostFill radius={theme.style === 'pop' ? 12 : 21} />
+              <Ionicons name={shelfDark ? 'sunny-outline' : 'moon-outline'} size={21} color={text} />
+            </Tap>
+          }
+        />
 
-        {/* Default (glass) or Pop: each side has its own themes and options, and remembers them */}
-        <KindSwitch />
-
+        {/* 23/12: the styles stand on a shelf (it replaced a one-row switch that five styles no longer fitted). Each style
+            keeps its own options, and only the one in use shows them */}
+        <ThemeShelf bleed={PAD} dark={shelfDark} room={height - pad.top - 8 - 42 - pad.bottom - pad.endPadding}>
         {theme.style === 'pop' ? (
           <PopPane />
         ) : theme.style === 'cartoon' ? (
@@ -460,6 +473,7 @@ export function ThemeStudioScreen() {
         )}
         </>
         )}
+        </ThemeShelf>
       </ScrollView>
       <CenterMenu
         visible={!!mediaMenu}
@@ -609,50 +623,6 @@ function CartoonPane({ onMedia, picking }: { onMedia: (k: 'image' | 'video') => 
   );
 }
 const skinShadow = (dark: boolean) => `0px 6px 0px ${dark ? '#161B33' : 'rgba(60,70,100,0.18)'}`;
-
-// Default / Pop switch at the top of Theme Studio
-function KindSwitch() {
-  const { theme, setStyle } = useTheme();
-  const t = useT();
-  const pop = theme.style === 'pop';
-  const toon = theme.style === 'cartoon';
-  const { accent, onAccent, text, textSecondary, border } = theme.colors;
-  const item = (kind: 'glass' | 'pop' | 'dot' | 'material' | 'cartoon', label: string) => {
-    const on = theme.style === kind;
-    return (
-      <Tap
-        kind="button"
-        radius={14}
-        haptic="select"
-        key={kind}
-        onPress={() => setStyle(kind)}
-        style={[
-          { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, borderCurve: 'continuous' },
-          on && { backgroundColor: accent },
-          on && toon && { boxShadow: `0px 3px 0px ${toonEdge(accent)}` },
-          on && pop && { borderWidth: 2, borderColor: border },
-        ]}
-      >
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: on ? onAccent : text, fontWeight: '900', fontSize: 14 }}>{label}</Text>
-      </Tap>
-    );
-  };
-  return (
-    <>
-      <View style={[{ flexDirection: 'row', gap: 4, padding: 4, marginTop: 18, borderRadius: 16, borderCurve: 'continuous' }, toon && { marginTop: 26, paddingTop: 9, paddingBottom: 7 }]}>
-        <FrostFill radius={16} />
-        {item('glass', t('studio.kind.default'))}
-        {item('pop', t('studio.kind.pop'))}
-        {item('dot', 'Dot')}
-        {item('material', 'Material')}
-        {item('cartoon', 'Cartoon')}
-      </View>
-      <Text style={{ color: textSecondary, fontSize: 13, marginTop: toon ? 18 : 8, marginHorizontal: 2, lineHeight: 18 }}>
-        {t(pop ? 'studio.kindHint.pop' : theme.style === 'cartoon' ? 'studio.kindHint.cartoon' : 'studio.kindHint.default')}
-      </Text>
-    </>
-  );
-}
 
 // Pop side of Theme Studio: 8 Pop themes + look options (outline, shadow, shadow colour, background pattern, follow phone)
 function PopPane() {

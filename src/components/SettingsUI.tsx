@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
 });
 
 // Back button + big title for pages opened from Settings (Theme Studio, Dock)
-export function PageHeader({ title }: { title: string }) {
+export function PageHeader({ title, right }: { title: string; right?: React.ReactNode }) {
   const { theme } = useTheme();
   const { useNav } = require('../nav/Nav') as typeof import('../nav/Nav');
   const { useAnimatedBack } = require('../nav/SwipeBack') as typeof import('../nav/SwipeBack');
@@ -210,6 +210,7 @@ export function PageHeader({ title }: { title: string }) {
         <Ionicons name="chevron-back" size={24} color={theme.colors.text} />
       </Tap>
       <Text numberOfLines={1} style={[{ flex: 1, color: theme.colors.text, fontSize: 28, fontWeight: '800' }, df]}>{title}</Text>
+      {right}
     </View>
   );
 }

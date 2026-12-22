@@ -1,3 +1,5 @@
+import { skinMode } from '../theme/skin';
+import { TOON_GAP, ToonTile } from '../components/kit/ToonTile';
 import { useRenderProbe } from '../components/JankMonitor';
 import { registerBenchScroll } from '../debug/bench';
 import { EdgeFade } from '../components/kit/EdgeFade';
@@ -262,9 +264,12 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
     const id = createPlaylist(name);
     push({ type: 'collection', source: 'local', kind: 'playlist', id, title: name });
   };
-  const tile = (key: string, title: string, sub: string | undefined, onPress: () => void, cover: React.ReactNode, wide?: boolean) => (
+  const toon = skinMode.id === 'cartoon';
+  const tile = (key: string, title: string, sub: string | undefined, onPress: () => void, cover: React.ReactNode, wide?: boolean, thumb?: string) => (
     <Tap key={key} kind="card" radius={CHIP_R} shadow="fill" onPress={onPress} accessibilityLabel={title} style={[styles.chip, wide && styles.chipWide, glassShadow(0.8, theme.colors.glassTint !== 'dark')]}>
-      {(p) => (
+      {toon ? (
+        <ToonTile thumb={thumb} liked={key === 'liked'} title={title} sub={sub} cover={cover} />
+      ) : (p) => (
         <>
           <GlassFill radius={CHIP_R} solid={0.5} slab press={p} sunk={dotSunk()} />
           {cover}
@@ -293,16 +298,16 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
   // as upright, one per row), then "Create playlist"
   if (side) {
     return (
-      <View style={{ gap: 8 }}>
-        {all.map((e) => tile(e.key, e.title, e.sub, e.open, cover(e), true))}
+      <View style={{ gap: toon ? TOON_GAP : 8 }}>
+        {all.map((e) => tile(e.key, e.title, e.sub, e.open, cover(e), true, e.thumb))}
         {tile('new', t('home.createPlaylist'), undefined, create, iconCover('add', theme.colors.accent, theme.colors.onAccent), true)}
       </View>
     );
   }
   return (
     <>
-      <View style={styles.grid}>
-        {shown.map((e) => tile(e.key, e.title, row ? e.sub : undefined, e.open, cover(e)))}
+      <View style={[styles.grid, toon && { rowGap: TOON_GAP, marginTop: 6 }]}>
+        {shown.map((e) => tile(e.key, e.title, row ? e.sub : undefined, e.open, cover(e), false, e.thumb))}
         {many
           ? tile('more', t('home.allPlaylists'), t('home.morePlaylists', { n: all.length - 5 }), () => setDeck(true), iconCover('ellipsis-horizontal', plainBg, theme.colors.text))
           : (!row || all.length < 9) && tile('new', t('home.createPlaylist'), row ? t('home.newPlaylistSub') : undefined, create, iconCover('add', theme.colors.accent, theme.colors.onAccent))}

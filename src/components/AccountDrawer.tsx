@@ -1,3 +1,4 @@
+import { ToonBadge, ToonFill } from './kit/ToonTile';
 // 16/12 redesign (Tyson approved the four-style mock): fewer items and one colour per style.
 //   Header: avatar, name #tag, then "View profile ›" with the streak ("🔥 28 days") on the same line.
 //   Two small tiles: Notifications (red dot when unread) | My QR code (opens the QR popup).
@@ -153,7 +154,8 @@ export function AccountDrawer() {
   const dot = style === 'dot';
   const mat = style === 'material';
   const pop = style === 'pop';
-  const flat = dot || mat || pop; // a solid panel; Glass keeps the frosted one
+  const toon = style === 'cartoon';
+  const flat = dot || mat || pop || toon; // a solid panel; Glass keeps the frosted one
   const text = flat ? theme.colors.text : dark ? '#F2F3F5' : '#15171B';
   const soft = flat ? theme.colors.textSecondary : dark ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.55)';
   const [open, setOpen] = useState(false);
@@ -230,7 +232,7 @@ export function AccountDrawer() {
   // ---- the look of one tile in each style ----
   const R = mat ? 20 : pop ? 18 : 22;
   const card = (): ViewStyle =>
-    dot
+    toon ? {} : dot
       ? dark
         ? DOT_WELL_DARK
         : { backgroundColor: skinMode.look.dn, boxShadow: skinMode.look.dnShadow }
@@ -241,12 +243,12 @@ export function AccountDrawer() {
           : { backgroundColor: dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.055)', borderWidth: StyleSheet.hairlineWidth, borderColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.11)' };
   const tapShadow = pop ? ('self' as const) : ('none' as const);
 
-  const GAP = 10;
+  const GAP = toon ? 12 : 10;
   const small = height < 760;
   // upright: header, small row, Collection (+8), two tile rows, Support and the list share the height
   const rowH = land
     ? Math.max(58, Math.min(92, Math.floor((height - insets.top - insets.bottom - 24 - 60 - 48 - GAP * 4) / 3)))
-    : Math.max(72, Math.min(100, Math.floor((height - insets.top - insets.bottom - (small ? 30 : 40) - 64 - 46 - 60 - 138 - GAP * 6 - 8) / 3)));
+    : Math.max(72, Math.min(100, Math.floor((height - insets.top - insets.bottom - (small ? 30 : 40) - 64 - 46 - 60 - 138 - GAP * 6 - 8 - (toon ? 72 : 0)) / 3)));
   let order = 0;
   const fade = () => (reduced || apple ? undefined : FadeIn.duration(220).delay(90 + order++ * 35));
 
@@ -254,7 +256,8 @@ export function AccountDrawer() {
   const tile = (key: string, icon: Icon, label: string, sub: string, run: () => void, extra?: React.ReactNode) => (
     <Animated.View key={key} entering={fade()} style={{ flex: 1 }}>
       <Tap kind="card" radius={R} shadow={tapShadow} onPress={go(run)} accessibilityLabel={`${label}, ${sub}`} style={[styles.tile, card(), { height: rowH, borderRadius: R }]}>
-        <Ionicons name={icon} size={22} color={text} />
+        {toon ? <ToonFill /> : null}
+        {toon ? <View style={{ marginTop: small ? -6 : 2 }}><ToonBadge color={TOON_BADGE[key] ?? theme.colors.accent} size={small ? 26 : 30}><Ionicons name={icon} size={small ? 16 : 18} color="#FFFFFF" /></ToonBadge></View> : <Ionicons name={icon} size={22} color={text} />}
         {extra}
         <View>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: text, fontSize: dot ? 18 : 15, fontWeight: '700' }}>{label}</Text>
@@ -266,7 +269,8 @@ export function AccountDrawer() {
   // a small tile: icon and label side by side
   const mini = (key: string, icon: Icon, label: string, run: () => void, alert?: boolean) => (
     <Animated.View key={key} entering={fade()} style={{ flex: 1 }}>
-      <Tap kind="card" radius={R} shadow={tapShadow} onPress={run} accessibilityLabel={alert ? `${label}, ${t('noti.newCount', { n: unread > 99 ? '99+' : String(unread) })}` : label} style={[styles.mini, card(), { borderRadius: R }]}>
+      <Tap kind="card" radius={R} shadow={tapShadow} onPress={run} accessibilityLabel={alert ? `${label}, ${t('noti.newCount', { n: unread > 99 ? '99+' : String(unread) })}` : label} style={[styles.mini, card(), { borderRadius: R }, toon && { height: 50, paddingTop: 7 }]}>
+        {toon ? <ToonFill snow={0.6} /> : null}
         <Ionicons name={icon} size={18} color={text} />
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: text, fontSize: dot ? 16 : 13.5, fontWeight: '700', flexShrink: 1 }}>{label}</Text>
         {alert && <View style={styles.alert} />}
@@ -276,7 +280,7 @@ export function AccountDrawer() {
 
   if (!open) return null;
 
-  const styleName = style === 'glass' ? t('studio.kind.default') : style === 'pop' ? 'Pop' : style === 'dot' ? 'Dot' : 'Material';
+  const styleName = style === 'glass' ? t('studio.kind.default') : style === 'pop' ? 'Pop' : style === 'dot' ? 'Dot' : toon ? 'Cartoon' : 'Material';
   const meEl = (
     <View style={styles.me}>
       <Tap kind="card" radius={30} onPress={go(() => requestTab('library'))} accessibilityLabel={profile.name}>
@@ -312,15 +316,16 @@ export function AccountDrawer() {
   // the wide Collection tile with its progress bar
   const share = Math.min(1, inCollection / Math.max(1, CAPACITY));
   const colBg: ViewStyle = dot ? card() : pop ? { ...card(), backgroundColor: theme.colors.accent } : mat ? { backgroundColor: skinMode.look.tint, borderRadius: 28 } : card();
-  const colText = pop ? '#111111' : text;
-  const colSoft = pop ? 'rgba(17,17,17,0.72)' : soft;
-  const barTrack = dot ? (dark ? '#050505' : '#CFCFCB') : pop ? 'rgba(0,0,0,0.15)' : 'rgba(128,128,128,0.28)';
-  const barFill = dot ? text : pop ? '#111111' : mat ? theme.colors.accent : text;
+  const colText = pop ? '#111111' : toon ? '#FFFFFF' : text;
+  const colSoft = pop ? 'rgba(17,17,17,0.72)' : toon ? 'rgba(255,255,255,0.86)' : soft;
+  const barTrack = dot ? (dark ? '#050505' : '#CFCFCB') : pop ? 'rgba(0,0,0,0.15)' : toon ? 'rgba(40,20,110,0.3)' : 'rgba(128,128,128,0.28)';
+  const barFill = dot ? text : pop ? '#111111' : mat ? theme.colors.accent : toon ? '#FFF8EC' : text;
   const collectionEl = (
     <Animated.View entering={fade()}>
       <Tap kind="card" radius={mat ? 28 : R} shadow={tapShadow} onPress={go(() => push({ type: 'myCollection' }))} accessibilityLabel={`${t('drawer.collection')}, ${t('drawer.sub.collection', { n: String(inCollection), max: String(CAPACITY) })}`} style={[styles.tile, colBg, { height: rowH + 8, borderRadius: mat ? 28 : R }, !flat && { overflow: 'hidden' }]}>
+        {toon ? <ToonFill color={theme.colors.accent} snow={0.85} /> : null}
         {!flat && <LinearGradient colors={['rgba(96,76,210,0.45)', 'rgba(204,74,146,0.3)', 'rgba(240,150,70,0.26)']} locations={[0, 0.6, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
-        <DockGlyph id="library" size={22} color={colText} />
+        <View style={toon && { marginTop: 6 }}><DockGlyph id="library" size={22} color={colText} /></View>
         <View>
           <Text numberOfLines={1} style={{ color: colText, fontSize: dot ? 19 : 15, fontWeight: '700' }}>{t('drawer.collection')}</Text>
           <Text numberOfLines={1} style={{ color: colSoft, fontSize: dot ? 14 : 12, fontWeight: '600', marginTop: 1 }}>{t('drawer.sub.collection', { n: String(inCollection), max: String(CAPACITY) })}</Text>
@@ -342,7 +347,7 @@ export function AccountDrawer() {
     </View>
   );
   const gridEl = (
-    <View style={{ gap: GAP }}>
+    <View style={{ gap: toon ? 24 : GAP }}>
       <View style={{ flexDirection: 'row', gap: GAP }}>
         {tile('theme', 'color-palette-outline', t('drawer.theme'), `${styleName} · ${dark ? t('drawer.dark') : t('drawer.light')}`, () => push({ type: 'themeStudio' }), swatches)}
         {tile('history', 'time-outline', t('lib.history'), t('drawer.sub.history'), () => push({ type: 'stats' }))}
@@ -361,11 +366,13 @@ export function AccountDrawer() {
       ? { borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink, borderRadius: 18 }
       : mat
         ? { borderRadius: 28 }
-        : { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', borderRadius: 22 };
+        : toon
+          ? { borderRadius: 20 }
+          : { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', borderRadius: 22 };
   const supportEl = (
     <Animated.View entering={fade()}>
-      <Tap kind="card" radius={supEdge.borderRadius as number} shadow={tapShadow} onPress={go(() => push({ type: 'support' }))} accessibilityLabel={t('drawer.supportTitle')} style={[styles.support, supEdge, { overflow: 'hidden' }]}>
-        <Shimmer width={supW} />
+      <Tap kind="card" radius={supEdge.borderRadius as number} shadow={tapShadow} onPress={go(() => push({ type: 'support' }))} accessibilityLabel={t('drawer.supportTitle')} style={[styles.support, supEdge, toon ? { height: 64, paddingTop: 8 } : { overflow: 'hidden' }]}>
+        {toon ? <ToonFill color="#FF6B8A" snow={0.7} /> : <Shimmer width={supW} />}
         <Ionicons name="heart-outline" size={22} color="#FFFFFF" />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={[styles.supText, { fontSize: dot ? 19 : 15 }]}>{t('drawer.supportTitle')}</Text>
@@ -385,7 +392,8 @@ export function AccountDrawer() {
     </Pressable>
   );
   const listEl = (
-    <Animated.View entering={fade()} style={[card(), { borderRadius: R, overflow: 'hidden' }, pop && popMode.offset ? { boxShadow: `${popMode.offset}px ${popMode.offset}px 0px ${popMode.shadow}` } : null]}>
+    <Animated.View entering={fade()} style={[card(), toon ? { paddingTop: 8 } : { borderRadius: R, overflow: 'hidden' }, pop && popMode.offset ? { boxShadow: `${popMode.offset}px ${popMode.offset}px 0px ${popMode.shadow}` } : null]}>
+      {toon ? <ToonFill /> : null}
       {row('country', 'earth-outline', t('country.short'), country || '—', () => setCountryOpen(true), true)}
       {row('lang', 'language-outline', t('settings.language'), theme.language === 'vi' ? 'Tiếng Việt' : 'English', () => setLangOpen(true))}
       {row('settings', 'settings-outline', t('tab.settings'), null, go(() => push({ type: 'settings' })))}
@@ -448,6 +456,7 @@ export function AccountDrawer() {
   );
 }
 
+const TOON_BADGE: Record<string, string> = { theme: '#FFB020', history: '#3FA9FF', import: '#2FB37F', home: '#FF6B5E' };
 const styles = StyleSheet.create({
   // straight left edge, no line: the rounded edge now belongs to the app strip beside it (20/12)
   panel: { position: 'absolute', top: 0, bottom: 0, right: 0, overflow: 'hidden' },

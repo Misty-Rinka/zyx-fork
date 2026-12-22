@@ -55,12 +55,24 @@ export const SnowCap = memo(function SnowCap({ width, depth = 1, seed }: { width
 
 // Measures its parent and lays the snow on it. Put it last inside a View that has the card's size.
 // Draws nothing outside the Cartoon style
-export function SnowLayer({ depth = 1, seed }: { depth?: number; seed?: number }) {
-  const [w, setW] = useState(0);
+// minW / minH: a thing smaller than this gets no snow (round icon buttons, chips)
+let born = 0;
+export function SnowLayer({ depth, seed, minW = 0, minH = 0 }: { depth?: number; seed?: number; minW?: number; minH?: number }) {
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  // each thing has its own snow line: with one seed per width, a grid of equal cards repeated the same bumps
+  const [own] = useState(() => 300 + (born = (born + 1) % 997) * 97);
   if (skinMode.id !== 'cartoon') return null;
+  const { w, h } = box;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
-      {w > 0 ? <SnowCap width={w} depth={depth} seed={seed} /> : null}
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { zIndex: 5 }]}
+      onLayout={(e: LayoutChangeEvent) => {
+        const l = e.nativeEvent.layout;
+        if (Math.abs(l.width - w) > 1 || Math.abs(l.height - h) > 1) setBox({ w: l.width, h: l.height });
+      }}
+    >
+      {w > 0 && w >= minW && h >= minH ? <SnowCap width={w} depth={depth ?? (h < 76 ? 0.75 : h > 160 ? 1.2 : 1)} seed={seed ?? own} /> : null}
     </View>
   );
 }

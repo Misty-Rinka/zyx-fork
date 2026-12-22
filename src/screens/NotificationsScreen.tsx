@@ -1,3 +1,4 @@
+import { skinMode } from '../theme/skin';
 // Notifications (08/12, Tyson's approved mockup; redesigned the same night: glass circle buttons, the Library switch
 // for the filters, Today / This week / Earlier in glass cards, a type badge and an unread dot on each avatar,
 // an empty state with Share profile and Find friends): opened from the avatar menu. Filters All / Live / Following /
@@ -273,7 +274,7 @@ export function NotificationsScreen() {
               <Text style={{ color: textSecondary, fontSize: 13, fontWeight: '600' }}>{g.label}</Text>
               {g.key === 'today' && newToday > 0 && <Text style={{ color: textSecondary, fontSize: 13, fontWeight: '600' }}>{t('noti.newCount', { n: newToday })}</Text>}
             </View>
-            <View style={[styles.card, pop ? { backgroundColor: popMode.fill, borderWidth: popMode.line, borderColor: popMode.ink } : glassShadow(0.6, theme.colors.glassTint !== 'dark')]}>
+            <View style={[styles.card, skinMode.id === 'cartoon' && { paddingTop: 14 }, pop ? { backgroundColor: popMode.fill, borderWidth: popMode.line, borderColor: popMode.ink } : glassShadow(0.6, theme.colors.glassTint !== 'dark')]}>
               {!pop && <GlassFill radius={22} solid={0.5} slab />}
               {g.items.map((n, i) => row(n, idx++, i === 0))}
             </View>
@@ -288,7 +289,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { flex: 1, fontSize: 28, fontWeight: '700', letterSpacing: -0.5 },
   circle: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  label: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 20, marginBottom: 8, marginHorizontal: 4 },
+  label: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24, marginBottom: 12, marginHorizontal: 4 },
   card: { borderRadius: 22, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 2 },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 56 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },

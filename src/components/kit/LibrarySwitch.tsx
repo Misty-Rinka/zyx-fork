@@ -1,3 +1,4 @@
+import { ToonFill } from './ToonTile';
 import { SnowLayer } from './ToonSnow';
 // Library controls (07/12, from Tyson's references):
 //  - SegmentSwitch: one rounded track with two options, the chosen one sits on a lighter pill that slides across
@@ -27,6 +28,7 @@ const alpha = (hex: string, a: number) => hex.slice(0, 7) + Math.round(a * 255).
 
 // icons (11/12): draw an icon in each segment instead of its label (the label stays as the accessibility name)
 export function SegmentSwitch({ options, index, onChange, icons }: { options: string[]; index: number; onChange: (i: number) => void; icons?: ((color: string) => React.ReactNode)[] }) {
+  const toon = skinMode.id === 'cartoon';
   const { theme } = useTheme();
   const pop = popMode.on;
   const { text, textSecondary } = theme.colors;
@@ -79,16 +81,16 @@ export function SegmentSwitch({ options, index, onChange, icons }: { options: st
               />
             );
           })
-        : !pop && <FrostFill radius={TRACK_H / 2} sunk />}
+        : skinMode.id === 'cartoon' ? <ToonFill radius={TRACK_H / 2} snow={0.5} edge={4} /> : !pop && <FrostFill radius={TRACK_H / 2} sunk />}
       {segW > 0 && skinMode.id !== 'material' && (
         <Animated.View
           pointerEvents="none"
           style={[
             styles.thumb,
-            { width: segW, backgroundColor: pop ? POP_ACCENTS.yellow : skinMode.id ? skinMode.look.knob : light ? '#FFFFFF' : alpha(text, 0.22), borderColor: pop ? popMode.ink : 'transparent' },
+            { width: segW, backgroundColor: pop ? POP_ACCENTS.yellow : toon ? skinMode.look.well : skinMode.id ? skinMode.look.knob : light ? '#FFFFFF' : alpha(text, 0.22), borderColor: pop ? popMode.ink : 'transparent' },
             // Dot: the chosen side is a raised knob lying in the recessed track
             skinMode.id ? { boxShadow: skinMode.look.knobShadow } : null,
-            light && !pop && { boxShadow: '0px 1px 3px rgba(0,0,0,0.10)' },
+            light && !pop && !toon && { boxShadow: '0px 1px 3px rgba(0,0,0,0.10)' },
             pop && { borderWidth: popMode.line },
             thumbStyle,
           ]}
@@ -109,9 +111,9 @@ export function SegmentSwitch({ options, index, onChange, icons }: { options: st
             style={styles.seg}
           >
             {icons?.[i] ? (
-              icons[i](on ? (pop ? '#111111' : text) : textSecondary)
+              icons[i](on ? (pop ? '#111111' : toon ? '#FFFFFF' : text) : textSecondary)
             ) : (
-            <Text numberOfLines={1} style={[styles.segText, { color: on ? (pop ? '#111111' : text) : textSecondary, fontWeight: on ? '700' : '600' }]}>
+            <Text numberOfLines={1} style={[styles.segText, { color: on ? (pop ? '#111111' : toon ? '#FFFFFF' : text) : textSecondary, fontWeight: on ? '700' : '600' }]}>
               {label}
             </Text>
             )}
@@ -154,7 +156,7 @@ export function LibraryCornerPill({
         </View>
         {dot && <View style={[styles.dot, { borderColor: theme.colors.bg }]} />}
       </Tap>
-      <SnowLayer />
+      <SnowLayer depth={0.6} />
     </View>
   );
 }

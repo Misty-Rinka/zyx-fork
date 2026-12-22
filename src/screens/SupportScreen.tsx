@@ -3,6 +3,7 @@
 // 07/12 redesign: gradient hero, Vietnam / worldwide tiles, milestone checklist, top-3 tiles, latest donations.
 // 04/12: funding progress toward the next milestone, milestones, top donors and the public statement (read-only data
 // from Supabase, see data/donations.ts).
+import { ToonBadge, ToonFill } from '../components/kit/ToonTile';
 import { FrostFill } from '../components/kit/FrostFill';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -117,11 +118,12 @@ export function SupportScreen() {
   }, [pct, !!next]); // eslint-disable-line react-hooks/exhaustive-deps
   const barStyle = useAnimatedStyle(() => ({ width: `${bar.get() * 100}%` }));
 
+  const toon = theme.style === 'cartoon';
   // 1. Hero: total raised, progress to the next milestone
   const hero = (
-    <View style={[{ marginTop: 18, borderRadius: CARD_R, borderCurve: 'continuous', overflow: 'hidden' }, pop ? skin(CARD_R) : null]}>
-      <LinearGradient colors={['#FF5E8A', '#8B5CF6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      <View style={{ padding: 18 }}>
+    <View style={[{ marginTop: 18, borderRadius: CARD_R, borderCurve: 'continuous', overflow: toon ? 'visible' : 'hidden' }, toon && { marginTop: 28 }, pop ? skin(CARD_R) : null]}>
+      {toon ? <ToonFill color="#FF5D8F" radius={CARD_R} snow={1.2} /> : <LinearGradient colors={['#FF5E8A', '#8B5CF6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+      <View style={{ padding: 18, paddingTop: toon ? 30 : 18 }}>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '700' }}>{t('donate.raised')}</Text>
         <Text style={{ color: '#FFFFFF', fontSize: 36, fontWeight: '700', marginTop: 2, fontVariant: ['tabular-nums'] }}>{usd(total)}</Text>
         {next ? (
@@ -149,17 +151,17 @@ export function SupportScreen() {
         kind="button"
         radius={20}
         onPress={() => setWay(id)}
-        style={[styles.wayTile, skin(18), on ? { borderWidth: pop ? popMode.line + 1 : 2, borderColor: pop ? popMode.ink : accent } : null, pop && on ? { backgroundColor: POP_ACCENTS.yellow } : null]}
+        style={[styles.wayTile, toon && { paddingTop: 24 }, skin(18), on ? { borderWidth: pop ? popMode.line + 1 : 2, borderColor: pop ? popMode.ink : accent } : null, pop && on ? { backgroundColor: POP_ACCENTS.yellow } : null]}
       >
         {!pop && <FrostFill radius={20} />}
-        <Ionicons name={icon} size={24} color={pop ? '#111111' : on ? accent : text} />
+        {toon ? <ToonBadge color={id === 'vn' ? '#2FB37F' : '#8F7BF2'}><Ionicons name={icon} size={20} color="#FFFFFF" /></ToonBadge> : <Ionicons name={icon} size={24} color={pop ? '#111111' : on ? accent : text} />}
         <Text style={{ color: pop ? '#111111' : text, fontSize: 15.5, fontWeight: '700', marginTop: 10 }}>{label}</Text>
         <Text style={{ color: pop ? '#111111' : textSecondary, fontSize: 12.5, marginTop: 2 }}>{sub}</Text>
       </Tap>
     );
   };
   const ways = (
-    <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
+    <View style={{ flexDirection: 'row', gap: 12, marginTop: toon ? 30 : 14 }}>
       {wayTile('vn', 'qr-code', t('support.vn'), t('support.vnShort'))}
       {wayTile('world', 'globe-outline', t('support.world'), t('support.worldShort'))}
     </View>

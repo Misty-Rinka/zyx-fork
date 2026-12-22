@@ -56,7 +56,9 @@ function derive(t: Theme): Theme {
     const skin = t.style === 'cartoon' ? skinPalette('cartoon', toonDark(t.cartoon), toonSeed(t.cartoon)) : skinPalette(t.style, t.style === 'dot' ? t.dot?.dark === true : t.material?.dark === true, seed);
     // Cartoon on a colour band: the page colour is the band's (light or dark)
     const band = t.style === 'cartoon' && t.cartoon?.bg === 'palette' ? TOON_BANDS[t.cartoon.tone ?? 2]?.[toonDark(t.cartoon) ? 1 : 0] : undefined;
-    const colors = band ? { ...skin.colors, bg: band } : skin.colors;
+    // on the light ice the page's grey second line was lost in the blue: a deep navy instead
+    const ice = t.style === 'cartoon' && t.cartoon?.bg === 'ice' && !toonDark(t.cartoon);
+    const colors = band ? { ...skin.colors, bg: band } : ice ? { ...skin.colors, text: '#1F2B49', textSecondary: '#41557E' } : skin.colors;
     return { ...t, preset, colors, background: { ...t.background, color: colors.bg } };
   }
   const media = t.background.type !== 'preset' && !!t.background.uri;

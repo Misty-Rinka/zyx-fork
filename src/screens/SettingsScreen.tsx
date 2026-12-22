@@ -1,3 +1,4 @@
+import { skinMode } from '../theme/skin';
 import { SplitPane } from '../components/SplitPane';
 import { IS_LAB } from '../data/variant';
 import { useScreenSize } from '../components/ScreenSize';
@@ -196,7 +197,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
           <Text style={styles.popTagText}>{t('settings.group.appearance')}</Text>
         </View>
       ) : (
-        <Text style={[styles.groupLabel, { color: textSecondary }]}>{t('settings.group.appearance')}</Text>
+        <Text style={[styles.groupLabel, { color: textSecondary }, skinMode.id === 'cartoon' && { marginBottom: 12 }]}>{t('settings.group.appearance')}</Text>
       )}
       <LookTiles
         onTheme={() => push({ type: 'themeStudio' })}
@@ -205,7 +206,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
         onIcon={() => push({ type: 'appIcon' })}
       />
       {/* Language names are always written in their own language, so everyone can find theirs */}
-      <Group label="" color={GROUP_COLORS.yellow} style={{ marginTop: 8 }} bare>
+      <Group label="" color={GROUP_COLORS.yellow} style={{ marginTop: theme.style === 'cartoon' ? 28 : 8 }} bare>
         <Row
           first
           left={<IconTile name="language" />}

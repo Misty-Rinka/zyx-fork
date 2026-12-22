@@ -1,3 +1,4 @@
+import { skinMode } from '../theme/skin';
 // Edit profile: a page, not a sheet. Layout of 20/12 (Tyson's approved mock): Library's own header on top (cover, avatar,
 // name) where a tap on a picture changes or removes it, one glass block with the text fields, then the streak rings.
 // Pictures and ring apply at once; the name is saved with Save (the Name#tag pair must be free). The dock and mini
@@ -156,7 +157,7 @@ export function EditProfileScreen() {
         </View>
 
         {/* one glass block holds every text field */}
-        <View style={styles.group}>
+        <View style={[styles.group, skinMode.id === 'cartoon' && { marginTop: 26, paddingTop: 12 }]}>
           <GlassFill radius={22} solid={0.5} slab />
           <View style={{ flexDirection: 'row' }}>
             <View style={[styles.cell, { flex: 1 }]}>

@@ -1,4 +1,5 @@
 import { SnowLayer } from './kit/ToonSnow';
+import { LinearGradient } from 'expo-linear-gradient';
 // Dock kiểu Apple Music (Cài đặt → Kiểu dock → Apple Music), dựng theo trang thử "ZYX – Dock kiểu Apple Music":
 //  - thanh tab kính hình viên thuốc + nút Tìm kiếm tròn tách riêng bên phải + mini player dạng viên thuốc nằm trên
 //  - chạm tab: vệt chọn trượt sang (giãn nhẹ rồi co lại)
@@ -22,7 +23,7 @@ import { TabId } from '../theme/types';
 import { requestSearchFocus } from '../screens/searchFocus';
 import { DockGlyph } from './DockIcons';
 import { LABELS } from './FloatingDock';
-import { skinMode } from '../theme/skin';
+import { skinMode, toonEdge } from '../theme/skin';
 import { GlassFill, glassShadow, hasLiquidGlass } from './Glass';
 import { SmartImage } from './Cover';
 import { usePlayerPick, ViewRef } from '../player/PlayerProvider';
@@ -34,7 +35,7 @@ export const AM = { M: 20, H: 62, GAP: 10, MH: 52, MGAP: 8, CH: 54 };
 // Khoảng cách từ mép dưới màn hình tới dock
 export const amBottom = (insetBottom: number) => Math.max(14, insetBottom - 8);
 // Phần cuối trang cần chừa để mục cuối kéo lên được khỏi dock + mini player
-export const amEndPadding = (insetBottom: number) => amBottom(insetBottom) + AM.H + AM.MGAP + AM.MH + 12 - insetBottom;
+export const amEndPadding = (insetBottom: number) => amBottom(insetBottom) + AM.H + AM.MGAP + (skinMode.id === 'cartoon' ? 12 : 0) + AM.MH + 12 - insetBottom;
 
 const SNAP = { stiffness: 420, damping: 32, mass: 1 };
 const LENS = { stiffness: 600, damping: 38, mass: 1 };
@@ -77,7 +78,8 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const insets = useSafeAreaInsets();
   const { width: W } = useWindowDimensions();
   const reduced = useReducedMotion(); // iPhone bật "Giảm chuyển động": không giãn, không phồng, chỉ đổi vị trí / mờ
-  const { M, H, GAP, MH, MGAP } = AM;
+  const { M, H, GAP, MH } = AM;
+  const MGAP = skinMode.id === 'cartoon' ? AM.MGAP + 6 : AM.MGAP; // the mini player's thick edge needs air above the bar
   const bottom = amBottom(insets.bottom);
   const labels = theme.dock.labels;
 
@@ -267,6 +269,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
     opacity: Math.max(0, (c.value - 0.35) / 0.65),
     transform: [{ scale: 1.18 - 0.18 * c.value }],
   }));
+  const snowShort = useAnimatedStyle(() => ({ opacity: Math.max(0, (c.value - 0.35) / 0.65) }));
   const rowFade = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - c.value * 2.2), transform: [{ scale: barPress.value }] }));
   const pillStyle = useAnimatedStyle(() => ({
     opacity: idx >= 0 ? Math.max(0, 1 - c.value * 2.2) * (1 - lensOn.value * 0.9) : 0,
@@ -294,6 +297,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const colW = W - M * 2 - H * 2 - GAP * 2 + (hasSearch ? 0 : H + GAP);
   const dropY = H + MGAP - (H - MH) / 2; // đầy đủ: nằm trên thanh; thu: hạ xuống ngang hàng thanh
   const pp = playerProgress;
+  const scrim = useAnimatedStyle(() => ({ transform: [{ translateY: c.value * (track ? MH + MGAP : 0) }] }));
   // two pills laid out once (11/12): the full-width one above the bar and the short one beside the round button.
   // The full one sinks and fades out, the short one settles in from above — no width changes, no text re-flow per frame
   const miniFull = useAnimatedStyle(() => ({
@@ -339,6 +343,13 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
 
   return (
     <View pointerEvents={hidden ? 'none' : 'box-none'} style={StyleSheet.absoluteFill}>
+      {/* Cartoon: white cards slid behind the white dock and the two ran into each other. The page fades into its own
+          background before it gets there (not over a picture, which has no one colour to fade into) */}
+      {skinMode.id === 'cartoon' && (theme.cartoon?.bg === 'plain' || theme.cartoon?.bg === 'palette') ? (
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: bottom + H + MGAP + MH + 34 }, scrim]}>
+          <LinearGradient colors={[`${theme.colors.bg}00`, `${theme.colors.bg}D9`, theme.colors.bg]} locations={[0, 0.42, 1]} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      ) : null}
       <View pointerEvents="box-none" style={[styles.layer, { left: 0, right: 0, bottom, height: H + MGAP + MH + 20 }]}>
         {/* mini player */}
         {track &&
@@ -368,7 +379,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
                   {track.artist}
                 </Text>
               </View>
-              <Tap kind="button" radius={19} haptic="light" onPress={togglePlay} hitSlop={8} accessibilityLabel={t(isPlaying ? 'player.pause' : 'home.play')} style={[styles.miniBtn, skinMode.id ? { backgroundColor: theme.colors.accent, borderRadius: skinMode.id === 'material' || skinMode.id === 'cartoon' ? 13 : 19 } : null]}>
+              <Tap kind="button" radius={19} haptic="light" onPress={togglePlay} hitSlop={8} accessibilityLabel={t(isPlaying ? 'player.pause' : 'home.play')} style={[styles.miniBtn, skinMode.id ? { backgroundColor: theme.colors.accent, borderRadius: skinMode.id === 'material' || skinMode.id === 'cartoon' ? 13 : 19 } : null, skinMode.id === 'cartoon' ? { height: 34, boxShadow: `0px 3px 0px ${toonEdge(theme.colors.accent)}` } : null]}>
                 <PlayPauseGlyph playing={isPlaying} size={skinMode.id ? 18 : 22} color={skinMode.id ? theme.colors.onAccent : theme.colors.text} />
               </Tap>
               <Tap kind="button" radius={19} haptic="light" onPress={next} hitSlop={8} accessibilityLabel={t('player.next')} style={styles.miniBtn}>
@@ -376,7 +387,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
               </Tap>
               </Pressable>
               {/* Cartoon: snow lies on the pill, over its buttons */}
-              <SnowLayer />
+              <SnowLayer depth={0.55} />
             </Animated.View>
           ))}
 
@@ -398,7 +409,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
             <View testID="dock-bar" collapsable={false} style={[styles.abs, { left: 0, top: 0, height: H, width: collapsed ? H : fullW }]} />
           </GestureDetector>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, rowFade]}>
-            <Animated.View style={[styles.pill, { width: tw, backgroundColor: skinMode.id ? skinMode.look.well : light ? 'rgba(0,0,0,0.065)' : 'rgba(255,255,255,0.12)' }, skinMode.id ? { boxShadow: skinMode.look.wellShadow } : null, pillStyle]} />
+            <Animated.View style={[styles.pill, skinMode.id === 'cartoon' && { bottom: 9 }, { width: tw, backgroundColor: skinMode.id ? skinMode.look.well : light ? 'rgba(0,0,0,0.065)' : 'rgba(255,255,255,0.12)' }, skinMode.id ? { boxShadow: skinMode.look.wellShadow } : null, pillStyle]} />
             <View style={styles.row}>
               {tabs.map((id, i) => (
                 <BaseCell key={id} i={i} tw={tw} lensX={lensX} lensOn={lensOn}>
@@ -422,11 +433,11 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
               </Animated.View>
             </Animated.View>
           </Animated.View>
-          {/* Cartoon: the snow on the bar and on the round button it becomes, over the tabs */}
+          {/* Cartoon (22/12, Tyson): while the dock is open only the mini player above it has snow; the bar and the search
+              button get theirs once the dock has shrunk to one row */}
           {skinMode.id === 'cartoon' ? (
             <>
-              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transformOrigin: 'left center' }, barFull]}><SnowLayer /></Animated.View>
-              <Animated.View pointerEvents="none" style={[styles.abs, { left: 0, top: 0, width: H, height: H }, barRound]}><SnowLayer /></Animated.View>
+              <Animated.View pointerEvents="none" style={[styles.abs, { left: 0, top: 0, width: H, height: H }, barRound]}><SnowLayer depth={0.7} /></Animated.View>
             </>
           ) : null}
         </Animated.View>
@@ -454,7 +465,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
               }} {...squish(searchPress, 1.12)} style={[StyleSheet.absoluteFill, styles.center]}>
               <DockGlyph id="search" size={27} color={active === 'search' ? (skinMode.id === 'material' || skinMode.id === 'cartoon' ? theme.colors.onAccent : skinMode.id === 'dot' ? theme.colors.text : theme.colors.accentText) : theme.colors.text} />
             </Pressable>
-            <SnowLayer />
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, snowShort]}><SnowLayer depth={0.7} /></Animated.View>
           </Animated.View>
           </Animated.View>
         )}

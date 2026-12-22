@@ -416,6 +416,7 @@ export const vi = {
   // Player
   'np.idleTitle': 'Chưa phát bài nào',
   'np.idleArtist': 'Tìm một bài ở tab Tìm kiếm',
+  'np.noTimedLyrics': 'Bài này chưa có lời chạy theo nhạc',
 
   // Lời bài hát
   'lyrics.source': 'Nguồn lời: {src}',
@@ -1727,6 +1728,7 @@ export const en: Record<StringKey, string> = {
 
   'np.idleTitle': 'Nothing playing',
   'np.idleArtist': 'Find a song in the Search tab',
+  'np.noTimedLyrics': 'No timed lyrics for this song',
 
   'lyrics.source': 'Lyrics: {src}',
   'lyrics.notFound': 'No lyrics found for this song.',

@@ -11,17 +11,17 @@
 //   buttons  embroidered pillows lying flat on the rug (the room picture carries them; play / pause swaps)
 // Opening it from the mini player, a wooden door fills the screen and swings open into the room (Door below).
 // The room is laid out on a 390 × 844 stage scaled to cover the screen. Upright only.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Image, StatusBar, StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { Blur, BlurMask, Canvas, Circle, Group, Path, RadialGradient, Skia, Text as SkText, useFont, vec } from '@shopify/react-native-skia';
+import Animated, { Easing, useAnimatedStyle, useDerivedValue, interpolate, useFrameCallback, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { Blur, BlurMask, Canvas, Circle, Group, Image as SkImage, Path, RadialGradient, Rect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../components/T';
 import { Tap } from '../components/Tap';
 import { SmartImage } from '../components/Cover';
 import { QueueSheet } from '../components/QueueSheet';
-import { CloseZone, usePlayerTransition } from '../components/PlayerTransition';
+import { CloseZone, fireDoor, playerProgress, usePlayerTransition } from '../components/PlayerTransition';
 import { useSoundSheet } from '../components/SoundSheet';
 import { useScreenSize } from '../components/ScreenSize';
 import { getLiveRate } from '../player/fxEngine';
@@ -55,6 +55,24 @@ const FACE = (u: number, v: number) => {
   const xr = 376.119 + (390.725 - 376.119) * v;
   return [xl + (xr - xl) * u, yb + (yf - yb) * v];
 };
+const TITLE_W = 250; // the beam between the close button and its mirror image on the right
+const TITLE_MAX = 26;
+const TITLE_MIN = 17;
+// One line set in `font`: shrunk down to `min` of its size, then cut with "…". null = the font lacks some of its letters
+type SkFontT = NonNullable<ReturnType<typeof useFont>>;
+const lacks = (font: SkFontT, s: string) => font.getGlyphIDs(s.replace(/\s/g, '')).some((g) => g === 0);
+function fitLine(font: SkFontT, text: string, max: number, min: number) {
+  if (lacks(font, text)) return null;
+  let s = text;
+  let w = font.getTextWidth(s);
+  if (w * min > max) {
+    while (s.length > 1 && font.getTextWidth(`${s.trimEnd()}…`) * min > max) s = s.slice(0, -1);
+    s = `${s.trimEnd()}…`;
+    w = font.getTextWidth(s);
+  }
+  const k = Math.min(1, max / Math.max(1, w));
+  return { s, k, x: SW / 2 - (w * k) / 2 };
+}
 const FW = 600;
 const FD = 130;
 
@@ -103,6 +121,7 @@ function capL(x0: number, x1: number, yc: number, r: number) {
   b.close();
   return b.build();
 }
+const CANDLES = [[84.6, 316, 30], [109, 331.6, 24]] as const; // the two flames on the mantel
 const TRACK = { x0: 80, x1: 488, yc: FD * 0.5, r: 30 };
 
 function useNow(active: boolean, duration: number) {
@@ -187,17 +206,15 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const candleOp = useDerivedValue(() => 0.32 + 0.14 * Math.sin(time.value * 9 + 84));
   const coverGlow = useAnimatedStyle(() => ({ opacity: 0.08 + 0.05 * Math.sin(time.value * 6.1) }));
 
-  // ---- fonts: the hand face for the title and the smoke lyrics, Nunito Black for the artist
-  const hand26 = useFont(require('../../assets/fonts/ZyxHand.ttf'), 26);
+  // ---- fonts: the hand face for the title and the smoke lyrics, Nunito Black for the artist. Neither has Chinese,
+  // Japanese or Korean letters: a text with a letter the face lacks is written by the phone's own font instead
+  const hand26 = useFont(require('../../assets/fonts/ZyxHand.ttf'), TITLE_MAX);
   const hand18 = useFont(require('../../assets/fonts/ZyxHand.ttf'), 18);
-  const toon12 = useFont(require('../../assets/fonts/ZyxToon-Black.ttf'), 12);
-  const titleFit = useMemo(() => {
-    if (!hand26) return null;
-    const w = hand26.getTextWidth(title) + title.length; // + the 1 pt letter spacing of the mock
-    const s = Math.min(1, 330 / Math.max(1, w));
-    return { s, x: SW / 2 - (w * s) / 2 };
-  }, [hand26, title]);
-  const artistX = useMemo(() => (toon12 ? SW / 2 - toon12.getTextWidth(artist) / 2 : 0), [toon12, artist]);
+  const toon12 = useFont(require('../../assets/fonts/ZyxToon-Black.ttf'), 13);
+  const titleFit = useMemo(() => (hand26 ? fitLine(hand26, title, TITLE_W, TITLE_MIN / TITLE_MAX) : null), [hand26, title]);
+  const artistFit = useMemo(() => (toon12 ? fitLine(toon12, artist, 250, 0.8) : null), [toon12, artist]);
+  const room = useImage(ROOM);
+  const logs = useImage(LOGS);
 
   // ---- the time bar on the hearth
   const pos = useNow(stage.active, duration);
@@ -261,11 +278,13 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
     const id = setInterval(tick, 200);
     return () => clearInterval(id);
   }, [lines, stage.active]);
-  const sung = lines && shown.i >= 0 ? (lines[shown.i]?.text ?? '').trim() : '';
+  // no timed words for this song: the fire says so once, instead of staying silent as if something were broken
+  const none = !idle && lyr.status === 'done' && !lines;
+  const sung = none ? t('np.noTimedLyrics') : lines && shown.i >= 0 ? (lines[shown.i]?.text ?? '').trim() : '';
   const LW = FB.x1 - FB.x0 - 22;
   const LCX = (FB.x0 + FB.x1) / 2;
   const smokeLines = useMemo(() => {
-    if (!hand18 || !sung) return null;
+    if (!hand18 || !sung || lacks(hand18, sung)) return null;
     const tw = (s: string) => hand18.getTextWidth(s) + s.length * 0.4;
     let ls = [sung];
     if (tw(sung) > LW) {
@@ -285,8 +304,8 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const rise = useSharedValue(1);
   useEffect(() => {
     rise.value = 0;
-    rise.value = withTiming(1, { duration: shown.d * 1000, easing: Easing.linear });
-  }, [shown.i, shown.d]); // eslint-disable-line react-hooks/exhaustive-deps
+    rise.value = withTiming(1, { duration: (none ? 6 : shown.d) * 1000, easing: Easing.linear });
+  }, [shown.i, shown.d, none, track.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const YBOT = FB.y1 - 40, YHOLD = FB.y0 + (FB.y1 - FB.y0) * 0.34, YTOP = FB.y0 - 26;
   const smoke = useDerivedValue(() => {
     const u = rise.value;
@@ -301,7 +320,10 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const smokeOp = useDerivedValue(() => smoke.value.op);
   const smokeBlur = useDerivedValue(() => smoke.value.blur);
   const hazeOp = useDerivedValue(() => smoke.value.op * 0.5);
-  const hazeY = useDerivedValue(() => smoke.value.y - 6);
+  const hazeTf = useDerivedValue(() => [{ translateX: LCX }, { translateY: smoke.value.y - 4 }, { scaleY: 0.42 }]);
+  // a line in letters the hand face lacks: the same rise, written by the phone's own font
+  const plainSmoke = !!sung && !!hand18 && !smokeLines;
+  const plainStyle = useAnimatedStyle(() => ({ opacity: smoke.value.op, transform: [{ translateY: (smoke.value.y - YHOLD) * k }, { scaleX: smoke.value.sx }] }));
   const firebox = useMemo(() => Skia.XYWHRect(FB.x0 + 6, FB.y0 - 40, FB.x1 - FB.x0 - 12, FB.y1 - FB.y0 + 40), []);
   const fireClip = useMemo(() => Skia.XYWHRect(FB.x0, FB.y0, FB.x1 - FB.x0, FB.y1 - FB.y0), []);
 
@@ -312,70 +334,76 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
     return <Tap key={key} kind="button" radius={12} haptic="light" onPress={onPress} accessibilityLabel={label} accessibilityState={selected == null ? undefined : { selected }} style={at(cx - w / 2, cy - h / 2, w, h)} />;
   };
 
-  return (
-    <View style={{ flex: 1, backgroundColor: '#2A1420' }}>
-      <StatusBar barStyle="light-content" />
-      <Image source={ROOM} style={at(0, 0, SW, SH)} />
-      {/* the cover on the chimney wall, warmed by the fire */}
-      <View style={[at(COVER.x, COVER.y, COVER.s, COVER.s), { borderRadius: 8 * k, overflow: 'hidden', backgroundColor: track.color ?? '#233A63' }]}>
-        {track.thumb ? <SmartImage url={track.thumb} size={Math.round(COVER.s * k * 3)} style={StyleSheet.absoluteFill} /> : null}
-        <LinearGradient colors={['rgba(20,8,24,0.45)', 'rgba(20,8,24,0)', 'rgba(255,154,80,0.12)']} locations={[0, 0.25, 1]} style={StyleSheet.absoluteFill} />
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#FF9A50' }, coverGlow]} />
-      </View>
+  // ---- the way in and out: the door's timeline (PlayerTransition), and the pull-down that shuts it under the finger
+  const door = useDerivedValue(() => (reduced ? 1 : Math.min(fireDoor.value, interpolate(playerProgress.value, [0.55, 0.96], [0, 1], 'clamp'))));
+  const swing = useDerivedValue(() => {
+    const x = Math.min(1, Math.max(0, door.value / 0.62));
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  });
+  const roomStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1.12 - 0.12 * swing.value }] }));
 
+  const carved = (s: string, font: SkFontT, wide: boolean) => (
+    <>
+      {/* carved: the lit lip under the groove, the groove wall, then its floor */}
+      <SkText x={0} y={wide ? 1.3 : 0.9} text={s} font={font} color="#C47A78" opacity={0.75} />
+      <SkText x={0} y={0} text={s} font={font} color="#1C050C" />
+      {wide ? <SkText x={0} y={0} text={s} font={font} color="#1C050C" style="stroke" strokeWidth={1.2} strokeJoin="round" /> : null}
+      <SkText x={0} y={wide ? -1.1 : -0.7} text={s} font={font} color="#3D1322" />
+    </>
+  );
+  // the same carving written by the phone's own font (Chinese, Japanese, Korean titles)
+  const carvedPlain = (s: string, y: number, w: number, size: number, h: number) => (
+    <View pointerEvents="none" style={at(SW / 2 - w / 2, y, w, h)}>
+      {([[1.3, '#C47A78'], [0, '#1C050C'], [-1, '#3D1322']] as const).map(([dy, c]) => (
+        <Text key={c} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ position: 'absolute', left: 0, right: 0, top: dy * k, textAlign: 'center', fontFamily: undefined, fontWeight: '900', fontSize: size * k, lineHeight: h * k, color: c }}>{s}</Text>
+      ))}
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#2A1420', overflow: 'hidden' }}>
+      {/* only while open: the player stays mounted when closed, and white clock digits vanished on the pale Home */}
+      {stage.active ? <StatusBar barStyle="light-content" /> : null}
+      <Animated.View style={[StyleSheet.absoluteFill, roomStyle]}>
+      {/* the plain picture stays underneath until the canvas has decoded its own copy */}
+      <Image source={ROOM} style={at(0, 0, SW, SH)} />
+      {/* One canvas for the picture and everything that glows: light is mixed with the bricks and the wood ("screen"),
+          and that only works on the same canvas. On a canvas of its own it lay over the room like fog (22/12) */}
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
         <Group transform={stageTf}>
-          {/* the title carved into the top beam: the lit lip under the groove, the groove wall, then its floor */}
-          {hand26 && titleFit ? (
-            <Group transform={[{ translateX: titleFit.x }, { translateY: 94 }, { scale: titleFit.s }]}>
-              <SkText x={0} y={1.3} text={title} font={hand26} color="#C47A78" opacity={0.75} />
-              <SkText x={0} y={0} text={title} font={hand26} color="#1C050C" />
-              <SkText x={0} y={0} text={title} font={hand26} color="#1C050C" style="stroke" strokeWidth={1.2} strokeJoin="round" />
-              <SkText x={0} y={-1.1} text={title} font={hand26} color="#3D1322" />
-            </Group>
-          ) : null}
-          {toon12 ? (
-            <Group transform={[{ translateX: artistX }, { translateY: 145.4 }]}>
-              <SkText x={0} y={0.9} text={artist} font={toon12} color="#C47A78" opacity={0.7} />
-              <SkText x={0} y={0} text={artist} font={toon12} color="#1C050C" />
-              <SkText x={0} y={-0.7} text={artist} font={toon12} color="#3D1322" />
-            </Group>
-          ) : null}
+          {room ? <SkImage image={room} x={0} y={0} width={SW} height={SH} fit="fill" /> : null}
+          {hand26 && titleFit ? <Group transform={[{ translateX: titleFit.x }, { translateY: 94 }, { scale: titleFit.k }]}>{carved(titleFit.s, hand26, true)}</Group> : null}
+          {toon12 && artistFit ? <Group transform={[{ translateX: artistFit.x }, { translateY: 145.6 }, { scale: artistFit.k }]}>{carved(artistFit.s, toon12, false)}</Group> : null}
           {/* the fire, between the back bricks and the logs */}
           <Group clip={fireClip}>
-            <Group blendMode="screen" opacity={0.8}>
-              <Path path={backGlow} color="#FF7A22" opacity={0.5}>
-                <BlurMask blur={7} style="normal" />
-              </Path>
-            </Group>
+            <Path path={backGlow} color="#FF7A22" opacity={0.4} blendMode="screen">
+              <BlurMask blur={7} style="normal" />
+            </Path>
             {FLAME.map(([c], i) => (
               <Path key={`b${i}`} path={bl[i]} color={c} />
             ))}
-            <Group blendMode="screen" opacity={0.9}>
-              <Path path={frontGlow} color="#FF7A22" opacity={0.5}>
-                <BlurMask blur={7} style="normal" />
-              </Path>
-            </Group>
+            <Path path={frontGlow} color="#FF7A22" opacity={0.45} blendMode="screen">
+              <BlurMask blur={7} style="normal" />
+            </Path>
             {FLAME.map(([c], i) => (
               <Path key={`f${i}`} path={fl[i]} color={c} />
             ))}
           </Group>
-        </Group>
-      </Canvas>
-      <Image source={LOGS} style={at(LOGS_AT.x, LOGS_AT.y, LOGS_AT.w, LOGS_AT.h)} />
-      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Group transform={stageTf}>
+          {logs ? <SkImage image={logs} x={LOGS_AT.x} y={LOGS_AT.y} width={LOGS_AT.w} height={LOGS_AT.h} fit="fill" /> : null}
           <Group clip={fireClip}>
             <Path path={sparks} color="#FFE08A" />
           </Group>
           {/* the lyric as smoke */}
-          {smokeLines && hand18 ? (
+          {sung ? (
             <Group clip={firebox}>
               <Group opacity={hazeOp}>
-                <Circle cx={LCX} cy={hazeY} r={60} color="#1A0C08" transform={[{ scaleY: 0.3 }]} origin={vec(LCX, 0)}>
-                  <BlurMask blur={7} style="normal" />
-                </Circle>
+                <Group transform={hazeTf}>
+                  <Circle cx={0} cy={0} r={60} color="#1A0C08">
+                    <BlurMask blur={14} style="normal" />
+                  </Circle>
+                </Group>
               </Group>
+              {smokeLines && hand18 ? (
               <Group transform={smokeTf} opacity={smokeOp}>
                 {smokeLines.ls.map((l, j) => {
                   const dy = (j - (smokeLines.ls.length - 1) / 2) * 23 + 6;
@@ -391,6 +419,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
                   );
                 })}
               </Group>
+              ) : null}
             </Group>
           ) : null}
           {/* the fire's light over the room, and the candles */}
@@ -400,8 +429,11 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
             </Circle>
           </Group>
           <Group blendMode="screen" opacity={candleOp}>
-            <Circle cx={84.2} cy={314.6} r={16} color="#FFD36B" />
-            <Circle cx={78.7} cy={331.9} r={12} color="#FFD36B" />
+            {CANDLES.map(([x, y, r]) => (
+              <Circle key={x} cx={x} cy={y} r={r}>
+                <RadialGradient c={vec(x, y)} r={r} colors={['rgba(255,211,107,0.9)', 'rgba(255,190,90,0.35)', 'rgba(255,190,90,0)']} positions={[0, 0.4, 1]} />
+              </Circle>
+            ))}
           </Group>
           {/* the time bar on the hearth: milk white, a cookie as the knob */}
           <Path path={bar.halo} color="#7A3418" opacity={0.35} />
@@ -418,6 +450,21 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
           ))}
         </Group>
       </Canvas>
+      {/* the cover on the chimney wall, warmed by the fire */}
+      <View style={[at(COVER.x, COVER.y, COVER.s, COVER.s), { borderRadius: 8 * k, overflow: 'hidden', backgroundColor: track.color ?? '#233A63' }]}>
+        {track.thumb ? <SmartImage url={track.thumb} size={Math.round(COVER.s * k * 3)} style={StyleSheet.absoluteFill} /> : null}
+        <LinearGradient colors={['rgba(20,8,24,0.45)', 'rgba(20,8,24,0)', 'rgba(255,154,80,0.12)']} locations={[0, 0.25, 1]} style={StyleSheet.absoluteFill} />
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#FF9A50' }, coverGlow]} />
+      </View>
+      {hand26 && !titleFit ? carvedPlain(title, 70, TITLE_W, 21, 30) : null}
+      {toon12 && !artistFit ? carvedPlain(artist, 131, 250, 12.5, 20) : null}
+      {plainSmoke ? (
+        <View pointerEvents="none" style={[at(FB.x0 + 6, FB.y0 - 40, FB.x1 - FB.x0 - 12, FB.y1 - FB.y0 + 40), { overflow: 'hidden' }]}>
+          <Animated.View style={[{ position: 'absolute', left: 4 * k, right: 4 * k, top: (YHOLD - FB.y0 + 40 - 24) * k }, plainStyle]}>
+            <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6} style={{ textAlign: 'center', fontFamily: undefined, fontWeight: '700', fontSize: 16 * k, lineHeight: 23 * k, color: '#F6EEE6', textShadowColor: '#EFE3D8', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 9 }}>{sung}</Text>
+          </Animated.View>
+        </View>
+      ) : null}
 
       {/* the time at both ends of the hearth's front */}
       {([[83.4, clock(pos.t)], [303.1, clock(pos.d)]] as const).map(([x, s]) => (
@@ -442,42 +489,54 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       <Tap kind="button" radius={14} haptic="light" onPress={onClose} accessibilityLabel={t('common.close')} style={[at(22, 50, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }]}>
         <Ionicons name="chevron-down" size={22 * k} color="#FFFFFF" />
       </Tap>
+      </Animated.View>
+      <Door door={door} swing={swing} W={W} H={H} />
       <QueueSheet visible={queueOpen} onClose={() => setQueueOpen(false)} />
-      <Door play={stage.active} reduced={!!reduced} />
     </View>
   );
 }
 
-// The way in: a wooden door fills the screen, then swings inward past 100° until it has left the screen, while the
-// room behind it brightens. Plays once each time the player opens (not with Reduce Motion)
-function Door({ play, reduced }: { play: boolean; reduced: boolean }) {
-  const open = useSharedValue(reduced ? 1 : 0);
-  const [gone, setGone] = useState(reduced);
-  const was = useRef(false);
-  useEffect(() => {
-    if (play && !was.current && !reduced) {
-      setGone(false);
-      open.value = 0;
-      // it waits for the mini player to finish growing into the door, then swings
-      open.value = withDelay(380, withTiming(1, { duration: 1100, easing: Easing.bezier(0.65, 0, 0.35, 1) }));
-      const id = setTimeout(() => setGone(true), 1600);
-      was.current = play;
-      return () => clearTimeout(id);
-    }
-    was.current = play;
-  }, [play, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
-  const door = useAnimatedStyle(() => ({ transform: [{ perspective: 760 }, { rotateY: `${118 * open.value}deg` }] }));
-  const shade = useAnimatedStyle(() => ({ opacity: 0.55 * open.value }));
-  const dim = useAnimatedStyle(() => ({ opacity: 0.6 * (1 - open.value) }));
-  if (gone) return null;
+// The way in: the mini player has grown into this door; it swings inward past 100° until it has left the screen, while
+// the room brightens, the frost on the edges melts and a little snow blows in. Going out runs the same line backwards
+const BLOWN = [...Array(9)].map((_, i) => ({ x: 40 + i * 37, y: -20 - (i % 3) * 30, s: 0.6 + (i % 4) * 0.2, ph: i * 1.3 }));
+function Door({ door, swing, W, H }: { door: SharedValue<number>; swing: SharedValue<number>; W: number; H: number }) {
+  const k = W / SW;
+  const leaf = useAnimatedStyle(() => ({
+    opacity: swing.value > 0.995 ? 0 : 1,
+    // turned about its left edge: rotate round the middle, between two shifts of half the width
+    transform: [{ perspective: 760 }, { translateX: -W / 2 }, { rotateY: `${118 * swing.value}deg` }, { translateX: W / 2 }],
+  }));
+  const shade = useAnimatedStyle(() => ({ opacity: 0.55 * swing.value }));
+  const dim = useAnimatedStyle(() => ({ opacity: 0.6 * (1 - swing.value) }));
+  const frost = useDerivedValue(() => 1 - interpolate(door.value, [0.55, 1], [0, 1], 'clamp'));
+  const flakes = useDerivedValue(() => {
+    const b = Skia.PathBuilder.Make();
+    const u = (door.value - 0.3) / 0.7;
+    if (u > 0 && u < 1) for (const f of BLOWN) b.addCircle((f.x + u * 60 * f.s + 8 * Math.sin(u * 4 + f.ph)) * k, (f.y + u * 460 * f.s) * k, 4.5 * f.s * k * (1 - 0.6 * u));
+    return b.build();
+  });
+  const flakeOp = useDerivedValue(() => interpolate(door.value, [0.3, 0.7, 1], [0.9, 0.9, 0], 'clamp'));
+  const hide = useAnimatedStyle(() => ({ display: door.value >= 1 ? 'none' : 'flex' }));
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, hide]}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#0B0610' }, dim]} />
-      <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: 'left center' }, door]}>
-        <Image source={DOOR} resizeMode="cover" style={StyleSheet.absoluteFill} />
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#1A0703' }, shade]} />
-      </Animated.View>
-    </View>
+      <Canvas style={StyleSheet.absoluteFill}>
+        <Group opacity={frost}>
+          <Rect x={0} y={0} width={W} height={H}>
+            <RadialGradient c={vec(W / 2, H / 2)} r={H * 0.62} colors={['rgba(255,255,255,0)', 'rgba(235,245,255,0.5)', 'rgba(255,255,255,0.85)']} positions={[0.5, 0.82, 1]} />
+          </Rect>
+        </Group>
+        <Path path={flakes} color="#FFFFFF" opacity={flakeOp} />
+      </Canvas>
+      {/* a layer turned in 3D is sorted by depth against its siblings and would sink behind the darkness: it gets a
+          parent of its own, which the native side must not flatten away */}
+      <View collapsable={false} style={StyleSheet.absoluteFill}>
+        <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: W, height: H, borderRadius: 45 * k, overflow: 'hidden' }, leaf]}>
+          <Image source={DOOR} resizeMode="cover" style={{ width: W, height: H }} />
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#1A0703' }, shade]} />
+        </Animated.View>
+      </View>
+    </Animated.View>
   );
 }
 

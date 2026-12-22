@@ -3,6 +3,7 @@
 // screen with their last-24-hours posts in the Loop layout (header fades to blur, bottom fades out), with Profile and
 // close buttons. The first tile writes a new post.
 import { FrostFill } from '../kit/FrostFill';
+import { skinMode } from '../../theme/skin';
 import React, { useEffect, useState } from 'react';
 import { Image, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../T';
@@ -47,6 +48,7 @@ export const FollowRow = React.memo(function FollowRow() {
     kvSet(SEEN, next);
   };
   const pop = popMode.on;
+  const toon = skinMode.id === 'cartoon';
   const ink = popMode.ink;
   const { text, textSecondary, accent, surface } = theme.colors;
   const me = useProfile();
@@ -55,15 +57,15 @@ export const FollowRow = React.memo(function FollowRow() {
     <View style={{ marginBottom: 18 }}>
       {/* direction A (07/12): post from the top of the Feed — a glass "What's new?" field with a Post pill */}
       {!pop && (
-        <Tap kind="card" radius={24} onPress={() => openComposer()} accessibilityLabel={t('social.publish')} style={styles.compose}>
+        <Tap kind="card" radius={24} onPress={() => openComposer()} accessibilityLabel={t('social.publish')} style={[styles.compose, toon && { height: 62, paddingTop: 13, marginTop: 8, marginBottom: 30 }]}>
           {/* light frost like the posts (11/12, Tyson) */}
-          <FrostFill radius={24} sunk />
+          <FrostFill radius={24} sunk={skinMode.id !== 'cartoon'} />
           <View style={[styles.me, { backgroundColor: me.avatarColor }]}>
             {me.avatar ? <Image source={{ uri: me.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>{me.name.slice(0, 1).toUpperCase()}</Text>}
           </View>
           <Text numberOfLines={1} style={{ flex: 1, color: textSecondary, fontSize: 14, fontWeight: '600' }}>{t('feed.whatsNew')}</Text>
-          <View style={[styles.postPill, light ? { backgroundColor: '#FFFFFF', boxShadow: '0px 1px 3px rgba(0,0,0,0.10)' } : { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
-            <Text style={{ color: text, fontSize: 13, fontWeight: '700' }}>{t('social.publish')}</Text>
+          <View style={[styles.postPill, toon ? { backgroundColor: accent, borderRadius: 11 } : light ? { backgroundColor: '#FFFFFF', boxShadow: '0px 1px 3px rgba(0,0,0,0.10)' } : { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
+            <Text style={{ color: toon ? '#FFFFFF' : text, fontSize: 13, fontWeight: '700' }}>{t('social.publish')}</Text>
           </View>
         </Tap>
       )}

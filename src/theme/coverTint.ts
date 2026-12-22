@@ -52,7 +52,7 @@ function toHsl(r: number, g: number, b: number) {
 }
 
 // Màu nổi bật: điểm ảnh vừa đậm vừa không quá tối / quá sáng, gom theo dải màu (hue) rồi lấy dải "nặng" nhất
-function pick(px: Uint8Array): { h: number; s: number } {
+export function pickHue(px: Uint8Array): { h: number; s: number } {
   const bins = new Array(24).fill(0);
   const sat = new Array(24).fill(0);
   for (let i = 0; i < px.length; i += 4) {
@@ -118,7 +118,7 @@ export async function updateCoverTint(url: string | undefined | null) {
     surf.flush();
     const px = surf.makeImageSnapshot().readPixels(0, 0, { width: N, height: N, colorType: S.ColorType.RGBA_8888, alphaType: S.AlphaType.Unpremul });
     if (!px || tintFor !== url) return;
-    const { h, s } = pick(px instanceof Uint8Array ? px : Uint8Array.from(px, (v) => Math.round(v * 255)));
+    const { h, s } = pickHue(px instanceof Uint8Array ? px : Uint8Array.from(px, (v) => Math.round(v * 255)));
     const next = build(h, s);
     const tCalc = Date.now() - tCalc0;
     // Same colours (e.g. the next song of the same album): keep the old object so nothing re-renders

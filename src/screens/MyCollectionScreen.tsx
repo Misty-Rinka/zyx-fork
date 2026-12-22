@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../theme/ThemeProvider';
 import { landDockStrip } from '../components/layout';
 import { useScreenSize } from '../components/ScreenSize';
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, useWindowDimensions, View, StatusBar } from 'react-native';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from '../components/kit/Blur';
@@ -200,6 +200,7 @@ export function MyCollectionScreen() {
     // Sideways the page sits between the notch strip and the dock column; the dark room and the globe reach past both
     // edges so the whole screen is the collection (10/12), while the header stays inside the page
     <View style={{ position: 'absolute', top: 0, bottom: 0, left: -bleedL, right: -bleedR, backgroundColor: '#07060B' }}>
+      <StatusBar barStyle="light-content" />
       <Globe ref={globe} image={image} picked={editing ? picked : target} onTap={onTap} onHold={onHold} size={{ width: pageSize.width + bleedL + bleedR, height: pageSize.height }} />
       {/* a fade at the top so the header and the hint (10/12: moved up here, the dock covered it at the bottom) stay
           readable over the cards */}
@@ -210,7 +211,7 @@ export function MyCollectionScreen() {
           <Ionicons name="chevron-back" size={22} color={toon ? '#3B3440' : INK} />
         </Tap>
         <View pointerEvents="none" style={{ flex: 1, marginLeft: 12 }}>
-          <Text numberOfLines={1} style={styles.title}>{t('collection.title')}</Text>
+          <Text numberOfLines={1} style={[styles.title, toon && { fontSize: 20, letterSpacing: 0 }]}>{t('collection.title')}</Text>
           <Text style={styles.count}>{t('collection.count', { n: String(used), max: String(CAPACITY) })}</Text>
         </View>
         <Tap kind="button" radius={20} onPress={() => { setEditing((v) => !v); setPicked(null); setTarget(null); }} accessibilityLabel={t(editing ? 'collection.done' : 'collection.edit')} style={[styles.pill, toon && toonBtn.white, editing && { backgroundColor: INK }]}>

@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode, POP_THEME_NAMES } from '../theme/pop';
 import { useT } from '../i18n';
+import { ToonBadge } from './kit/ToonTile';
 import { FrostFill } from './kit/FrostFill';
 import { GlassFill, glassShadow } from './Glass';
 import { Tap } from './Tap';
@@ -175,9 +176,10 @@ export function LookTiles({ onTheme, onDock, onIcon, onPlayer }: { onTheme: () =
     { key: 'dock', title: t('settings.dock'), value: theme.dock.mode === 'bar' ? t('settings.dockBar') : theme.dock.mode === 'apple' ? 'Apple' : 'ZYX', preview: <DockPreview />, onPress: onDock },
   ];
   // hidden on builds without the native icon module (older installs that got this code by OTA update)
+  const toon = theme.style === 'cartoon';
   if (appIconsAvailable()) tiles.push({ key: 'icon', title: t('settings.tile.icon'), value: icon.label, preview: <IconPreview src={icon.src} />, onPress: onIcon });
   return (
-    <View style={styles.tiles}>
+    <View style={[styles.tiles, toon && { gap: 10, marginTop: 6 }]}>
       {tiles.map((x) => (
         <Tap
           key={x.key}
@@ -185,7 +187,7 @@ export function LookTiles({ onTheme, onDock, onIcon, onPlayer }: { onTheme: () =
           radius={pop ? 12 : 16}
           haptic={x.haptic}
           onPress={x.onPress}
-          style={[styles.tile, { borderRadius: pop ? 12 : 16 }, lookSkin(theme)]}
+          style={[styles.tile, { borderRadius: pop ? 12 : 16 }, toon && { paddingTop: 20 }, lookSkin(theme)]}
           accessibilityLabel={`${x.title}: ${x.value}`}
         >
           {!pop && <FrostFill radius={16} />}
@@ -209,10 +211,10 @@ export function SupportCard({ hint, pct, amount, onPress }: { hint: string; pct:
   const pop = theme.style === 'pop';
   const { text, textSecondary } = theme.colors;
   return (
-    <Tap kind="button" radius={pop ? 14 : 20} onPress={onPress} style={[styles.support, { borderRadius: pop ? 14 : 20 }, lookSkin(theme)]}>
+    <Tap kind="button" radius={pop ? 14 : 20} onPress={onPress} style={[styles.support, { borderRadius: pop ? 14 : 20 }, theme.style === 'cartoon' && { marginTop: 28, paddingTop: 22 }, lookSkin(theme)]}>
       {!pop && <FrostFill radius={20} />}
       <View style={styles.supportTop}>
-        <Ionicons name="heart" size={20} color="#FF6B8B" />
+        {theme.style === 'cartoon' ? <ToonBadge color="#FF6B8A"><Ionicons name="heart" size={18} color="#FFFFFF" /></ToonBadge> : <Ionicons name="heart" size={20} color="#FF6B8B" />}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ color: text, fontSize: 15.5, fontWeight: '600' }}>{t('settings.support')}</Text>
           <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>

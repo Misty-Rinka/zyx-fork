@@ -24,13 +24,13 @@ export function Group({ label, color, children, style, bare }: { label: string; 
   const pop = theme.style === 'pop';
   const gs = glassShadow(0.8, theme.colors.glassTint !== 'dark');
   return (
-    <View style={[{ marginTop: pop ? 30 : 26 }, style]}>
+    <View style={[{ marginTop: pop || skinMode.id === 'cartoon' ? 30 : 26 }, style]}>
       {bare ? null : pop ? (
         <View style={[styles.tag, { backgroundColor: color, borderColor: '#111111', borderWidth: Math.min(popMode.line, 2.5) }]}>
           <Text style={styles.tagText}>{label}</Text>
         </View>
       ) : (
-        <Text style={[styles.glassLabel, { color: theme.colors.textSecondary }]}>{label}</Text>
+        <Text style={[styles.glassLabel, { color: theme.colors.textSecondary }, skinMode.id === 'cartoon' && { marginBottom: 14 }]}>{label}</Text>
       )}
       {/* 11/12 (Tyson): every Settings group is a light frost (was glass + shadow) */}
       {skinMode.id === 'material' ? (
@@ -39,7 +39,7 @@ export function Group({ label, color, children, style, bare }: { label: string; 
       ) : (
         <View style={styles.card}>
           <FrostFill radius={20} />
-          <View style={{ paddingTop: pop && !bare ? 8 : 0 }}>{children}</View>
+          <View style={{ paddingTop: pop && !bare ? 8 : skinMode.id === 'cartoon' ? 10 : 0 }}>{children}</View>
         </View>
       )}
     </View>

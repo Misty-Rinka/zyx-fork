@@ -1,3 +1,4 @@
+import { TOON_GAP, ToonTile } from '../components/kit/ToonTile';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GlassScroll } from '../components/glass/scrollContext';
 import { useActionSheet, type SheetAction } from '../components/ActionSheet';
@@ -458,8 +459,10 @@ export function LibraryScreen() {
         );
     } else if (layout === 'columns') {
       const cols = Math.max(2, Math.floor(innerW / 220));
-      const w = (innerW - 8 * (cols - 1)) / cols;
-      grid = { columns: cols, cellWidth: w, gapX: 8, gapY: 8 };
+      const toon = skinMode.id === 'cartoon';
+      const gx = toon ? 14 : 8;
+      const w = (innerW - gx * (cols - 1)) / cols;
+      grid = { columns: cols, cellWidth: w, gapX: gx, gapY: toon ? TOON_GAP : 8 };
       // Glass cells on the Default style too (07/12: the flat cells looked unfinished over a photo background).
       // 11/12: flat frost (no live blur). Every cell is mounted and moves with the scroll, so each one was a live blur
       // redrawn every frame (suspected cause: Library was the last page dropping to 60 fps on a 16 Pro Max)
@@ -469,7 +472,12 @@ export function LibraryScreen() {
       renderItem = (it) =>
         it.id === NEW_ID ? (
           <Tap kind="card" radius={TILE_R} shadow="fill" onPress={openAddMenu} accessibilityLabel={t('lib.addTitle')} style={[styles.tile, tileShadow]}>
-            {(p) => (
+            {toon ? (
+              <ToonTile
+                title={t('lib.newPlaylist')}
+                cover={<View style={[styles.tileCover, { backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }]}><Ionicons name="add" size={24} color={theme.colors.onAccent} /></View>}
+              />
+            ) : (p) => (
               <>
                 <GlassFill radius={TILE_R} solid={0.5} slab press={p} sunk={dotSunk()} />
                 <View style={[styles.tileCover, { backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }]}>
@@ -481,7 +489,9 @@ export function LibraryScreen() {
           </Tap>
         ) : (
           <Tap kind="card" radius={TILE_R} shadow="fill" onPress={() => open(it)} onLongPress={() => {}} delayLongPress={300} accessibilityLabel={titleOf(it)} style={[styles.tile, tileShadow]}>
-            {(p) => (
+            {toon ? (
+              <ToonTile thumb={it.thumb} liked={it.kind === 'liked'} title={titleOf(it)} sub={shortSubOf(it)} cover={<CoverBox item={it} size={50} radius={TILE_R - 6} />} />
+            ) : (p) => (
               <>
                 <GlassFill radius={TILE_R} solid={0.5} slab press={p} sunk={dotSunk()} />
                 <CoverBox item={it} size={50} radius={TILE_R - 6} />
@@ -565,7 +575,7 @@ export function LibraryScreen() {
     }
 
     return (
-      <View style={{ minHeight: holdH || undefined }} onLayout={(e) => (listH.current = e.nativeEvent.layout.height)}>
+      <View style={[{ minHeight: holdH || undefined }, skinMode.id === 'cartoon' && layout === 'columns' && { paddingTop: 18 }]} onLayout={(e) => (listH.current = e.nativeEvent.layout.height)}>
       <Reorderable
         // Đổi kiểu hiển thị hoặc bề rộng thì dựng lại để đo chiều cao ô từ đầu
         key={`${layout}:${Math.round(grid.cellWidth)}`}
@@ -739,7 +749,7 @@ export function LibraryScreen() {
           <View style={[{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: profile.wallColor }, popMode.on && { borderWidth: popMode.line, borderColor: popMode.ink, borderCurve: 'circular' }]}>
             {hasCover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
             {hasCover && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />}
-            <Text numberOfLines={1} style={[{ position: 'absolute', left: 24 + 96 + 12, right: 14, bottom: 12, color: hasCover ? '#FFFFFF' : text, fontSize: 14, fontWeight: '600' }, heroShadow]}>
+            <Text numberOfLines={1} style={[{ position: 'absolute', left: 24 + 96 + 12, right: 14, bottom: 12, color: hasCover || skinMode.id === 'cartoon' ? '#FFFFFF' : text, fontSize: 14, fontWeight: '600' }, heroShadow]}>
               {t('profile.hoursMonthLine', { n: String(hoursMonth) })}
             </Text>
           </View>

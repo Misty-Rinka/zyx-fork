@@ -5,7 +5,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { hapticSnap } from './haptics';
 import { beginMotion, endMotion } from './JankMonitor';
 import { BlurView } from './kit/Blur';
-import Animated, { Easing, interpolate, makeMutable, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, makeMutable, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { SmartImage } from './Cover';
 import { ArtSlab, GlassInside, NoLens, glassShadow as liftShadow } from './Glass';
@@ -43,6 +43,14 @@ export const playerShotHide = makeMutable(0);
 // player mở hẳn) và đang xoay góc nào. Ảnh bìa bay đáp đúng vào nhãn: co thành hình tròn, xoay khớp góc, rồi mới mờ đi
 // lộ nhãn thật bên dưới. VinylPlayer ghi các số này (luồng giao diện); 0 = player thường → ảnh đáp thành ô vuông ở đầu
 export const vinylArt = { on: makeMutable(0) };
+// Fireplace player (22/12): the mini player grows into a wooden DOOR and the door then swings open into the room.
+// fireDoor = the door's own timeline: 0 shut … 1 open and gone. It runs after the player has grown (opening) and before
+// it shrinks (closing), so the two moves are seen one after the other. The flying cover and the blur veil are left out:
+// they used to cover the whole of it, which is why no door was ever seen
+export const fireDoor = makeMutable(0);
+const DOOR_WAIT = 330;
+const DOOR_OPEN = 1500;
+const DOOR_SHUT = 560;
 // Rect.fade: lớp hiệu ứng mờ dần trong đoạn p 0,08 → 0 (lúc này player đã gần bằng đúng khung nút, lệch vài điểm)
 export const FADE_LAND = 0.08;
 
@@ -85,7 +93,15 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   const reduced = useReducedMotion(); // "Giảm chuyển động": player chỉ mờ vào / mờ ra, không phóng to từ bong bóng
   const { width: W, height: H } = useScreenSize();
   const { track } = usePlayerPick('track');
-  const light = useTheme().theme.colors.glassTint !== 'dark';
+  const { theme } = useTheme();
+  const light = theme.colors.glassTint !== 'dark';
+  const fire = theme.player.look === 'fireplace' && !reduced && H > W;
+  const fireRef = useRef(fire);
+  fireRef.current = fire;
+  const fireSV = useSharedValue(fire ? 1 : 0);
+  useEffect(() => {
+    fireSV.value = fire ? 1 : 0;
+  }, [fire, fireSV]);
   const [mounted, setMountedState] = useState(open);
   const mountedRef = useRef(open);
   const openRef = useRef(open);
@@ -176,6 +192,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
         p.value = 0;
         flung.value = 0;
         openSize.current = { W, H };
+        if (fireRef.current) fireDoor.value = 0;
         setMounted(true);
       }
       setMoving(true);
@@ -183,6 +200,9 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
       p.value = withSpring(1, SPRING, (done) => {
         if (done) runOnJS(stopMoving)();
       });
+      // a door already on its way (closed and opened again at once) just turns back
+      if (fireRef.current) fireDoor.value = withDelay(justMounted ? DOOR_WAIT : 0, withTiming(1, { duration: DOOR_OPEN, easing: Easing.linear }));
+      else fireDoor.value = 1;
       // Lưới an toàn: hiệu ứng mở vì lý do gì đó không báo xong thì vẫn tắt trạng thái "đang chuyển".
       // (Kẹt ở trạng thái này thì màn player bị chụp thành ảnh mãi → lời đứng im, mọi thứ nặng hơn)
       const id = setTimeout(stopMoving, 900);
@@ -203,15 +223,19 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
       // Đường cong đi tới đích dứt khoát (không bò chậm ở cuối): trước đây đoạn cuối kéo dài, ảnh album còn to hơn
       // bong bóng một chút rồi mới "bụp" thành bong bóng
       // Vuốt xuống thả tay đã tự thu về bằng lò xo mang đà cú vuốt (xem closeCfg) → không chạy lại từ đầu ở đây
-      if (!flung.value)
-        p.value = withTiming(0, { duration: 360, easing: Easing.bezier(0.3, 0, 0.15, 1) }, (done) => {
+      const shut = fireRef.current && !flung.value ? DOOR_SHUT : 0; // the door closes first, then the player shrinks
+      if (shut) fireDoor.value = withTiming(0, { duration: shut, easing: Easing.linear });
+      if (!flung.value) {
+        const back = withTiming(0, { duration: 360, easing: Easing.bezier(0.3, 0, 0.15, 1) }, (done) => {
           if (done) runOnJS(finishClose)();
         });
+        p.value = shut ? withDelay(shut, back) : back;
+      }
       // Thu về đúng chỗ đã mở ra (ảnh album ở mini player lúc bấm mở). KHÔNG đo lại lúc đóng: lúc đó mini player
       // vừa hiện lại và còn đang chạy hiệu ứng (tách khỏi dock, co thành bong bóng...) nên số đo bị sai
       // → ảnh album bay tới chỗ khác, thấy hai ảnh cùng lúc. Trong lúc player mở thì mini player không di chuyển được
       // Lưới an toàn: vì lý do gì đó hiệu ứng không báo xong thì vẫn gỡ player
-      const id = setTimeout(finishClose, 900);
+      const id = setTimeout(finishClose, 900 + shut);
       return () => clearTimeout(id);
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -342,7 +366,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     if (sized.value) return { width: W, height: H, transform: [{ scaleX: k }, { scaleY: k }] };
     return { width: W, height: H, transform: [{ scaleX: k / sw }, { scaleY: k / sh }] };
   });
-  const veil = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.04, 0.3, 0.92], [0, 1, 1, 0], 'clamp') }));
+  const veil = useAnimatedStyle(() => ({ opacity: fireSV.value ? 0 : interpolate(p.value, [0, 0.04, 0.3, 0.92], [0, 1, 1, 0], 'clamp') }));
   // Thu về hẳn (độ mở ~0): giấu toàn bộ lớp chuyển cảnh ngay trên luồng giao diện, không đợi JS gỡ ra.
   // Trước đây khung player (cỡ viên mini player, phủ lớp nhoè) còn nằm đè lên viên mini player vài giây → thấy viên bị nhoè
   // Chỉ áp cho kiểu viên mini player (dock Apple Music): viên thật hiện dần theo độ mở trên luồng giao diện nên không hở.
@@ -352,7 +376,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     if (fadeSV.value && sized.value) return { opacity: interpolate(p.value, [0.003, FADE_LAND], [0, 1], 'clamp'), display: 'flex' as const };
     return { opacity: (sized.value || !liveSV.value) && p.value < 0.003 ? 0 : 1, display: 'flex' as const };
   });
-  const screen = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0.22, 0.55], [0, 1], 'clamp') }));
+  const screen = useAnimatedStyle(() => ({ opacity: interpolate(p.value, fireSV.value ? [0, 0.14] : [0.22, 0.55], [0, 1], 'clamp') }));
 
   // Ảnh album (vuông, ở đầu) phủ lên, mờ dần để lộ màn player (đóng lại thì hiện dần trở lại).
   // Nằm ngoài ô cửa sổ và tự co giãn đều (không bị kéo méo), bo góc đúng như ảnh ở mini player:
@@ -382,7 +406,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     const sw = artScaleAt(p.value);
     return {
       // Đĩa than: ảnh bìa chỉ mờ nhanh đi ngay đầu (đĩa tự lăn vào góc trong màn player), không bay vào nhãn
-      opacity: artOff.value ? 0 : v ? interpolate(p.value, [0, 0.2], [1, 0], 'clamp') : interpolate(p.value, [0.25, 0.6], [1, 0], 'clamp'),
+      opacity: artOff.value || fireSV.value ? 0 : v ? interpolate(p.value, [0, 0.2], [1, 0], 'clamp') : interpolate(p.value, [0.25, 0.6], [1, 0], 'clamp'),
       borderRadius: artRadiusAt(p.value) / sw,
       transform: [
         { translateX: interpolate(p.value, [0, 1], [ax.value, 0]) },
@@ -458,7 +482,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
       <Animated.View pointerEvents={open ? 'auto' : 'none'} style={[styles.frame, win]}>
         <Animated.View style={[styles.innerFrame, inner]}>
           <TransitionContext.Provider value={ctx}>
-            <Animated.View style={[{ width: '100%', height: '100%' }, screen]} shouldRasterizeIOS={moving} renderToHardwareTextureAndroid={moving}>
+            <Animated.View style={[{ width: '100%', height: '100%' }, screen]} shouldRasterizeIOS={moving && !fire} renderToHardwareTextureAndroid={moving && !fire}>
               {/* kính trong player (ô lời, nút...) dùng kính tự vẽ — xem GlassInside trong Glass.tsx */}
               {/* the player draws its own cover backdrop, not the app background: its glass does not refract (NoLens) */}
               <GlassInside>

@@ -15,7 +15,7 @@ import * as Haptics from 'expo-haptics';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode } from '../theme/pop';
 import { useT } from '../i18n';
-import { skinMode } from '../theme/skin';
+import { skinMode, toonEdge } from '../theme/skin';
 import { GlassFill, glassShadow } from './Glass';
 import { Tap } from './Tap';
 import { FeedIcon, ForYouIcon, RoomIcon } from './ZyxIcons';
@@ -180,12 +180,12 @@ export function HomeSwitcher({
           </>
         )}
         {!pop && !mat && (
-          <View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, overflow: 'hidden' }]}>
+          <View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, overflow: toon ? 'visible' : 'hidden' }]}>
             <GlassFill radius={H / 2} solid={0.5} slab dock sunk={!toon} />
           </View>
         )}
         <View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, overflow: 'hidden' }]} pointerEvents="box-none">
-          <Animated.View pointerEvents="none" style={[styles.hi, { backgroundColor: toon ? theme.colors.accent : skinMode.id ? skinMode.look.knob : hi }, toon ? { boxShadow: skinMode.look.wellShadow } : skinMode.id ? { boxShadow: skinMode.look.knobShadow } : null, hiStyle]} />
+          <Animated.View pointerEvents="none" style={[styles.hi, { backgroundColor: toon ? theme.colors.accent : skinMode.id ? skinMode.look.knob : hi }, toon ? { bottom: PAD + 3, boxShadow: `0px 3px 0px ${toonEdge(theme.colors.accent)}` } : skinMode.id ? { boxShadow: skinMode.look.knobShadow } : null, hiStyle]} />
           <Animated.View style={[styles.row, rowStyle]}>
             {ORDER.map((id, i) => {
               const on = i === sel;
@@ -211,7 +211,7 @@ export function HomeSwitcher({
             })}
           </Animated.View>
         </View>
-        <SnowLayer />
+        <SnowLayer depth={0.6} />
       </Animated.View>
     </GestureDetector>
   );
@@ -225,7 +225,7 @@ export function HomeSwitcher({
             key={id}
             style={styles.label}
             onLayout={(e) => {
-              const w = Math.ceil(e.nativeEvent.layout.width);
+              const w = Math.ceil(e.nativeEvent.layout.width) + 3; // a hair more than measured: an exact fit was rounded into "Fe…"
               setLabelW((m) => (m[id] === w ? m : { ...m, [id]: w }));
             }}
           >

@@ -60,8 +60,9 @@ import { CreateRoomScreen } from './src/screens/CreateRoomScreen';
 import { getActiveRoom } from './src/data/rooms';
 import { CollectionScreen } from './src/screens/CollectionScreen';
 import { ArtistScreen } from './src/screens/ArtistScreen';
-import { FadeLayer, SwipeBack } from './src/nav/SwipeBack';
-import RAnimated, { cancelAnimation, Easing as REasing, FadeOut, makeMutable, SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useScreenSize } from './src/components/ScreenSize';
+import { FadeLayer, SHEET_R, SheetShade, SLIDE, SwipeBack } from './src/nav/SwipeBack';
+import RAnimated, { cancelAnimation, Easing as REasing, FadeOut, makeMutable, SharedValue, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GlassInside, PageBornCtx } from './src/components/Glass';
 // one refraction canvas per tab / page (native only: the web build has no Skia lens)
 const GlassLayer: React.ComponentType<{ children: React.ReactNode; fade?: SharedValue<number>; shift?: SharedValue<number>; awake?: boolean }> =
@@ -141,22 +142,26 @@ function pageKey(pg: Page, i: number) {
   return `${i}:${pg.type}`;
 }
 
-// ---- Chuyển tab trên dock: trượt nhẹ + mờ (kiểu Android 14 / Material "shared axis")
-// 4 tab coi như nằm thành hàng ngang: Home, Search, Library, Settings.
-//  - sang tab bên phải: tab cũ trượt sang trái ~30px và mờ đi, tab mới từ bên phải 30px trượt vào và hiện dần (và ngược lại)
-//  - nhảy xa (Home → Settings): đi thẳng, chỉ thấy 2 tab, các tab ở giữa vẫn đóng băng
-//  - bấm liên tục: mỗi tab có độ mờ / vị trí riêng, mỗi lần bấm là chạy tiếp từ đúng chỗ đang dở (không giật, không chạy lại từ đầu)
-// Tất cả chạy trên UI thread. Tab ẩn hẳn (mờ xong) thì đóng băng lại như trước.
+// ---- Changing tab on the dock (23/12, Tyson): the tabs stand side by side in the order the dock shows them, and move the
+// way a page and the account panel do (nav/SwipeBack.tsx). Going to a tab on the right pushes the current one out to the
+// left; coming back runs the same move the other way round.
+//  - one camera (cam) moves along a row of places (slot), so every tab on screen moves as one sheet
+//  - a far jump goes straight there: the new tab is put right beside the current one, the tabs in between are not shown
+//  - tapping fast: a tab still on screen keeps its place and the camera turns round from where it is
+// All on the UI thread. A tab that has left the screen is frozen again.
 type PageTab = Exclude<TabId, 'player'>;
 const TAB_ORDER: PageTab[] = ['home', 'search', 'library', 'live', 'settings'];
-// Feel pass 05/12: tabs are peers, so no slide any more (TAB_SHIFT 0), only a short cross-fade
-const TAB_SHIFT = 0;
-const TAB_IN = { duration: 180, easing: REasing.out(REasing.cubic) };
-const TAB_OUT = { duration: 140, easing: REasing.out(REasing.quad) };
+const TAB_IN = { duration: 180, easing: REasing.out(REasing.cubic) }; // only when a page was open on top: see TabStage
 
+const styles = StyleSheet.create({ tabSheet: { overflow: 'hidden', borderCurve: 'continuous' } });
 const PARKED = { left: 20000, right: -20000 } as const; // a hidden tab that keeps its size: far off screen
-function TabPane({ id, o, x, visible, active, pre, keepLayout, refreeze, children }: { id: string; o: SharedValue<number>; x: SharedValue<number>; visible: boolean; active: boolean; pre?: boolean; keepLayout?: boolean; refreeze?: boolean; children: React.ReactNode }) {
-  const style = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateX: x.value }] }));
+function TabPane({ id, o, x, plain, visible, active, pre, keepLayout, refreeze, children }: { id: string; o: SharedValue<number>; x: SharedValue<number>; plain?: boolean; visible: boolean; active: boolean; pre?: boolean; keepLayout?: boolean; refreeze?: boolean; children: React.ReactNode }) {
+  // moved to the left = the screen that is pushed aside: round right corners and a little darker, more so as it goes
+  const style = useAnimatedStyle(() => {
+    const r = plain ? 0 : Math.min(1, Math.max(0, -x.value) / 40) * SHEET_R;
+    return { opacity: o.value, transform: [{ translateX: x.value }], borderTopRightRadius: r, borderBottomRightRadius: r };
+  });
+  const dim = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, -x.value) / 130) }));
   return (
     // the refraction canvas sits outside the hidden view (see GlassLayer: fade / shift / awake)
     <GlassLayer fade={o} shift={x} awake={visible || !!pre}>
@@ -169,7 +174,7 @@ function TabPane({ id, o, x, visible, active, pre, keepLayout, refreeze, childre
         pointerEvents={active ? 'auto' : 'none'}
         accessibilityElementsHidden={!active}
         importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
-        style={[StyleSheet.absoluteFill, keepLayout ? (visible ? null : PARKED) : { display: visible ? 'flex' : 'none' }, style]}
+        style={[StyleSheet.absoluteFill, !plain && styles.tabSheet, keepLayout ? (visible ? null : PARKED) : { display: visible ? 'flex' : 'none' }, style]}
       >
         {/* Tab đang ẩn: đóng băng, không vẽ lại cho tới khi quay lại tab đó */}
         {/* Home keeps its layout while hidden (opacity 0, frozen): putting its big tree back from display none stalled the
@@ -187,6 +192,7 @@ function TabPane({ id, o, x, visible, active, pre, keepLayout, refreeze, childre
             </TabFadeCtx.Provider>
           </LiquidTabCtx.Provider>
         </GlassInside>
+        {!plain && visible && <SheetShade dim={dim} />}
       </RAnimated.View>
     </GlassLayer>
   );
@@ -204,7 +210,15 @@ function PageGlass({ children }: { children: React.ReactNode }) {
   );
 }
 
-function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab) => React.ReactNode; pre?: PageTab | null }) {
+// A tab's place in the row, and how far that is from where the camera looks
+function useTabPlace(on: boolean, cam: SharedValue<number>, W: SharedValue<number>) {
+  const o = useSharedValue(on ? 1 : 0);
+  const slot = useSharedValue(0);
+  const x = useDerivedValue(() => (slot.value - cam.value) * W.value);
+  return { o, slot, x };
+}
+
+function TabStage({ shown, paged, render, pre }: { shown: PageTab; paged: boolean; render: (id: PageTab) => React.ReactNode; pre?: PageTab | null }) {
   // Glass for all on iOS (19/12, found with numbered glass probes over nine test builds): iOS never draws Apple's glass
   // for a view inside a scroll view if that view was FIRST built under something see-through, and nothing done later
   // brings it back (taking the effect off and on, re-creating the view). Home was fine because it is built at launch,
@@ -215,13 +229,21 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
   // Not yet tested apart: whether "never frozen" is needed. Cost: hidden tabs stay live in this mode
   const { theme } = useTheme();
   const keepAll = Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
+  const { width } = useScreenSize();
+  const W = useSharedValue(width);
+  useLayoutEffect(() => {
+    W.value = width;
+  }, [width, W]);
+  const cam = useSharedValue(0);
   const sv = {
-    home: { o: useSharedValue(shown === 'home' ? 1 : 0), x: useSharedValue(0) },
-    search: { o: useSharedValue(shown === 'search' || keepAll ? 1 : 0), x: useSharedValue(0) },
-    library: { o: useSharedValue(shown === 'library' || keepAll ? 1 : 0), x: useSharedValue(0) },
-    settings: { o: useSharedValue(shown === 'settings' || keepAll ? 1 : 0), x: useSharedValue(0) },
-    live: { o: useSharedValue(shown === 'live' || keepAll ? 1 : 0), x: useSharedValue(0) },
+    home: useTabPlace(shown === 'home', cam, W),
+    search: useTabPlace(shown === 'search' || keepAll, cam, W),
+    library: useTabPlace(shown === 'library' || keepAll, cam, W),
+    settings: useTabPlace(shown === 'settings' || keepAll, cam, W),
+    live: useTabPlace(shown === 'live' || keepAll, cam, W),
   };
+  const slots = useRef<Record<PageTab, number>>({ home: 0, search: 0, library: 0, live: 0, settings: 0 }).current;
+  const jump = useRef(false); // this switch closed an open page: no slide (see the switch below)
   // Các tab đang hiện trên màn hình (tab đích + các tab đang mờ dần)
   const [visible, setVisible] = useState<Set<PageTab>>(() => new Set([shown]));
   const visibleRef = useRef(visible);
@@ -235,15 +257,32 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
   const veilStyle = useAnimatedStyle(() => ({ opacity: veil.value }));
   const shownOnce = useRef(new Set<PageTab>([shown])); // tabs that have been on screen (Glass for all: see the tab switch) // the tab whose fade-in has been started (once per switch)
   // the tab is fully opaque again: now (not on a fixed timer from the tap) its Liquid Glass can be re-created
-  const fadeDone = useCallback(() => bumpLiquid('tab', 60, 'screen'), []);
+  const settled = useCallback((id: PageTab) => {
+    if (id !== shownRef.current) return;
+    for (const t of TAB_ORDER) if (t !== id) sv[t].o.value = 0;
+    setVisible((v) => (v.size === 1 && v.has(id) ? v : new Set([id])));
+    bumpLiquid('tab', 60, 'screen');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const startFadeIn = (id: PageTab) => {
     if (keepAll) return; // Glass for all on iOS: tabs never fade (see the tab switch below)
     if (fadeInFor.current === id) return;
     fadeInFor.current = id;
-    sv[id].o.value = withTiming(1, TAB_IN, (done) => {
-      if (done) scheduleOnRN(fadeDone);
-    });
-    sv[id].x.value = withTiming(0, TAB_IN);
+    if (jump.current) {
+      sv[id].o.value = withTiming(1, TAB_IN, (done) => {
+        if (done) scheduleOnRN(settled, id);
+      });
+      return;
+    }
+    const to = slots[id];
+    // two frames later: the tab has just been put back on screen, and that work would swallow the start of the slide
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (shownRef.current !== id) return;
+        cam.value = withSpring(to, SLIDE, (done) => {
+          if (done) scheduleOnRN(settled, id);
+        });
+      })
+    );
   };
   const shownRef = useRef(shown);
   const prev = useRef(shown);
@@ -251,10 +290,7 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
   const reveal = useRef(false);
   const swapTo = useCallback((id: PageTab) => {
     if (id !== shownRef.current) return; // another tab was picked meanwhile: its own fade will swap
-    for (const t of TAB_ORDER) {
-      sv[t].o.value = 1;
-      sv[t].x.value = 0;
-    }
+    for (const t of TAB_ORDER) sv[t].o.value = 1;
     reveal.current = true;
     setVisible((v) => (v.size === 1 && v.has(id) ? new Set(v) : new Set([id])));
     if (!shownOnce.current.has(id)) {
@@ -262,20 +298,17 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
       bumpLiquid('tab', 60, 'screen');
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const hide = useCallback((id: PageTab) => {
-    if (id === shownRef.current) return;
-    setVisible((v) => {
-      if (!v.has(id)) return v;
-      const n = new Set(v);
-      n.delete(id);
-      return n;
-    });
-  }, []);
+  // The order of the dock in use: the Apple and ZYX docks keep Search apart, at the far end
+  const row = (theme.dock.mode === 'apple' || theme.dock.mode === 'zyx' ? [...theme.dock.items.filter((t) => t !== 'search'), 'search'] : theme.dock.items) as PageTab[];
+  const at = (t: PageTab) => (row.includes(t) ? row.indexOf(t) : 99); // Settings is not on the dock: it comes from the right
+  const pagedWas = useRef(paged);
 
   useLayoutEffect(() => {
     shownRef.current = shown;
     const from = prev.current;
     prev.current = shown;
+    const hadPage = pagedWas.current;
+    pagedWas.current = paged;
     if (from === shown) return;
     // Glass for all on iOS (19/12): tabs switch at once, with no cross-fade. Apple's glass does not survive its tab going
     // see-through: after each fade the effect had to be taken off and put back, which the owner saw as one blink of all
@@ -292,33 +325,34 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
       });
       return;
     }
-    const dir = Math.sign(TAB_ORDER.indexOf(shown) - TAB_ORDER.indexOf(from)) || 1;
-    // Tab mới: đang ẩn hẳn thì đặt ở bên phía nó đi vào; đang mờ dở thì chạy tiếp từ chỗ đó
-    const t = sv[shown];
-    if (t.o.value < 0.01) t.x.value = dir * TAB_SHIFT;
-    // 08/12 (Tyson's recording: tabs cut over with no fade): the fade-in used to start here, one render BEFORE the
-    // tab is put back on screen (display none -> flex, unfreeze). Putting a big tab back stalls the UI thread for
-    // ~100 ms or more, and that stall swallowed most of the 180 ms fade. The fade now starts in the effect below,
-    // after the tab is really there. A tab that is still on screen (fading out) turns round at once.
+    // A page was open over the old tab: the page closes with the switch, so the old tab would flash up only to slide away.
+    // The new tab simply appears in its place instead
+    jump.current = hadPage;
     fadeInFor.current = null;
-    if (visibleRef.current.has(shown)) startFadeIn(shown);
-    // Mọi tab khác đang hiện: trượt ra phía ngược lại và mờ đi, mờ xong thì ẩn + đóng băng
-    for (const id of TAB_ORDER) {
-      if (id === shown) continue;
-      const s = sv[id];
-      // a tab that is not on screen is left alone (in Glass for all it may be parked fully opaque: see keepAll above)
-      if (s.o.value < 0.01 || !visibleRef.current.has(id)) continue;
-      s.x.value = withTiming(-dir * TAB_SHIFT, TAB_OUT);
-      s.o.value = withTiming(0, TAB_OUT, (done) => {
-        if (done) scheduleOnRN(hide, id);
-      });
+    if (hadPage) {
+      cancelAnimation(cam);
+      for (const id of TAB_ORDER) if (id !== shown) sv[id].o.value = 0;
+      cam.value = slots[from];
+      slots[shown] = slots[from];
+      sv[shown].slot.value = slots[from];
+      sv[shown].o.value = 0;
+    } else if (!visibleRef.current.has(shown)) {
+      const s = slots[from] + (at(shown) >= at(from) ? 1 : -1);
+      // another tab may still be leaving through that place
+      for (const id of TAB_ORDER) if (id !== from && id !== shown && slots[id] === s) sv[id].o.value = 0;
+      slots[shown] = s;
+      sv[shown].slot.value = s;
+      sv[shown].o.value = 1;
     }
+    // The move starts in the effect below, once the tab is really back on screen (display none -> flex, unfreeze): that
+    // work stalls the screen and used to swallow the start of it. A tab still on screen turns round at once
+    if (visibleRef.current.has(shown)) startFadeIn(shown);
     setVisible((v) => {
       const n = new Set(v);
       n.add(shown);
       return n;
     });
-  }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shown, paged]); // eslint-disable-line react-hooks/exhaustive-deps
   // the shown tab has been put on screen (this render committed display: flex): now fade it in
   useLayoutEffect(() => {
     if (visible.has(shown)) startFadeIn(shown);
@@ -335,7 +369,7 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
         const el = render(id);
         if (!el) return null;
         return (
-          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home' || keepAll} refreeze={keepAll && id !== 'home'}>
+          <TabPane key={id} id={id} o={sv[id].o} x={sv[id].x} plain={keepAll} visible={visible.has(id)} active={id === shown} pre={pre === id} keepLayout={id === 'home' || keepAll} refreeze={keepAll && id !== 'home'}>
             <Prof id={`tab ${id}`}>{el}</Prof>
           </TabPane>
         );
@@ -714,7 +748,7 @@ function Root() {
         {/* Tab hiện tại. Có trang mở chồng thì tab mờ dần đi theo vị trí trang (vuốt quay lại thì hiện lại dần),
             để trang trong suốt phía trên chỉ thấy nền chung, không thấy chữ của tab chồng lên */}
         <FadeLayer value={tabFade} pointerEvents={page ? 'none' : 'auto'} style={{ flex: 1 }}>
-          <TabStage shown={shown as PageTab} render={tabEl} pre={preTab} />
+          <TabStage shown={shown as PageTab} paged={depth > 0} render={tabEl} pre={preTab} />
         </FadeLayer>
         {/* Các trang mở chồng lên tab (playlist, album, nghệ sĩ, thể loại...). Dock và mini player vẫn nằm trên.
             Mọi trang trong chồng đều được giữ lại (không dựng lại khi quay về), nhưng chỉ trang trên cùng hiện rõ:

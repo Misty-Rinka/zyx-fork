@@ -13,8 +13,8 @@ import { PageBackdrop } from '../components/AppBackground';
 import { log } from '../data/applog';
 
 const EDGE = 28; // ngón tay đặt cách cạnh trái bao nhiêu px thì tính là vuốt để quay lại
-const SHEET_R = 34; // corners of the screen that moves aside, the same as when the account panel pushes Home (AccountDrawer)
-const SLIDE = { ...SPRING_SETTLE, overshootClamping: true }; // and the same spring
+export const SHEET_R = 34; // corners of the screen that moves aside, the same as when the account panel pushes Home (AccountDrawer)
+export const SLIDE = { ...SPRING_SETTLE, overshootClamping: true }; // and the same spring
 
 // Cho nút "quay lại" trong trang dùng chung hiệu ứng trượt ra
 // Ghi vào nhật ký (mục Vuốt) để dò lỗi lúc vuốt quay lại
@@ -181,6 +181,22 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
   );
 }
 
+// The shade over a screen that is moving aside (a tab or a page), with Pop's ink line along its round edge
+export function SheetShade({ dim }: { dim: ReturnType<typeof useAnimatedStyle> }) {
+  const { theme } = useTheme();
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: theme.colors.glassTint === 'dark' ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.12)' },
+        theme.style === 'pop' && { borderRightWidth: popMode.line, borderColor: popMode.ink, borderTopRightRadius: SHEET_R, borderBottomRightRadius: SHEET_R },
+        dim,
+      ]}
+    />
+  );
+}
+
 // Lớp có độ hiện theo một shared value (tab bên dưới, hoặc trang bên dưới trang trên cùng)
 // While a page is open it stands one screen to the left, right beside the page, and comes back with it (23/12)
 export function FadeLayer({ value, style, pointerEvents, children }: {
@@ -202,23 +218,12 @@ export function FadeLayer({ value, style, pointerEvents, children }: {
     borderTopRightRadius: veiled ? 0 : Math.min(1, ((1 - value.value) * width) / 40) * SHEET_R,
     borderBottomRightRadius: veiled ? 0 : Math.min(1, ((1 - value.value) * width) / 40) * SHEET_R,
   }));
-  const dark = theme.colors.glassTint === 'dark';
   const dim = useAnimatedStyle(() => ({ opacity: Math.min(1, (1 - value.value) * 3) }));
   const veil = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.max(0, (value.value - 0.5) * 2)) }));
   return (
     <Animated.View pointerEvents={pointerEvents} style={[style, !veiled && styles.sheet, s]}>
       {children}
-      {!veiled && (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: dark ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.12)' },
-            theme.style === 'pop' && { borderRightWidth: popMode.line, borderColor: popMode.ink, borderTopRightRadius: SHEET_R, borderBottomRightRadius: SHEET_R },
-            dim,
-          ]}
-        />
-      )}
+      {!veiled && <SheetShade dim={dim} />}
       {veiled && (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, veil]}>
           <PageBackdrop />

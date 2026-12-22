@@ -33,7 +33,7 @@ import { Reorderable } from '../components/Reorderable';
 import { ReorderableScrollView } from '../components/ReorderableScrollView';
 import { ProfileFeed } from '../components/ProfileFeed';
 import { StretchyBg } from '../components/Stretchy';
-import Animated, { FadeInDown, FadeOut, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut, useSharedValue } from 'react-native-reanimated';
 import { useRotateEnter } from '../components/rotateEnter';
 import { useDockCollapse } from '../components/dockCollapse';
 import { useRenderProbe } from '../components/JankMonitor';
@@ -411,7 +411,6 @@ export function LibraryScreen() {
   );
 
   // ----- Các kiểu hiển thị -----
-  const reducedMotion = useReducedMotion();
   // the New playlist tile ends the cover grids (direction A); list layouts keep the button under the list
   // every Default layout ends with the New playlist cell (07/12: the full-width button under the list didn't fit A)
   const withNewTile = !pop && !query.trim() && !onlyDl;
@@ -543,13 +542,11 @@ export function LibraryScreen() {
       const w = (innerW - gap * (cols - 1)) / cols;
       grid = { columns: cols, cellWidth: w, gapX: gap, gapY: gap };
       // direction A (07/12): big covers, no frame or shadow, name + count under; the last cell is "New playlist".
-      // Cells come in one after another when the grid is built (Reduce Motion: they just appear)
+      // No entrance on the cells (23/12): it ran again on every return to Library, on top of the tab sliding in
       renderItem = (it) => {
-        const k = it.id === NEW_ID ? Math.min(items.length, 7) : items.indexOf(it);
-        const enterAnim = !reducedMotion && k >= 0 && k < 8 ? FadeInDown.delay(k * 40).duration(260) : undefined;
         if (it.id === NEW_ID) {
           return (
-            <Animated.View entering={enterAnim}>
+            <View>
               <Tap kind="card" radius={16} onPress={openAddMenu} accessibilityLabel={t('lib.addTitle')}>
                 <View style={[styles.newTile, { width: w, height: w, borderColor: theme.colors.textSecondary + '66' }]}>
                   <Ionicons name="add" size={30} color={text} />
@@ -557,12 +554,12 @@ export function LibraryScreen() {
                 <Text numberOfLines={1} style={[styles.gridTitle, { color: text }]}>{t('lib.newPlaylist')}</Text>
                 <Text numberOfLines={1} style={[styles.gridSub, { color: textSecondary }]}>{t('lib.newPlaylistSub')}</Text>
               </Tap>
-            </Animated.View>
+            </View>
           );
         }
         const align = it.kind === 'artist' ? ('center' as const) : ('left' as const);
         return (
-          <Animated.View entering={enterAnim}>
+          <View>
             {tap(
               it,
               <View>
@@ -571,7 +568,7 @@ export function LibraryScreen() {
                 <Text numberOfLines={1} style={[styles.gridSub, { color: textSecondary, textAlign: align }]}>{shortSubOf(it)}</Text>
               </View>
             )}
-          </Animated.View>
+          </View>
         );
       };
     }

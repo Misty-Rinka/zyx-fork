@@ -1,4 +1,5 @@
 import { skinMode } from '../theme/skin';
+import { useEntered } from '../nav/SwipeBack';
 import { SplitPane } from '../components/SplitPane';
 import { IS_LAB } from '../data/variant';
 import { useScreenSize } from '../components/ScreenSize';
@@ -103,6 +104,7 @@ function useVersionText(): string {
 // asPage (08/12): opened from the account drawer as a page — it slides in, has a back button, and a swipe from the
 // left edge goes back (like every page)
 export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
+  const entered = useEntered(); // always true for the tab
   const df = useDisplayFont();
   const { theme, landscape, resetTheme, setLanguage, setPlayerLook } = useTheme();
   const t = useT();
@@ -342,10 +344,11 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
         {appearance}
         {supportCard}
         {playback}
-        {privacy}
-        {help}
-        {reset}
-        {signOutButton}
+        {/* below the first screen: built once the page has slid in, so it starts to move sooner (23/12) */}
+        {entered && privacy}
+        {entered && help}
+        {entered && reset}
+        {entered && signOutButton}
       </Animated.View>
     </Animated.ScrollView>
     </GlassScroll>

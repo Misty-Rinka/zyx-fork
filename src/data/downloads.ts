@@ -259,6 +259,7 @@ export function useOnlyDownloaded(): boolean {
   );
 }
 export const isDownloaded = (id: string) => known().has(id);
+export const downloadedCount = () => known().size;
 
 // ---- Tải cả album / playlist (nút tải cạnh nút Phát ở trang danh sách bài — Tyson 21/11) ----
 // Chạy ở đây (ngoài màn hình) nên rời trang vẫn tải tiếp. Tải 2 bài cùng lúc, bài nào lỗi thì bỏ qua và đếm lại.

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { loadTrendingSummed, trendingId, loadTrendingWeek } from './trending';
 import { cacheGet, cacheSet } from './db';
+import { useBackOnline } from './net';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import type { TrendingRange, TrendingRegion } from '../theme/types';
 import type { Track } from './mock';
@@ -59,6 +60,7 @@ export function useRemote<T>(key: string, load: () => Promise<T>, enabled = true
       if (timer) clearTimeout(timer);
     };
   }, [key, retry, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  useBackOnline(state.status === 'error', () => setRetry((r) => r + 1));
   return { ...state, retry: () => setRetry((r) => r + 1) };
 }
 

@@ -202,7 +202,8 @@ function Downloaded() {
   const t = useT();
   useDbVersion();
   const { playTrack } = usePlayerPick('playTrack');
-  const list = getDownloadedTracks(50);
+  const { push } = useNav();
+  const list = getDownloadedTracks(5000);
   const { text, textSecondary, surface } = theme.colors;
   return (
     <View>
@@ -228,6 +229,11 @@ function Downloaded() {
             <Ionicons name="arrow-down-circle" size={18} color={theme.colors.accentText} />
           </Tap>
         ))
+      )}
+      {list.length > 12 && (
+        <Tap kind="button" radius={12} onPress={() => push({ type: 'collection', source: 'downloads', kind: 'playlist', id: 'downloads', title: t('offline.downloaded') })} style={{ paddingVertical: 12, alignSelf: 'flex-start' }}>
+          <Text style={{ color: theme.colors.accentText, fontSize: 14, fontWeight: '700' }}>{`${t('home.seeAll')} (${list.length})`}</Text>
+        </Tap>
       )}
     </View>
   );

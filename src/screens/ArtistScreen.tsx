@@ -1,4 +1,5 @@
 import { ToonFill } from '../components/kit/ToonTile';
+import { checkNetwork, useBackOnline } from '../data/net';
 import { toonEdge } from '../theme/skin';
 import { skinMode } from '../theme/skin';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -83,6 +84,7 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
   const [data, setData] = useState<ArtistPage | null>(pageCache.get(page.id) ?? null);
   const [status, setStatus] = useState<'loading' | 'done' | 'error'>(data ? 'done' : 'loading');
   const [retry, setRetry] = useState(0);
+  useBackOnline(status === 'error', () => setRetry((r) => r + 1));
 
   useEffect(() => {
     if (!musicSupported) return setStatus('error');
@@ -98,6 +100,7 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
       })
       .catch((e) => {
         console.warn('[artist]', e);
+        checkNetwork();
         if (!dead && !pageCache.has(page.id)) setStatus('error');
       });
     return () => {

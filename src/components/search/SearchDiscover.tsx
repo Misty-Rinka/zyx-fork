@@ -25,6 +25,7 @@ import { loadTrending } from '../../data/homeData';
 import { musicSupported, toTrack, ytmusic } from '../../music/lazy';
 import { useOpenContext } from '../../screens/openContext';
 import type { Track } from '../../data/mock';
+import { useBackOnline } from '../../data/net';
 
 type Tab = 'taste' | 'hot' | 'recent';
 interface Item {
@@ -66,8 +67,10 @@ export function useDiscover(enabled = true) {
   const [tab, setTab] = useState<Tab>('taste');
   const [data, setData] = useState<Partial<Record<Tab, Item[] | 'failed'>>>({});
 
+  const [again, setAgain] = useState(0);
+  useBackOnline(data[tab] === 'failed', () => setAgain((n) => n + 1));
   useEffect(() => {
-    if (!enabled || data[tab]) return;
+    if (!enabled || (data[tab] && data[tab] !== 'failed')) return;
     let alive = true;
     const job: Promise<Item[]> =
       tab === 'taste'
@@ -85,7 +88,7 @@ export function useDiscover(enabled = true) {
     return () => {
       alive = false;
     };
-  }, [tab, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab, enabled, again]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cur = data[tab];
   const items = Array.isArray(cur) ? cur : [];

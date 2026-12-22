@@ -5,7 +5,8 @@ import { skinMode } from '../theme/skin';
 import { DotMark } from '../components/kit/DotMark';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GlassScroll } from '../components/glass/scrollContext';
-import { useOffline } from '../data/net';
+import { checkNetwork, useBackOnline, useOffline } from '../data/net';
+import { getKept, keep } from '../data/keptCollections';
 import { batchOf, cancelBatch, downloadAll, downloadProgress, downloadState, isDownloaded, removeAll, setOnlyDownloaded, useDownloadVersion, useOnlyDownloaded, type DownloadState } from '../data/downloads';
 import Svg, { Circle } from 'react-native-svg';
 import { Stagger } from '../components/Stagger';
@@ -31,7 +32,7 @@ import type { Track } from '../data/mock';
 import type { Collection } from '../music/ytmusic';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import {
-  deletePlaylist, getLikedTracks, getPlaylist, getPlaylistTracks, isSaved, kvGet, kvSet, PlayContext, removeFromPlaylist, reorderLiked, reorderPlaylist,
+  deletePlaylist, getLikedTracks, getDownloadedTracks, getPlaylist, getPlaylistTracks, isSaved, kvGet, kvSet, PlayContext, removeFromPlaylist, reorderLiked, reorderPlaylist,
   renamePlaylist, setPlaylistCover, setPlaylistDescription, setPlaylistPublic, setSaved, useDbVersion,
 } from '../data/db';
 import { useScreenSize } from '../components/ScreenSize';
@@ -85,6 +86,15 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   // Liked Songs and the user's own playlists are on the phone: read before the first render (23/12). They used to come from
   // an effect, so the page was built twice while it slid in: once empty, then all over again as another kind of list
   const readLocal = (): { rows: Row[]; info: Info; isPublic: boolean } | null => {
+    // Opened before, or saved with its songs (data/keptCollections.ts): shown at once and when offline, then refreshed
+    if (page.source === 'yt') {
+      const k = getKept(page.kind, page.id);
+      return k ? { rows: k.songs, info: { title: k.title || page.title, subtitle: k.subtitle, thumb: k.thumb ?? page.thumb, owner: k.owner as Info['owner'] }, isPublic: false } : null;
+    }
+    if (page.source === 'downloads') {
+      const list = getDownloadedTracks(5000);
+      return { rows: list, info: { title: t('offline.downloaded'), subtitle: t('col.songs', { n: list.length }), thumb: undefined }, isPublic: false };
+    }
     if (page.source === 'liked') {
       const list = getLikedTracks();
       return { rows: list, info: { title: t('home.liked'), subtitle: t('col.songs', { n: list.length }), thumb: undefined }, isPublic: false };
@@ -131,20 +141,26 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   // Playlist / album YouTube: tải qua mạng (một lần)
   useEffect(() => {
     if (page.source !== 'yt') return;
-    if (!musicSupported) return setStatus('error');
+    const kept = getKept(page.kind, page.id);
+    if (!musicSupported) return kept ? undefined : setStatus('error');
     let dead = false;
-    setStatus('loading');
+    if (!kept) setStatus('loading');
     ytmusic()
       .getCollection(page.kind, page.id)
       .then((c) => {
+        const songs = c.songs.map(toTrack);
+        const fresh = { title: c.title || page.title, subtitle: c.subtitle, thumb: c.thumb ?? page.thumb, owner: c.owner };
+        keep(page.kind, page.id, { ...fresh, songs }, isSaved(page.kind, page.id) || songs.some((x) => isDownloaded(x.id)));
         if (dead) return;
-        setRows(c.songs.map(toTrack));
-        setInfo({ title: c.title || page.title, subtitle: c.subtitle, thumb: c.thumb ?? page.thumb, owner: c.owner });
+        // the same songs as the kept list: leave the rows alone, so nothing is drawn again right after the page opened
+        setRows((now) => (songs.length === 0 && now.length > 0) || (now.length === songs.length && now.every((x, i) => x.id === songs[i].id)) ? now : songs);
+        setInfo(fresh);
         setStatus('done');
       })
       .catch((e) => {
         console.warn('[collection]', e);
-        if (!dead) setStatus('error');
+        checkNetwork();
+        if (!dead && !kept) setStatus('error');
       });
     return () => {
       dead = true;
@@ -192,7 +208,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
 
   // Liked Songs / playlist tự tạo: đọc từ máy, tự cập nhật khi dữ liệu đổi
   useEffect(() => {
-    if (page.source !== 'liked' && page.source !== 'local') return;
+    if (page.source !== 'liked' && page.source !== 'local' && page.source !== 'downloads') return;
     if (firstRead.current) {
       firstRead.current = false; // just read above
       return;
@@ -207,6 +223,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
 
   const ctx = useMemo<PlayContext>(() => {
     if (page.source === 'liked') return { kind: 'liked', id: 'liked', title: t('home.liked') };
+    if (page.source === 'downloads') return { kind: 'mix', id: 'downloads', title: t('offline.downloaded') };
     if (page.source === 'local') return { kind: 'local', id: page.id, title: info.title, thumb: info.thumb };
     if (page.source === 'shared') return { kind: 'shared', id: page.id, title: info.title, thumb: info.thumb };
     if (page.source === 'trending') return { kind: 'chart', id: page.id, title: info.title, thumb: info.thumb };
@@ -225,11 +242,21 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   );
 
   const local = page.source === 'local';
+  // pages with no picture of their own: a colour and an icon
+  const tint: [string, string] | null = page.source === 'liked' ? ['#5B3CC4', '#8E6CF0'] : page.source === 'downloads' ? ['#1F7A5C', '#3FA883'] : null;
+  const tintIcon = page.source === 'downloads' ? 'arrow-down' : 'heart';
   const yt = page.source === 'yt';
   const isAlbum = yt && page.kind === 'album';
 
   // Album / playlist YouTube: lưu vào Thư viện
   const saved = useMemo(() => yt && isSaved(page.kind, page.id), [page, dbv, yt]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Saved in Library, or a song of it downloaded: its list of songs goes to the database, so it opens offline
+  const keepIt = yt && status === 'done' && allRows.length > 0 && (saved || dlCount > 0);
+  useEffect(() => {
+    if (keepIt && page.source === 'yt') keep(page.kind, page.id, { title: info.title, subtitle: info.subtitle, thumb: info.thumb, owner: info.owner, songs: allRows }, true);
+  }, [keepIt, allRows]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the network is back: a page that could not load tries again by itself
+  useBackOnline(status === 'error', () => setRetry((r) => r + 1));
   const toggleSaved = () => {
     setSaved({ kind: page.kind, id: page.id, title: info.title, subtitle: info.subtitle, thumb: info.thumb }, !saved);
     sheet.toast(t(saved ? 'toast.unsaved' : 'toast.saved'));
@@ -293,7 +320,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       });
     }
     // Đăng lên hồ sơ: mở màn soạn bài, playlist / album này được đính kèm sẵn
-    if (page.source !== 'shared' && page.source !== 'trending') {
+    if (page.source !== 'shared' && page.source !== 'trending' && page.source !== 'downloads') {
       actions.push({
         label: t('sheet.postToProfile'),
         icon: 'create-outline',
@@ -306,7 +333,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
                 title: info.title,
                 subtitle: info.owner?.name || (page.source === 'yt' ? info.subtitle : '') || '',
                 thumb: info.thumb,
-                source: page.source as Exclude<typeof page.source, 'trending'>,
+                source: page.source as Exclude<typeof page.source, 'trending' | 'downloads'>,
                 ownerId: page.source === 'local' ? currentAccount()?.id : undefined,
               }),
             250
@@ -519,24 +546,27 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   );
   const statusBlock = (
     <>
-      {onlyDl && allRows.length > 0 && (
+      {onlyDl && allRows.length > 0 && page.source !== 'downloads' && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, alignSelf: 'center' }}>
           <Ionicons name="arrow-down-circle" size={18} color={accentText} />
-          <Text style={{ color: textSecondary, fontSize: 13 }}>{t('col.onlyDownloaded')}</Text>
-          <Tap kind="button" radius={12} onPress={() => setOnlyDownloaded(false)} hitSlop={8}>
-            <Text style={{ color: accentText, fontSize: 13, fontWeight: '700' }}>{t('col.showAll')}</Text>
-          </Tap>
+          <Text style={{ color: textSecondary, fontSize: 13 }}>{t(offlineNow ? 'offline.banner' : 'col.onlyDownloaded')}</Text>
+          {/* offline it is not a choice: nothing else can play */}
+          {!offlineNow && (
+            <Tap kind="button" radius={12} onPress={() => setOnlyDownloaded(false)} hitSlop={8}>
+              <Text style={{ color: accentText, fontSize: 13, fontWeight: '700' }}>{t('col.showAll')}</Text>
+            </Tap>
+          )}
         </View>
       )}
       {status === 'loading' && <ActivityIndicator color={accentText} style={{ marginTop: 24 }} />}
       {status === 'error' && (
         <Tap kind="button" radius={12} onPress={() => setRetry((r) => r + 1)} style={{ marginTop: 24, alignItems: 'center' }}>
-          <Text style={{ color: textSecondary }}>{t('common.loadFailed')}</Text>
+          <Text style={{ color: textSecondary }}>{t(offlineNow ? 'offline.section' : 'common.loadFailed')}</Text>
         </Tap>
       )}
       {status === 'done' && rows.length === 0 && (
         <Text style={{ color: textSecondary, marginTop: 24, textAlign: 'center' }}>
-          {t(local ? 'col.emptyLocal' : page.source === 'liked' ? 'col.emptyLiked' : 'col.empty')}
+          {t(page.source === 'downloads' ? 'offline.none' : onlyDl && allRows.length > 0 ? 'col.noneDownloaded' : local ? 'col.emptyLocal' : page.source === 'liked' ? 'col.emptyLiked' : 'col.empty')}
         </Text>
       )}
     </>
@@ -551,20 +581,20 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
             <FadeBottom from={0.72}>
               {info.thumb ? (
                 <SmartImage url={info.thumb} size={160} blurRadius={40} style={StyleSheet.absoluteFill} />
-              ) : page.source === 'liked' ? (
-                <LinearGradient colors={['#5B3CC4', '#8E6CF0']} style={StyleSheet.absoluteFill} />
+              ) : tint ? (
+                <LinearGradient colors={tint} style={StyleSheet.absoluteFill} />
               ) : null}
             </FadeBottom>
           </View>
           <View style={[styles.luxShadow, { width: coverSide, height: coverSide }, toon && { borderRadius: 20, shadowOpacity: 0, elevation: 0, boxShadow: `0px 7px 0px ${(face ?? TOON_PLAIN).edge}` }]}>
             {/* The hairline edge is for dark pages only. On a light page the picture sits inside the edge, so the light
                 surface colour showed through it as a white line along the four sides (Tyson 20/12) */}
-            <View style={[{ width: coverSide, height: coverSide, borderRadius: toon ? 20 : 14, borderCurve: toon ? 'circular' : 'continuous', overflow: 'hidden', backgroundColor: !info.thumb && page.source === 'liked' ? '#5B3CC4' : surface }, theme.colors.glassTint === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' } : null]}>
+            <View style={[{ width: coverSide, height: coverSide, borderRadius: toon ? 20 : 14, borderCurve: toon ? 'circular' : 'continuous', overflow: 'hidden', backgroundColor: !info.thumb && tint ? tint[0] : surface }, theme.colors.glassTint === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' } : null]}>
               {info.thumb ? (
               <SmartImage url={info.thumb} size={Math.round(coverSide * PixelRatio.get())} style={StyleSheet.absoluteFill} />
-            ) : page.source === 'liked' ? (
-              <LinearGradient colors={['#5B3CC4', '#8E6CF0']} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-                <Ionicons name="heart" size={Math.round(coverSide * 0.46)} color="rgba(255,255,255,0.9)" />
+            ) : tint ? (
+              <LinearGradient colors={tint} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+                <Ionicons name={tintIcon} size={Math.round(coverSide * 0.46)} color="rgba(255,255,255,0.9)" />
               </LinearGradient>
             ) : (
               <View style={[StyleSheet.absoluteFill, { backgroundColor: surface, alignItems: 'center', justifyContent: 'center' }]}>
@@ -581,9 +611,9 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
         <FadeBottom from={0.55}>
         {info.thumb ? (
           <SmartImage url={info.thumb} size={imgSize} style={StyleSheet.absoluteFill} />
-        ) : page.source === 'liked' ? (
-          <LinearGradient colors={['#5B3CC4', '#8E6CF0']} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-            <Ionicons name="heart" size={120} color="rgba(255,255,255,0.9)" />
+        ) : tint ? (
+          <LinearGradient colors={tint} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+            <Ionicons name={tintIcon} size={120} color="rgba(255,255,255,0.9)" />
           </LinearGradient>
         ) : (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: surface, alignItems: 'center', justifyContent: 'center' }]}>
@@ -689,9 +719,9 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           <View style={{ alignSelf: 'center', width: art, height: art, borderRadius: 16, borderCurve: 'continuous', overflow: 'hidden', marginTop: -8, backgroundColor: surface }}>
             {info.thumb ? (
               <SmartImage url={info.thumb} size={Math.round(art * PixelRatio.get())} style={StyleSheet.absoluteFill} />
-            ) : page.source === 'liked' ? (
-              <LinearGradient colors={['#5B3CC4', '#8E6CF0']} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-                <Ionicons name="heart" size={80} color="rgba(255,255,255,0.9)" />
+            ) : tint ? (
+              <LinearGradient colors={tint} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+                <Ionicons name={tintIcon} size={80} color="rgba(255,255,255,0.9)" />
               </LinearGradient>
             ) : (
               <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
@@ -705,7 +735,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
         </ScrollView>
         <Animated.FlatList
           style={{ flex: 1 }}
-          data={entered ? rows : rows.slice(0, 6)}
+          data={entered ? rows : rows.slice(0, landscape ? 6 : 5)}
           keyExtractor={(r, i) => `${r.id}:${r.position ?? i}`}
           ListFooterComponent={Footer}
           initialNumToRender={14}
@@ -767,7 +797,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     <View style={StyleSheet.absoluteFill}>
       <GlassScroll y={scrollY}>
       <Animated.FlatList showsVerticalScrollIndicator={false}
-        data={entered ? rows : rows.slice(0, 6)}
+        data={entered ? rows : rows.slice(0, landscape ? 6 : 5)}
         onScroll={onScroll}
         scrollEventThrottle={16}
         keyExtractor={(r, i) => `${r.id}:${r.position ?? i}`}

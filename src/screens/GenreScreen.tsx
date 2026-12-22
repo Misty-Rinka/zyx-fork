@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { checkNetwork, useBackOnline } from '../data/net';
 import { ActivityIndicator, PixelRatio, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
@@ -45,6 +46,7 @@ export function GenreScreen({ page }: { page: GenrePage }) {
   const [shelves, setShelves] = useState<Shelf[] | null>(() => cachedGenre(page.params)?.shelves ?? null);
   const [status, setStatus] = useState<'loading' | 'done' | 'error'>(shelves ? 'done' : 'loading');
   const [retry, setRetry] = useState(0);
+  useBackOnline(status === 'error', () => setRetry((r) => r + 1));
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
@@ -61,6 +63,7 @@ export function GenreScreen({ page }: { page: GenrePage }) {
       })
       .catch((e) => {
         console.warn('[genre]', e);
+        checkNetwork();
         if (!dead && !c) setStatus('error');
       });
     return () => {

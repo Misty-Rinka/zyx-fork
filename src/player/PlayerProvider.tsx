@@ -292,18 +292,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const q = queueRef.current;
         const k = q.findIndex((x) => x.qid === t.qid);
         skipStreak.current += 1;
-        flog(`bài không còn trên YouTube (đã xoá / riêng tư): ${t.title}`, 'music');
+        const age = !!(e as { ageLimited?: boolean }).ageLimited;
+        flog(`${age ? 'age-limited on YouTube, it needs an account' : 'removed or private on YouTube'}: ${t.title} · src/player/PlayerProvider.tsx load()`, 'music');
         // 13/12 (log, a phone in Myanmar on 1.4.0): YouTube answered "UNPLAYABLE · This video is not available" for
         // one well-known song after another, and the app called each of them "removed" and ran through the whole
         // queue. Three different songs in a row are not three removed songs: it is this network. Stop and say so.
-        const blocked = skipStreak.current >= 3;
+        const blocked = !age && skipStreak.current >= 3;
         if (!blocked && q.length > 1 && k >= 0 && skipStreak.current < q.length) {
-          showToast('player.unavailableSkip');
+          showToast(age ? 'player.ageSkip' : 'player.unavailableSkip');
           loadingRef.current = false;
           goToRef.current((k + 1) % q.length);
           return;
         }
-        showToast(blocked ? 'player.blocked' : 'player.unavailable');
+        showToast(age ? 'player.age' : blocked ? 'player.blocked' : 'player.unavailable');
       }
       // Mất mạng: tự chuyển sang bài kế tiếp ĐÃ TẢI VỀ trong hàng đợi (nếu có), không thì báo cho người dùng biết
       if (id === reqId.current && !(await isOnline()) && id === reqId.current) {
@@ -327,7 +328,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         if (!gone && (await isOnline())) {
           // 13/12 (logs: ~1 phone in 10, any version): YouTube answers but gives no stream to this network, and the same
           // song plays after a change of network or through a VPN. Say so, "Couldn't play" alone tells the user nothing
-          if (why.includes('Không client nào')) showToast('player.blocked');
+          // "not a bot": the address is shared by too many people, which is common on a VPN, so do not send them to one
+          const full = String((e as Error)?.message ?? '');
+          if (why.includes('Không client nào')) showToast(/not a bot/i.test(full) ? 'player.bot' : 'player.blocked');
           try {
             (require('../data/blackbox') as typeof import('../data/blackbox')).blackBoxSnapshot('playfail', `${t.id} · ${why}`);
           } catch {}

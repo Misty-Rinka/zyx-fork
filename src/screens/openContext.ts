@@ -34,6 +34,7 @@ export function useOpenContext() {
     if (r.kind === 'chart' && r.id === 'chart') return; // danh sách cũ không mở lại được
     if (r.kind === 'playlist' || r.kind === 'chart') return push({ type: 'collection', source: 'yt', kind: 'playlist', id: r.id, title: r.title, thumb: r.thumb });
     if (r.kind === 'artist') return push({ type: 'artist', id: r.id, name: r.title, thumb: r.thumb });
+    if (r.id === 'downloads') return push({ type: 'collection', source: 'downloads', kind: 'playlist', id: 'downloads', title: t('offline.downloaded') });
     if (r.kind === 'mix') return startMix({ id: r.id, title: r.title, artist: '', color: '#2A2A2A', duration: 0, thumb: r.thumb }, r.title);
   };
   return { open, startMix };

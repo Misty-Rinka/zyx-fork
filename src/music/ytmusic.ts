@@ -1,5 +1,6 @@
 import './polyfills';
 import { Innertube, Platform } from 'youtubei.js';
+import { log as note } from '../data/applog';
 
 export interface Song {
   id: string;
@@ -30,17 +31,47 @@ Platform.shim.eval = async (data: any) => {
 //  - phiên "phát" (nặng): chỉ dùng để lấy link phát nhạc. Phải tải và phân tích mã JavaScript player của YouTube
 //    (để giải mã link) — việc này làm luồng JS bận khoảng 1 giây, nên chỉ làm khi thật sự phát bài đầu tiên,
 //    không làm lúc mở app (trước đây làm lúc mở app nên vừa vào app là dock bị đơ một lúc).
+// Every request to YouTube: given up when no answer has started after 20 seconds. Android sets no limit of its own, so on
+// a bad network a page could show its spinner for ever (23/12)
+const timedFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+  const ctrl = new AbortController();
+  const outer = init?.signal;
+  if (outer?.aborted) ctrl.abort();
+  else outer?.addEventListener?.('abort', () => ctrl.abort());
+  const id = setTimeout(() => ctrl.abort(), 20000);
+  return fetch(input as RequestInfo, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(id));
+}) as typeof fetch;
+
 let browsePromise: Promise<Innertube> | null = null;
 let sessionPromise: Promise<Innertube> | null = null;
 
 export function getBrowseSession(): Promise<Innertube> {
   if (!browsePromise) {
-    browsePromise = Innertube.create({ retrieve_player: false }).catch((e) => {
-      browsePromise = null; // cho phép thử lại
+    // A time limit (23/12): on a network that swallows the request this never ended, and everything that waits for the
+    // session (search, Home, albums) stayed empty until the app was closed
+    const mine: Promise<Innertube> = withTimeout(Innertube.create({ retrieve_player: false, fetch: timedFetch }), 12000, 'browse session').catch((e) => {
+      if (browsePromise === mine) browsePromise = null; // cho phép thử lại
       throw e;
     });
+    browsePromise = mine;
   }
   return browsePromise;
+}
+
+// One request with a time limit, tried a second time on a new session. `what` names it in the log, never the words searched
+async function browse<T>(what: string, ms: number, run: (yt: Innertube) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    const t0 = Date.now();
+    try {
+      const yt = await getBrowseSession();
+      return await withTimeout(run(yt), ms, what);
+    } catch (e) {
+      if ((e as { noResults?: boolean })?.noResults) throw e;
+      note('music', `${what}: attempt ${attempt} failed after ${Date.now() - t0} ms: ${String((e as Error)?.message ?? e).slice(0, 160)} · src/music/ytmusic.ts browse()`);
+      if (attempt >= 2) throw e;
+      browsePromise = null; // the session itself may be the broken part
+    }
+  }
 }
 
 // A browsing session placed in a country (ISO code). The plain one takes its region from the network, so a listener in
@@ -49,7 +80,7 @@ let placed: { country: string; session: Promise<Innertube> } | null = null;
 function getBrowseSessionIn(country: string): Promise<Innertube> {
   if (!country) return getBrowseSession();
   if (placed?.country !== country) {
-    const mine = { country, session: Innertube.create({ retrieve_player: false, location: country }) };
+    const mine = { country, session: Innertube.create({ retrieve_player: false, location: country, fetch: timedFetch }) };
     placed = mine;
     mine.session.catch(() => {
       if (placed === mine) placed = null; // the next search tries again
@@ -64,7 +95,7 @@ export function getSession(log?: Log): Promise<Innertube> {
     log?.('Đang tạo phiên Innertube...');
     // cache: lưu player đã phân tích vào file, lần mở app sau không phải phân tích lại
     const { FileCache } = require('./ytCache') as typeof import('./ytCache');
-    sessionPromise = Innertube.create({ cache: new FileCache() })
+    sessionPromise = Innertube.create({ cache: new FileCache(), fetch: timedFetch })
       .then((yt) => {
         log?.(`Tạo phiên xong (${Date.now() - t0} ms)`);
         sessionReady = true;
@@ -210,6 +241,10 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
       log?.(`YouTube trả lời: ${why}. Bài không còn phát được, không thử lại`);
       throw Object.assign(new Error(`Bài không còn trên YouTube: ${why}`), { unavailable: true });
     }
+    // Age-limited: YouTube wants an account, on any network, so a new session, another client or a VPN cannot help (23/12)
+    if (/inappropriate|confirm your age|age.restricted/i.test(`${why} ${whyMusic}`)) {
+      throw Object.assign(new Error(`Age-limited on YouTube: ${why || whyMusic}`), { unavailable: true, ageLimited: true });
+    }
     log?.(`YouTube trả lời: ${why}. Tạo phiên mới và thử lại...`);
     sessionPromise = null;
     try {
@@ -310,8 +345,7 @@ export interface Suggestions {
 const SUGGEST_KINDS: SuggestKind[] = ['song', 'video', 'artist', 'album', 'playlist'];
 
 export async function getSuggestions(input: string): Promise<Suggestions> {
-  const yt = await getBrowseSession();
-  const sections = await yt.music.getSearchSuggestions(input);
+  const sections = await browse('search suggestions', 8000, (yt) => yt.music.getSearchSuggestions(input));
   const queries: string[] = [];
   const items: SuggestItem[] = [];
   for (const section of sections) {
@@ -875,18 +909,37 @@ async function searchYouTube(yt: Innertube, query: string, out: SearchResults) {
 }
 
 export async function searchMusic(query: string, kind: SearchKind): Promise<SearchResults> {
+  const t0 = Date.now();
+  let r = await browse(`search ${kind}`, 10000, (yt) => searchOnce(yt, query, kind));
+  const count = () => r.songs.length + r.videos.length + r.albums.length + r.artists.length + (r.top ? 1 : 0);
+  if (kind === 'all' && count() === 0) {
+    // The mixed page came back with nothing the app can read: ask for each kind by itself before saying "nothing found"
+    note('music', 'search all: empty page, asking by kind · src/music/ytmusic.ts searchMusic()');
+    r = await browse('search by kind', 10000, async (yt) => {
+      const out: SearchResults = { songs: [], videos: [], albums: [], artists: [] };
+      await allButOne((['song', 'video', 'album', 'artist'] as const).map((k) => searchFiltered(yt, query, k, out)));
+      return out;
+    });
+  }
+  note('music', `search ${kind}: ${r.songs.length} songs, ${r.videos.length} videos, ${r.albums.length} albums, ${r.artists.length} artists in ${Date.now() - t0} ms`);
+  return r;
+}
+
+// Runs them together and only fails when every one failed (a dead network used to read as "no results")
+async function allButOne(jobs: Promise<unknown>[]) {
+  const done = await Promise.allSettled(jobs);
+  if (done.every((d) => d.status === 'rejected')) throw (done[0] as PromiseRejectedResult).reason;
+}
+
+async function searchOnce(yt: Innertube, query: string, kind: SearchKind): Promise<SearchResults> {
   const out: SearchResults = { songs: [], videos: [], albums: [], artists: [] };
-  const yt = await getBrowseSession();
   if (kind === 'youtube') {
     await searchYouTube(yt, query, out);
     return out;
   }
   if (kind === 'song') {
     // Bài hát và video ca nhạc tìm song song: nhiều bài chỉ có trên YouTube dưới dạng video
-    await Promise.all([
-      searchFiltered(yt, query, 'song', out, 2).catch(() => {}),
-      searchFiltered(yt, query, 'video', out, 1).catch(() => {}),
-    ]);
+    await allButOne([searchFiltered(yt, query, 'song', out, 2), searchFiltered(yt, query, 'video', out, 1)]);
     if (!out.songs.length && !out.videos.length) throw Object.assign(new Error('No results'), { noResults: true });
     return out;
   }

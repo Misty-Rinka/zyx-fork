@@ -1,4 +1,4 @@
-import React, { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { installAppLog, log, previousSession, setLogContext } from './src/data/applog';
 import { reportPreviousRun } from './src/data/blackbox';
 import { beginMotion, endMotion, JankMonitor, setPerfInfo, useRenderProbe, heapMB } from './src/components/JankMonitor';
@@ -61,6 +61,9 @@ import { getActiveRoom } from './src/data/rooms';
 import { CollectionScreen } from './src/screens/CollectionScreen';
 import { ArtistScreen } from './src/screens/ArtistScreen';
 import { useScreenSize } from './src/components/ScreenSize';
+import { checkNetwork, getOffline } from './src/data/net';
+import { downloadedCount } from './src/data/downloads';
+import { fillKept } from './src/data/keptCollections';
 import { FadeLayer, SHEET_R, SheetShade, SLIDE, SwipeBack } from './src/nav/SwipeBack';
 import RAnimated, { cancelAnimation, Easing as REasing, FadeOut, makeMutable, SharedValue, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GlassInside, PageBornCtx } from './src/components/Glass';
@@ -521,6 +524,37 @@ const Docks = React.memo(function Docks({ tab, noDock, onChange, onOpenPlayer }:
   );
 });
 
+// Parts of the frame that take nothing from it. They used to be drawn again on every page open, page close and tab change
+// (the closed account panel alone is a whole screen), in the very moment between the tap and the slide (23/12)
+const StillHosts = React.memo(function StillHosts() {
+  return (
+    <>
+      <CoverTintSync />
+      <PerfInfo />
+      <RoomSync />
+      <UpdateNotice />
+      <AudioModeHost />
+      <AccountDrawer />
+      <AlexMessageHost />
+      <QrScannerHost />
+      <PresenceReporter />
+    </>
+  );
+});
+const StillContentHosts = React.memo(function StillContentHosts() {
+  return (
+    <>
+      <DropPreview />
+      <ComposerHost />
+      <DeepLinks />
+      <SharedSyncer />
+    </>
+  );
+});
+const QrSheetMemo = React.memo(QrSheetHost);
+const WrapMemo = React.memo(WrapHost);
+const PlayerTransitionMemo = React.memo(PlayerTransition);
+
 function Root() {
   const { theme, landscape } = useTheme();
   const [tab, setTab] = useState<TabId>('home');
@@ -682,6 +716,7 @@ function Root() {
   lastTabRef.current = lastTab;
   const closePlayer = useCallback(() => setTab(lastTabRef.current), []);
   const openPlayer = useCallback(() => setTab('player'), []);
+  const playerEl = useMemo(() => <NowPlayingMemo onClose={closePlayer} />, [closePlayer]);
   const dockGo = useCallback((t: TabId) => goRef.current(t), []);
   useRenderProbe('khung app', { tab, lastTab, stack: nav.stack, theme, landscape });
   // Tab đã mở thì giữ lại (chỉ ẩn đi), không dựng lại từ đầu mỗi lần bấm dock.
@@ -785,15 +820,7 @@ function Root() {
       <DrawerPush>
       {!seeDock && bgEl}
       {Platform.OS !== 'web' && <JankMonitor />}
-      <CoverTintSync />
-      <PerfInfo />
-      <RoomSync />
-      <UpdateNotice />
-      <AudioModeHost />
-      <AccountDrawer />
-      <AlexMessageHost />
-      <QrScannerHost />
-      <PresenceReporter />
+      <StillHosts />
       <View style={{ flex: 1 }}>
         {seeDock ? (
           <BlurTargetView ref={blurRef} style={StyleSheet.absoluteFill} collapsable={false}>
@@ -803,25 +830,22 @@ function Root() {
         ) : (
           contentEl
         )}
-        <DropPreview />
-        <ComposerHost />
-        <DeepLinks />
-        <SharedSyncer />
+        <StillContentHosts />
         {/* Bong bóng ẩn từ lúc bấm mở player tới khi player thu hẳn về (playerUp), để không thấy hai ảnh cùng lúc */}
         {/* Bấm mở player: nền phía sau (tab + hiệu ứng) mờ dần theo độ mở; đóng thì từ mờ trở lại rõ dần */}
         {/* Luôn nằm sẵn (trong suốt khi player đóng): không phải dựng / gỡ lớp kính mờ mỗi lần mở, đóng player */}
         <BackdropBlur />
         <OfflineBanner />
         <Docks tab={tab} noDock={noDock} onChange={dockGo} onOpenPlayer={openPlayer} />
-          <PlayerTransition open={tab === 'player'} onReopen={openPlayer} onClose={closePlayer} onClosed={stageClosed} onOpened={stageOpened}>
-          <NowPlayingMemo onClose={closePlayer} />
-        </PlayerTransition>
+          <PlayerTransitionMemo open={tab === 'player'} onReopen={openPlayer} onClose={closePlayer} onClosed={stageClosed} onOpened={stageOpened}>
+          {playerEl}
+        </PlayerTransitionMemo>
       </View>
       </DrawerPush>
       {/* My QR code: last, so it sits over the docks and the player */}
-      <QrSheetHost />
+      <QrSheetMemo />
       {/* Wrap (the year in listening): opened from the foil bar on Home, covers everything */}
-      <WrapHost />
+      <WrapMemo />
       {/* Lab-only fps meter (Log → fps hunt) */}
       {Platform.OS !== 'web' && <FpsMeter />}
     </View>
@@ -930,6 +954,11 @@ function Boot({ children }: { children: React.ReactNode }) {
       done = true;
       setReady(true);
       const shownAt = Date.now() - t0;
+      // opened without a network: say so at once, so Library shows what is on the phone (23/12)
+      setTimeout(checkNetwork, 800);
+      setTimeout(() => {
+        if (!getOffline() && downloadedCount() > 0) fillKept().catch(() => {});
+      }, 20000);
       // phiên phát nhạc: đợi giao diện vẽ xong và đứng yên rồi mới tạo
       setTimeout(() => {
         const idle: (cb: () => void) => void = (globalThis as any).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 0));

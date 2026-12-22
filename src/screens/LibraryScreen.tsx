@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GlassScroll } from '../components/glass/scrollContext';
 import { useActionSheet, type SheetAction } from '../components/ActionSheet';
 import { useOffline } from '../data/net';
-import { isDownloaded, setOnlyDownloaded, useDownloads, useOnlyDownloaded } from '../data/downloads';
+import { downloadedCount, isDownloaded, setOnlyDownloaded, useDownloads, useOnlyDownloaded } from '../data/downloads';
+import { keptHasDownloads } from '../data/keptCollections';
 import { getLikedTracks, getPlaylistTracks } from '../data/db';
 import { Alert, Image, PixelRatio, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../components/T';
@@ -66,7 +67,7 @@ import type { ProfileTab } from '../components/ProfileFeed';
 
 const H_PAD = 16;
 const NEW_ID = '__new_playlist';
-const NEW_ITEM = { id: NEW_ID, key: NEW_ID, kind: 'playlist', title: '' } as unknown as LibraryEntry & { id: string };
+const NEW_ITEM = { id: NEW_ID, key: NEW_ID, kind: 'playlist', title: '' } as unknown as Item;
 const COVER_H = 520; // chiều cao vùng ảnh bìa: phủ phần đầu trang rồi mờ dần xuống tận danh sách
 
 // Màu "#RRGGBB" thêm độ trong suốt (0..1)
@@ -87,7 +88,8 @@ const LAYOUT_ICON: Record<LibraryLayout, keyof typeof Ionicons.glyphMap> = {
 
 // 'profile': phần Profile kiểu Threads (bài đăng, đăng lại, share) thay cho danh sách thư viện
 type Filter = 'all' | 'profile' | 'playlist' | 'album' | 'artist';
-type Item = LibraryEntry & { id: string }; // Reorderable cần trường id: dùng key của mục
+type Entry = Omit<LibraryEntry, 'kind'> & { kind: LibraryEntry['kind'] | 'downloads' }; // downloads: the Downloaded tile, only here
+type Item = Entry & { id: string }; // Reorderable cần trường id: dùng key của mục
 type Sort = 'recents' | 'alpha';
 type ViewMode = 'custom' | 'az' | 'album' | 'artist';
 const VIEW_ORDER: ViewMode[] = ['custom', 'az', 'album', 'artist'];
@@ -102,7 +104,8 @@ function folderColor(id: string) {
   return FOLDER_COLORS[Math.abs(h) % FOLDER_COLORS.length];
 }
 
-function CoverBox({ item, size, radius }: { item: LibraryEntry; size: number; radius: number }) {
+export const DOWNLOADS_BG = '#1F7A5C'; // the Downloaded tile and its page, as Liked Songs has its violet
+function CoverBox({ item, size, radius }: { item: Entry; size: number; radius: number }) {
   const { theme } = useTheme();
   const r = item.kind === 'artist' ? size / 2 : radius;
   if (item.thumb) {
@@ -115,10 +118,11 @@ function CoverBox({ item, size, radius }: { item: LibraryEntry; size: number; ra
     );
   }
   const liked = item.kind === 'liked';
-  const icon: keyof typeof Ionicons.glyphMap = liked ? 'heart' : item.kind === 'album' ? 'disc' : item.kind === 'artist' ? 'person' : 'musical-notes';
+  const onPhone = item.kind === 'downloads';
+  const icon: keyof typeof Ionicons.glyphMap = liked ? 'heart' : onPhone ? 'arrow-down' : item.kind === 'album' ? 'disc' : item.kind === 'artist' ? 'person' : 'musical-notes';
   return (
-    <View style={[{ width: size, height: size, borderRadius: r, backgroundColor: liked ? '#5B3CC4' : theme.colors.surface, alignItems: 'center', justifyContent: 'center' }, popThumb(r)]}>
-      <Ionicons name={icon} size={Math.max(16, size * 0.38)} color={liked ? 'rgba(255,255,255,0.85)' : theme.colors.textSecondary} />
+    <View style={[{ width: size, height: size, borderRadius: r, backgroundColor: liked ? '#5B3CC4' : onPhone ? DOWNLOADS_BG : theme.colors.surface, alignItems: 'center', justifyContent: 'center' }, popThumb(r)]}>
+      <Ionicons name={icon} size={Math.max(16, size * 0.38)} color={liked || onPhone ? 'rgba(255,255,255,0.85)' : theme.colors.textSecondary} />
     </View>
   );
 }
@@ -174,7 +178,15 @@ export function LibraryScreen() {
   const [filter, setFilter] = useState<Filter>('playlist'); // mở Thư viện: mặc định ở mục Playlists (chip sáng)
   useEffect(() => onLibraryPlaylists(() => setFilter('playlist')), []);
   const [sort, setSort] = useState<Sort>('recents');
-  const library = useLibrary();
+  const savedLibrary = useLibrary();
+  // "Downloaded": every song on the phone, right after Liked Songs (23/12, users could not find what they had downloaded)
+  useDownloads();
+  const dlCount = downloadedCount();
+  const library = useMemo<Entry[]>(() => {
+    if (!dlCount) return savedLibrary;
+    const all: Entry = { key: 'downloads', id: 'downloads', kind: 'downloads', title: t('offline.downloaded'), subtitle: String(dlCount), addedAt: Number.MAX_SAFE_INTEGER };
+    return [savedLibrary[0], all, ...savedLibrary.slice(1)];
+  }, [savedLibrary, dlCount, t]);
   const { push } = useNav();
   const actions = useActionSheet();
   // Profile card numbers (redesign 07/12): followers / following from the server, hours this month from this phone
@@ -242,18 +254,18 @@ export function LibraryScreen() {
     const order = theme.library.order;
     const pos = new Map(order.map((id, i) => [id, i] as const));
     return library
-      .map((it, i) => ({ it: { ...it, id: it.key }, rank: pos.get(it.key) ?? i - library.length }))
+      .map((it, i) => ({ it: { ...it, id: it.key }, rank: pos.get(it.key) ?? (it.kind === 'downloads' ? (pos.get('liked') ?? -library.length) + 0.5 : i - library.length) }))
       .sort((a, b) => a.rank - b.rank)
       .map((x) => x.it);
   }, [theme.library.order, library]);
 
   const matches = (i: Item) =>
     filter === 'all' ||
-    (filter === 'playlist' ? i.kind === 'liked' || i.kind === 'local' || i.kind === 'playlist' : i.kind === filter);
+    (filter === 'playlist' ? i.kind === 'liked' || i.kind === 'downloads' || i.kind === 'local' || i.kind === 'playlist' : i.kind === filter);
 
   // Dòng phụ của từng mục: loại + số bài / người tạo
   const subtitleOf = (i: Item) => {
-    if (i.kind === 'liked' || i.kind === 'local') return `${t('kind.playlist')} • ${t('col.songs', { n: Number(i.subtitle) || 0 })}`;
+    if (i.kind === 'liked' || i.kind === 'downloads' || i.kind === 'local') return `${t('kind.playlist')} • ${t('col.songs', { n: Number(i.subtitle) || 0 })}`;
     if (i.kind === 'artist') return t('kind.artist');
     const kind = t(i.kind === 'album' ? 'kind.album' : 'kind.playlist');
     return i.subtitle && !i.subtitle.startsWith(kind) ? `${kind} • ${i.subtitle}` : i.subtitle || kind;
@@ -262,6 +274,7 @@ export function LibraryScreen() {
 
   const open = (i: Item) => {
     if (i.kind === 'liked') push({ type: 'collection', source: 'liked', kind: 'playlist', id: 'liked', title: t('home.liked') });
+    else if (i.kind === 'downloads') push({ type: 'collection', source: 'downloads', kind: 'playlist', id: 'downloads', title: i.title });
     else if (i.kind === 'local') push({ type: 'collection', source: 'local', kind: 'playlist', id: i.id.replace(/^local:/, ''), title: i.title, thumb: i.thumb });
     else if (i.kind === 'artist') push({ type: 'artist', id: i.id.replace(/^artist:/, ''), name: i.title, thumb: i.thumb });
     else push({ type: 'collection', source: 'yt', kind: i.kind, id: i.id.replace(/^(album|playlist):/, ''), title: i.title, thumb: i.thumb });
@@ -273,15 +286,16 @@ export function LibraryScreen() {
     push({ type: 'collection', source: 'local', kind: 'playlist', id, title: name });
   };
 
-  // Nút "Đã tải": chỉ giữ Bài hát đã thích / playlist của mình có ít nhất một bài đã tải
-  // (album / playlist YouTube đã lưu và nghệ sĩ không có bài nào nằm trong máy nên ẩn đi)
+  // The "Downloaded" button: only what has at least one song on the phone, saved albums and playlists too since 23/12
+  // (data/keptCollections.ts knows their songs)
   // Offline: tự chỉ hiện bài đã tải (không đổi lựa chọn đã lưu của nút "Đã tải")
   const offlineNow = useOffline();
   const onlyDl = useOnlyDownloaded() || offlineNow;
   const enter = useRotateEnter();
   useRenderProbe('Thư viện', { theme, landscape, t, profile, pad, width, height, library, push, onlyDl });
-  useDownloads(); // tải xong / xoá bài thì vẽ lại, danh sách lọc theo trạng thái mới
   const hasDownloads = (i: Item) => {
+    if (i.kind === 'downloads') return true;
+    if (i.kind === 'album' || i.kind === 'playlist') return keptHasDownloads(i.kind, i.id.replace(/^(album|playlist):/, ''));
     if (i.kind === 'liked') return getLikedTracks().some((x) => isDownloaded(x.id));
     if (i.kind === 'local') return getPlaylistTracks(i.id.replace(/^local:/, '')).some((x) => isDownloaded(x.id));
     return false;
@@ -415,7 +429,7 @@ export function LibraryScreen() {
   // every Default layout ends with the New playlist cell (07/12: the full-width button under the list didn't fit A)
   const withNewTile = !pop && !query.trim() && !onlyDl;
   const shortSubOf = (i: Item) =>
-    i.kind === 'liked' || i.kind === 'local' ? t('col.songs', { n: Number(i.subtitle) || 0 }) : i.kind === 'artist' ? t('kind.artist') : subtitleOf(i);
+    i.kind === 'liked' || i.kind === 'downloads' || i.kind === 'local' ? t('col.songs', { n: Number(i.subtitle) || 0 }) : i.kind === 'artist' ? t('kind.artist') : subtitleOf(i);
   const renderItems = () => {
     if (items.length === 0) {
       return <Text style={{ color: textSecondary, marginTop: 24 }}>{t(library.length <= 1 && filter === 'all' && !query.trim() ? 'lib.empty' : 'lib.noResults')}</Text>;

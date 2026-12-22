@@ -32,6 +32,7 @@ import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import type { Card, GenreGroup, SearchKind, SearchResults, SuggestItem, Suggestions } from '../music/ytmusic';
 import { cacheGet, cacheSet, kvGet, kvSet, useDbVersion } from '../data/db';
 import { searchUsers, UserRow } from '../data/community';
+import { checkNetwork, useBackOnline, useOffline } from '../data/net';
 
 // Lịch sử tìm kiếm: các từ khoá gần đây (mới nhất trước), hiện khi bấm vào ô tìm kiếm còn trống
 // the library's types do not match React 19 yet, so it is cast to use it as a normal component
@@ -74,6 +75,8 @@ const GENRES_TTL = 24 * 3600 * 1000;
 function useGenres() {
   const [groups, setGroups] = useState<GenreGroup[] | null>(() => cacheGet<GenreGroup[]>(GENRES_KEY)?.value ?? null);
   const [failed, setFailed] = useState(false);
+  const [again, setAgain] = useState(0);
+  useBackOnline(failed, () => setAgain((n) => n + 1));
   useEffect(() => {
     if (!musicSupported) return setFailed(true);
     const c = cacheGet<GenreGroup[]>(GENRES_KEY);
@@ -84,6 +87,7 @@ function useGenres() {
       .then((g) => {
         if (dead) return;
         setGroups(g);
+        setFailed(false);
         cacheSet(GENRES_KEY, g);
       })
       .catch((e) => {
@@ -93,7 +97,7 @@ function useGenres() {
     return () => {
       dead = true;
     };
-  }, []);
+  }, [again]);
   // Tải sẵn trang của vài thể loại đầu mỗi nhóm (chạy ngầm, từng cái một) để bấm vào là hiện ngay
   useEffect(() => {
     if (!groups) return;
@@ -108,6 +112,11 @@ function useGenres() {
 const suggestCache = new Map<string, Promise<Suggestions>>();
 const searchCache = new Map<string, Promise<SearchResults>>();
 
+const isEmpty = (r: unknown) => {
+  const x = r as Partial<SearchResults & Suggestions>;
+  return !x.top && ![x.songs, x.videos, x.albums, x.artists, x.queries, x.items].some((l) => l?.length);
+};
+
 function cached<T>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit) {
@@ -117,7 +126,8 @@ function cached<T>(cache: Map<string, Promise<T>>, key: string, load: () => Prom
     return hit;
   }
   const p = load();
-  p.catch(() => cache.delete(key)); // lỗi thì lần sau thử lại
+  // failed, or nothing in it: the next time asks again (an empty answer used to stay until the app was closed)
+  p.then((r) => isEmpty(r) && cache.delete(key), () => cache.delete(key));
   cache.set(key, p);
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
   return p;
@@ -251,12 +261,17 @@ export function SearchScreen() {
         setResultsFor(key);
       })
       .catch((e) => {
-        if (latestSearch.current === key) setError((e as { noResults?: boolean })?.noResults ? tr('search.noResultsError') : String((e as Error)?.message ?? e));
+        if (latestSearch.current === key) setError((e as { noResults?: boolean })?.noResults ? tr('search.noResultsError') : 'failed');
+        checkNetwork();
       })
       .finally(() => {
         if (latestSearch.current === key) setResultsBusy(false);
       });
   };
+
+  // The network is back: the search that failed runs again by itself
+  const offline = useOffline();
+  useBackOnline(error === 'failed', () => runSearch(query, kind, true));
 
   const runUsers = (raw: string) => {
     const q = raw.trim();
@@ -639,7 +654,15 @@ export function SearchScreen() {
     <>
           {/* ---------- Đã bấm Search: kết quả đầy đủ, lọc theo loại ---------- */}
           <View style={{ marginTop: 14, gap: 4 }}>
-            {error && <Text style={{ color: textSecondary }}>{tr('search.error', { msg: error })}</Text>}
+            {error && error !== 'failed' && <Text style={{ color: textSecondary }}>{error}</Text>}
+            {error === 'failed' && (
+              <View style={{ alignItems: 'center', gap: 14, paddingVertical: 28 }}>
+                <Text style={{ color: textSecondary, fontSize: 14.5, textAlign: 'center' }}>{tr(offline ? 'offline.section' : 'search.failed')}</Text>
+                <Tap kind="button" radius={22} onPress={() => runSearch(query, kind, true)} accessibilityLabel={tr('noti.retry')} style={{ height: 44, paddingHorizontal: 22, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.accent }}>
+                  <Text style={{ color: theme.colors.onAccent, fontSize: 14.5, fontWeight: '700' }}>{tr('noti.retry')}</Text>
+                </Tap>
+              </View>
+            )}
             {!resultsReady && !error && (
               // Khung chờ: giữ chỗ đúng hình dạng kết quả để màn hình không bị trống; nhịp sáng tối nhẹ (08/12)
               <Pulse>

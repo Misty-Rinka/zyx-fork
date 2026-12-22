@@ -387,7 +387,7 @@ export function Reorderable<T extends { id: string }>({
   const visibleRows = Math.ceil(winHeight / rowStep) + 1;
   // 13/12 (Tyson: "tap a playlist on Home, it stalls, then the page comes"; log: JS blocked 190–240 ms on every open).
   // The first window is 8 + a screenful + 24 rows, so a 49-song playlist mounted nearly all its rows before the page
-  // could start to slide. While the page slides in (settled false) only the first 7 rows are real; when the slide
+  // could start to slide. While the page slides in (settled false) only the first 5 rows are real; when the slide
   // ends a screenful is added, and the full window a moment later, so no single step is heavy
   const [stage, setStage] = useState(settled ? 2 : 0);
   useEffect(() => {
@@ -398,7 +398,7 @@ export function Reorderable<T extends { id: string }>({
   }, [settled]); // eslint-disable-line react-hooks/exhaustive-deps
   const from = windowed ? Math.max(0, chunk * WIN_CHUNK - WIN_BEFORE) : 0;
   const fullTo = Math.min(data.length, chunk * WIN_CHUNK + WIN_CHUNK + visibleRows + WIN_AFTER);
-  const to = !windowed ? data.length : stage === 0 ? Math.min(fullTo, 7) : stage === 1 ? Math.min(fullTo, visibleRows + WIN_CHUNK) : fullTo;
+  const to = !windowed ? data.length : stage === 0 ? Math.min(fullTo, 5) : stage === 1 ? Math.min(fullTo, visibleRows + WIN_CHUNK) : fullTo;
   const phFrom = windowed ? Math.max(0, from - WIN_PLACEHOLDER) : 0;
   const phTo = windowed ? Math.min(data.length, to + WIN_PLACEHOLDER) : 0;
 

@@ -333,7 +333,7 @@ function Recent({ list }: { list?: boolean }) {
   const [ver, setVer] = useState(0);
   const items = useMemo(() => getRecent(12), [ver]); // eslint-disable-line react-hooks/exhaustive-deps
   const latest = useMemo(() => getRecent(12), [dbv]);
-  const sig = (l: RecentItem[]) => l.map((r) => `${r.kind}:${r.id}`).join('|');
+  const sig = (l: RecentItem[]) => l.map((r) => `${r.kind}:${r.id}:${r.title}:${r.thumb ?? ''}`).join('|');
   // Chưa có mục nào thì hiện ngay khi có (không bắt bấm ↻ cho lần đầu)
   useEffect(() => {
     if (!items.length && latest.length) setVer((v) => v + 1);
@@ -342,8 +342,11 @@ function Recent({ list }: { list?: boolean }) {
   // 11/12 (Tyson): no ↻ button. The row stays put while you use Home (tapping an old item moves it to the top of the
   // data, the row must not jump); it refreshes itself when you come back: Home's tab shown again, or a page on top of
   // it closed. Leaving for Feed and back remounts it, which also refreshes it
+  // Nothing new in the list: nothing to draw again (it was built on every return to Home, right when the tab slides in)
+  const shownSig = useRef('');
+  shownSig.current = sig(items);
   const reload = () => {
-    setVer((v) => v + 1);
+    if (sig(getRecent(12)) !== shownSig.current) setVer((v) => v + 1);
     rowRef.current?.scrollTo({ x: 0, animated: false });
   };
   const stack = useNavStack();

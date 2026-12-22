@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { AppState, useWindowDimensions } from 'react-native';
 import { makeMutable, useFrameCallback } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { TIMER, timerTick, wakeTimers } from './jsTimers';
 import { crumb, getLogContext, justResumed, log } from '../data/applog';
 
 // Khựng ở luồng giao diện (UI thread: hiệu ứng, cuộn, kéo thả): khung hình cách nhau quá lâu thì ghi vào nhật ký.
@@ -200,6 +201,7 @@ export function JankMonitor() {
       const now = performance.now();
       jsWorst = Math.max(jsWorst, now - last - 250);
       last = now;
+      timerTick();
     }, 250);
     const flush = setInterval(() => perfFlush(), 20000);
     // Whole-screen freeze watch (08/12: Tyson's freezes — music keeps playing, the screen never moves again, and the
@@ -264,6 +266,14 @@ export function JankMonitor() {
     'worklet';
     const d = f.timeSincePreviousFrame;
     P.beat.value += 1;
+    // the JavaScript timers have not been heard of for too long: wake them (jsTimers.ts)
+    if (TIMER.tick.value !== TIMER.seen.value) {
+      TIMER.seen.value = TIMER.tick.value;
+      TIMER.seenAt.value = f.timestamp;
+    } else if (TIMER.tick.value && f.timestamp - TIMER.seenAt.value > 320 && f.timestamp - TIMER.sentAt.value > 150) {
+      TIMER.sentAt.value = f.timestamp;
+      scheduleOnRN(wakeTimers, Date.now());
+    }
     if (d != null && d < 3000) {
       P.frames.value += 1;
       if (d > P.worst.value) P.worst.value = d;

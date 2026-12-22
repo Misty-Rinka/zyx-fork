@@ -74,7 +74,8 @@ import { bumpLiquid, LiquidTabCtx, setLiquidTab } from './src/components/glass/l
 // Skia only on iOS / Android
 const GlassBackdropProvider: typeof import('./src/components/glass/backdrop').GlassBackdropProvider =
   Platform.OS === 'web' ? ({ children }: { children: React.ReactNode }) => <>{children}</> : require('./src/components/glass/backdrop').GlassBackdropProvider;
-import { scheduleOnRN } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+import { wakeTimers } from './src/components/jsTimers';
 import { AppBackground, PageBackdrop } from './src/components/AppBackground';
 import { AmbientEffect } from './src/components/AmbientLayer';
 import { musicSupported, ytmusic } from './src/music/lazy';
@@ -246,6 +247,8 @@ function TabStage({ shown, paged, render, pre }: { shown: PageTab; paged: boolea
     live: useTabPlace(shown === 'live' || keepAll, cam, W),
   };
   const slots = useRef<Record<PageTab, number>>({ home: 0, search: 0, library: 0, live: 0, settings: 0 }).current;
+  const turn = useRef(0);
+  const aim = useSharedValue(0); // the newest switch, so an older one does not start any more
   const jump = useRef(false); // this switch closed an open page: no slide (see the switch below)
   // Các tab đang hiện trên màn hình (tab đích + các tab đang mờ dần)
   const [visible, setVisible] = useState<Set<PageTab>>(() => new Set([shown]));
@@ -271,21 +274,30 @@ function TabStage({ shown, paged, render, pre }: { shown: PageTab; paged: boolea
     if (fadeInFor.current === id) return;
     fadeInFor.current = id;
     if (jump.current) {
+      aim.value = ++turn.current; // a slide still waiting to start must not run over this
       sv[id].o.value = withTiming(1, TAB_IN, (done) => {
         if (done) scheduleOnRN(settled, id);
       });
       return;
     }
     const to = slots[id];
-    // two frames later: the tab has just been put back on screen, and that work would swallow the start of the slide
-    requestAnimationFrame(() =>
+    // Two frames later: the tab has just been put back on screen, and that work would swallow the start of the slide.
+    // The two frames are counted on the UI thread: the JavaScript timers can sleep (components/jsTimers.ts), and the way
+    // back to Home then stood still for up to 0.9 s before it moved (log 23/12 05:24)
+    const token = ++turn.current;
+    scheduleOnUI(() => {
+      'worklet';
+      aim.value = token;
       requestAnimationFrame(() => {
-        if (shownRef.current !== id) return;
-        cam.value = withSpring(to, SLIDE, (done) => {
-          if (done) scheduleOnRN(settled, id);
+        requestAnimationFrame(() => {
+          if (aim.value !== token) return; // another tab was picked meanwhile
+          cam.value = withSpring(to, SLIDE, (done) => {
+            if (done) scheduleOnRN(settled, id);
+          });
+          scheduleOnRN(wakeTimers, Date.now());
         });
-      })
-    );
+      });
+    });
   };
   const shownRef = useRef(shown);
   const prev = useRef(shown);
@@ -362,7 +374,15 @@ function TabStage({ shown, paged, render, pre }: { shown: PageTab; paged: boolea
     if (keepAll && reveal.current && visible.has(shown)) {
       reveal.current = false;
       // two frames later, so putting the tab back (unfreeze, layout) does not swallow the start of the fade
-      requestAnimationFrame(() => requestAnimationFrame(() => (veil.value = withTiming(0, { duration: 240, easing: REasing.out(REasing.quad) }))));
+      scheduleOnUI(() => {
+        'worklet';
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            veil.value = withTiming(0, { duration: 240, easing: REasing.out(REasing.quad) });
+            scheduleOnRN(wakeTimers, Date.now());
+          });
+        });
+      });
     }
   }, [visible, shown]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -6,7 +6,8 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, SharedValue, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+import { wakeTimers } from '../components/jsTimers';
 import { beginMotion, endMotion } from '../components/JankMonitor';
 import { useScreenSize } from '../components/ScreenSize';
 import { PageBackdrop } from '../components/AppBackground';
@@ -72,10 +73,13 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     const veilIn = { duration: 440, easing: Easing.linear };
     // Two frames later: the page has just been built and the phone is still putting its views on screen. Starting at once
     // lost the first frames of the slide, which are its fastest, so the page seemed to jump in (Tyson 23/12, 120 Hz)
-    let raf = requestAnimationFrame(() => {
-      raf = requestAnimationFrame(() => {
+    // Counted on the UI thread: the JavaScript timers can sleep (components/jsTimers.ts)
+    beginMotion('open page');
+    scheduleOnUI(() => {
+      'worklet';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
         if (leaving.value) return;
-        beginMotion('open page');
+        scheduleOnRN(wakeTimers, Date.now());
         const end = (done?: boolean) => {
           'worklet';
           if (done) scheduleOnRN(markEntered);
@@ -87,9 +91,8 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
           if (fade) fade.value = withSpring(0, SLIDE);
           x.value = withSpring(0, SLIDE, end);
         }
-      });
+      }));
     });
-    return () => cancelAnimationFrame(raf);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Trượt ra rồi đóng trang (dùng cho cả nút back và vuốt)

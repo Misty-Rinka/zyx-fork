@@ -107,6 +107,8 @@ function migrate(saved: unknown): unknown {
   }
   // A save from before the styles existed was the glass Default: it stays that, not the new default (23/12)
   if (isPlainObject(saved) && typeof saved.style !== 'string') saved = { ...saved, style: 'glass' };
+  // The same for the player: a save that never named one was on the classic player, not on the new default
+  if (isPlainObject(saved) && !(isPlainObject(saved.player) && typeof saved.player.look === 'string')) saved = { ...saved, player: { ...(isPlainObject(saved.player) ? saved.player : {}), look: 'classic' } };
   if (!isPlainObject(saved) || !isPlainObject(saved.miniPlayer)) return saved;
   const mp = saved.miniPlayer;
   if (mp.anchor || typeof mp.position !== 'string') return saved;

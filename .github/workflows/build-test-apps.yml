@@ -78,6 +78,9 @@ jobs:
           ls -la android/app/build/outputs/apk/release/
           mv android/app/build/outputs/apk/release/app-arm64-v8a-release.apk Zyx.apk
           mv android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk Zyx-32bit.apk
+          # the Baseline Profile (plugins/withBaselineProfile.js) must really be inside the APK
+          SIZE=$(unzip -l Zyx.apk | awk '/dexopt\/baseline.prof$/ {print $1}')
+          if [ -n "$SIZE" ]; then echo "::notice title=Baseline Profile::$SIZE bytes in the APK"; else echo "::warning title=Baseline Profile::missing from the APK"; fi
       - uses: actions/upload-artifact@v5
         with:
           name: Zyx-android

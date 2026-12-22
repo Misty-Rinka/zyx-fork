@@ -19,6 +19,9 @@ const CODE = `
         attrs.preferredDisplayModeId = best.modeId
         window.attributes = attrs
       }
+      // Android 15+: with adaptive refresh on, a screen that moves with no finger on it is drawn at 60 Hz. ZYX draws its
+      // own movements (tabs, pages, the player), so the window asks to stay at the mode picked above
+      if (android.os.Build.VERSION.SDK_INT >= 35) window.setFrameRatePowerSavingsBalanced(false)
     } catch (e: Throwable) {}
 `;
 

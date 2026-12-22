@@ -86,6 +86,6 @@ export interface Theme {
     style: { background: string; rectRadius: number };
   };
   library: { layout: LibraryLayout; order: string[]; dirA: boolean /* moved to the big-cover grid once (07/12) */ };
-  player: { lyricLook: LyricLook; look?: PlayerLook; haloBg?: HaloBg };
+  player: { lyricLook: LyricLook; look?: PlayerLook; before?: PlayerLook; haloBg?: HaloBg }; // before: the look in use when Cartoon was put on, given back when it is taken off
   home: { sections: HomeSection[]; hidden: HomeSection[]; trendingRange: TrendingRange; trendingRegion: TrendingRegion };
 }

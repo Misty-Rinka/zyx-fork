@@ -35,7 +35,7 @@ export const defaultTheme: Theme = {
   },
   // look phải có sẵn ở đây: merge() chỉ giữ các trường có trong theme mặc định, thiếu là kiểu player đã chọn bị mất mỗi lần mở app
   // 23/12 (Tyson): new installs open songs in the Frame player (Lab; where it is not offered yet the classic one shows)
-  player: { lyricLook: 'glow', look: 'frame' },
+  player: { lyricLook: 'glow', look: 'frame', before: 'frame' },
   library: { layout: 'covers2', order: [], dirA: true }, // direction A (07/12): big covers by default
   home: {
     sections: ['myPlaylists', 'recent', 'moments', 'trending', 'topArtists', 'recommended', 'playlistPicks'],

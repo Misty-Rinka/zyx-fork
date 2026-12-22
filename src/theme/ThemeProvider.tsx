@@ -19,7 +19,7 @@ import { Edge, HomeSection, LibraryLayout, MiniAnchor, Position, TabId, Theme, T
 import { deviceCountry, deviceTrendingRegion } from './deviceRegion';
 import { useCountry } from '../data/country';
 import { rebaseAppFile } from '../data/files';
-import type { TrendingRegion } from './types';
+import type { PlayerLook, TrendingRegion } from './types';
 
 const STORAGE_KEY = 'zyx:theme';
 
@@ -122,6 +122,19 @@ function migrate(saved: unknown): unknown {
   return anchor ? { ...saved, miniPlayer: { ...mp, anchor } } : saved;
 }
 
+const LOOKS: readonly PlayerLook[] = ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame'];
+const isLook = (v: unknown): v is PlayerLook => LOOKS.includes(v as PlayerLook);
+
+// Cartoon is the Christmas style: putting it on opens the songs in the fireplace room (Lab, upright). Taking it off gives
+// back the player used before it; it used to leave the fireplace on in every style (log 23/12 04:01). A player picked by
+// hand while Cartoon is on stays.
+function playerFor(t: Theme, style: Theme['style']): Theme['player'] {
+  const p = t.player;
+  if (style === 'cartoon' && t.style !== 'cartoon') return { ...p, before: p.look ?? 'classic', look: 'fireplace' };
+  if (style !== 'cartoon' && t.style === 'cartoon' && p.look === 'fireplace') return { ...p, look: p.before ?? 'frame' };
+  return p;
+}
+
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
@@ -220,7 +233,8 @@ function sanitize(t: Theme): Theme {
     },
     player: {
       lyricLook: (['glow', 'karaoke', 'bounce', 'space'] as const).includes(t.player.lyricLook) ? t.player.lyricLook : 'glow',
-      look: t.player.look === 'vinyl' || t.player.look === 'halo' || t.player.look === 'beach' || t.player.look === 'fireplace' || t.player.look === 'frame' ? t.player.look : 'classic',
+      look: isLook(t.player.look) ? t.player.look : 'classic',
+      before: isLook(t.player.before) ? t.player.before : 'frame',
       haloBg: (['album', 'dot', 'material', 'pop', 'black', 'white'] as const).includes(t.player.haloBg as never) ? t.player.haloBg : 'album',
     },
     library: {
@@ -467,8 +481,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       },
       setStyle: (style) => {
         appLog('ui', `style → ${style}`);
-        // Cartoon is the Christmas style: switching to it opens the songs in the fireplace room (Lab, upright)
-        setThemeState((t) => derive({ ...t, style, player: style === 'cartoon' && t.style !== 'cartoon' ? { ...t.player, look: 'fireplace' } : t.player }));
+        setThemeState((t) => derive({ ...t, style, player: playerFor(t, style) }));
       },
       setAmbient: (preset, on) =>
         setThemeState((t) => ({ ...t, effects: { ...t.effects, ambient: { ...t.effects.ambient, [preset]: on } } })),

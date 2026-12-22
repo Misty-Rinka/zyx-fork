@@ -1,6 +1,7 @@
 import { useTheme } from '../theme/ThemeProvider';
 import { Platform } from 'react-native';
-import { EASE_SHEET as SHEET } from '../theme/motion';
+import { SPRING_SETTLE } from '../theme/motion';
+import { popMode } from '../theme/pop';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -12,8 +13,8 @@ import { PageBackdrop } from '../components/AppBackground';
 import { log } from '../data/applog';
 
 const EDGE = 28; // ngón tay đặt cách cạnh trái bao nhiêu px thì tính là vuốt để quay lại
-const ENTER_MS = 350;
-const LEAVE_MS = 240;
+const SHEET_R = 34; // corners of the screen that moves aside, the same as when the account panel pushes Home (AccountDrawer)
+const SLIDE = { ...SPRING_SETTLE, overshootClamping: true }; // and the same spring
 
 // Cho nút "quay lại" trong trang dùng chung hiệu ứng trượt ra
 // Ghi vào nhật ký (mục Vuốt) để dò lỗi lúc vuốt quay lại
@@ -36,7 +37,9 @@ export const useEntered = () => useContext(EnteredContext);
 //  - đặt ngón tay sát cạnh trái rồi vuốt sang phải: trang đi theo ngón tay, thả quá 1/3 màn hình (hoặc vuốt nhanh) thì quay lại
 //  - 23/12 (Tyson): the page is not laid over the screen below any more. Both lie side by side on one sheet: the new page
 //    comes in from the right while the screen it was opened from leaves to the left at the same speed. Nothing overlaps, so
-//    there is no background copy, no shadow and no fade to draw during the move (what the next lines describe is history)
+//    there is no background copy and no shadow to draw during the move (what the next lines describe is history).
+//    It moves like Home does when the account panel opens: same spring, rounded right corners, a little darker; only the
+//    dock and mini player stay where they are
 //  - trong lúc trượt: trang có nền đặc + bóng mềm ở mép trái (giống thẻ trượt của iOS), đứng yên thì nền tan đi
 //    để nền chung và hiệu ứng tuyết / lá / cá vẫn chạy phía sau
 //  - `fade` (từ App) là độ hiện của lớp ngay bên dưới (tab, hoặc trang trước): trang mở ra thì lớp dưới mờ đi,
@@ -66,18 +69,24 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     // veiled (Glass for all on iOS): a fade in two halves (screen underneath out, this page in), at an even pace so
     // both halves can be seen, and started a moment late so building the page does not swallow the first half
     // (recording 20/12 00:46: with the sheet curve the change read as a cut)
-    const enter = veiled ? { duration: 440, easing: Easing.linear } : { duration: ENTER_MS, easing: SHEET };
-    const wait = veiled ? 60 : 0;
+    const veilIn = { duration: 440, easing: Easing.linear };
     // Two frames later: the page has just been built and the phone is still putting its views on screen. Starting at once
     // lost the first frames of the slide, which are its fastest, so the page seemed to jump in (Tyson 23/12, 120 Hz)
     let raf = requestAnimationFrame(() => {
       raf = requestAnimationFrame(() => {
         if (leaving.value) return;
         beginMotion('open page');
-        if (fade) fade.value = withDelay(wait, withTiming(0, enter));
-        x.value = withDelay(wait, withTiming(0, enter, (done) => {
+        const end = (done?: boolean) => {
+          'worklet';
           if (done) scheduleOnRN(markEntered);
-        }));
+        };
+        if (veiled) {
+          if (fade) fade.value = withDelay(60, withTiming(0, veilIn));
+          x.value = withDelay(60, withTiming(0, veilIn, end));
+        } else {
+          if (fade) fade.value = withSpring(0, SLIDE);
+          x.value = withSpring(0, SLIDE, end);
+        }
       });
     });
     return () => cancelAnimationFrame(raf);
@@ -97,8 +106,11 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
       const cfg = { duration: 320, dampingRatio: 1, velocity, overshootClamping: true };
       if (fade) fade.value = withSpring(1, { ...cfg, velocity: velocity / Math.max(1, w.value) });
       x.value = withSpring(w.value, cfg, finish);
+    } else if (!veiled) {
+      if (fade) fade.value = withSpring(1, SLIDE);
+      x.value = withSpring(w.value, SLIDE, finish);
     } else {
-      const out = veiled ? { duration: 400, easing: Easing.linear } : { duration: LEAVE_MS, easing: SHEET };
+      const out = { duration: 400, easing: Easing.linear };
       if (fade) fade.value = withTiming(1, out);
       x.value = withTiming(w.value, out, finish);
     }
@@ -187,11 +199,26 @@ export function FadeLayer({ value, style, pointerEvents, children }: {
   const s = useAnimatedStyle(() => ({
     opacity: veiled || value.value > 0.001 ? 1 : 0, // fully away: nothing to draw, and a screen reader skips it
     transform: [{ translateX: veiled ? 0 : -(1 - value.value) * width }],
+    borderTopRightRadius: veiled ? 0 : Math.min(1, ((1 - value.value) * width) / 40) * SHEET_R,
+    borderBottomRightRadius: veiled ? 0 : Math.min(1, ((1 - value.value) * width) / 40) * SHEET_R,
   }));
+  const dark = theme.colors.glassTint === 'dark';
+  const dim = useAnimatedStyle(() => ({ opacity: Math.min(1, (1 - value.value) * 3) }));
   const veil = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.max(0, (value.value - 0.5) * 2)) }));
   return (
-    <Animated.View pointerEvents={pointerEvents} style={[style, s]}>
+    <Animated.View pointerEvents={pointerEvents} style={[style, !veiled && styles.sheet, s]}>
       {children}
+      {!veiled && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: dark ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.12)' },
+            theme.style === 'pop' && { borderRightWidth: popMode.line, borderColor: popMode.ink, borderTopRightRadius: SHEET_R, borderBottomRightRadius: SHEET_R },
+            dim,
+          ]}
+        />
+      )}
       {veiled && (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, veil]}>
           <PageBackdrop />
@@ -201,3 +228,4 @@ export function FadeLayer({ value, style, pointerEvents, children }: {
   );
 }
 
+const styles = StyleSheet.create({ sheet: { overflow: 'hidden', borderCurve: 'continuous' } });

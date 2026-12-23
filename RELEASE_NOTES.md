@@ -8,7 +8,7 @@ This version is a new install: it changes native parts, so v1.4.0 cannot update 
 - **Audio mode is a tape deck.** Any speed from 0.5x to 2x, a Reverb you can make deeper, Concert hall, Underwater, 8D, an equalizer with six or ten bands, crossfade up to 6 seconds, and the sleep timer.
 - **Wrap.** Your year in listening as a flight, opened from the bar on Home in December and January.
 - **Queue history.** The last 50 songs you heard. Previous goes back to the song you really heard, with shuffle too.
-- **Import from SoundCloud** with a public playlist or album link.
+- **Import from ZYX and SoundCloud.** Paste the link of a playlist a friend shared from ZYX to get your own copy, or a public SoundCloud playlist or album.
 - **Appearance as a shelf.** Swipe through large previews of every theme.
 - **Edit Home** is Home in miniature: drag the sections into the order you want.
 - **A Haptics switch** in Settings, Playback, and one that pauses your listening history.

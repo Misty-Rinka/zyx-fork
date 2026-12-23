@@ -44,3 +44,19 @@ export function pageForLink(url: string): Page | null {
     return { type: 'collection', source: 'yt', kind: parts[1], id: parts[2], title: '' };
   return null;
 }
+
+// A ZYX playlist or album link anywhere in a pasted text (the Share message is the title, then the link), for Import.
+// Profile links have no songs: null
+export type ZyxList = { source: 'shared'; id: string } | { source: 'yt'; kind: 'playlist' | 'album'; id: string };
+export function zyxListIn(text: string): ZyxList | null {
+  for (const m of text.matchAll(/zyx:\/\/[^\s"'<>]+/gi)) {
+    let page: Page | null = null;
+    try {
+      page = pageForLink(m[0].replace(/[.,;:!)\]]+$/, ''));
+    } catch {} // a broken %-code in the link
+    if (page?.type !== 'collection') continue;
+    if (page.source === 'shared' && /^[0-9a-f-]{36}$/i.test(page.id)) return { source: 'shared', id: page.id };
+    if (page.source === 'yt' && (page.kind === 'playlist' || page.kind === 'album')) return { source: 'yt', kind: page.kind, id: page.id };
+  }
+  return null;
+}

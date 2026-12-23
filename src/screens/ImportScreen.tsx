@@ -1,6 +1,7 @@
 // Import from Spotify (28/11) or SoundCloud (16/12): paste a public playlist / album link, ZYX looks up every song in
 // its own catalogue and builds a new playlist in the same order. Songs it can't find are listed so the user can look
-// for them by hand. A YouTube Music link is copied as it is (its songs are ZYX's own catalogue).
+// for them by hand. A YouTube Music link is copied as it is (its songs are ZYX's own catalogue), and so is a link
+// shared from ZYX (23/12): someone's public playlist, or a YouTube Music playlist / album.
 // Opened from the + button on the profile (Library) and from Settings
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, ScrollView, View } from 'react-native';
@@ -12,7 +13,9 @@ import { useT } from '../i18n';
 import { useNav } from '../nav/Nav';
 import { Chevron, Group, GROUP_COLORS, PageHeader, Row } from '../components/SettingsUI';
 import { log } from '../data/applog';
-import { addToPlaylist, createPlaylist, setPlaylistDescription } from '../data/db';
+import { fetchSharedPlaylist } from '../data/community';
+import { addToPlaylist, createPlaylist, setPlaylistCover, setPlaylistDescription } from '../data/db';
+import { zyxListIn } from '../data/shareLink';
 import { fetchSpotifyList, matchAll, type SpotifyList, type SpotifyTrack } from '../music/spotifyImport';
 import { fetchSoundCloudList, isSoundCloudLink, matchUpload } from '../music/soundcloudImport';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
@@ -62,9 +65,14 @@ export function ImportScreen() {
 
   const start = async () => {
     if (busy || !link.trim()) return;
+    const zyx = zyxListIn(link); // first: the title in front of the link may name another service
+    if (zyx?.source === 'shared') {
+      setStep({ s: 'reading' });
+      return importShared(zyx.id);
+    }
     if (!musicSupported) return setStep({ s: 'error', msg: t('import.unsupported') });
     setStep({ s: 'reading' });
-    const yt = parseYouTubeList(link);
+    const yt = zyx ?? parseYouTubeList(link);
     if (yt) return importYouTube(yt);
     const sc = isSoundCloudLink(link);
     const src = sc ? 'soundcloud' : 'spotify';
@@ -121,6 +129,30 @@ export function ImportScreen() {
     // The result screen is shared with Spotify: a list without tracks to match, nothing missing
     const list: SpotifyList = { kind: ref.kind, id: ref.id, name, cover: col.thumb, tracks: [], total: col.songs.length };
     setStep({ s: 'done', list, playlistId: id, added: col.songs.length, repeats: [], missing: [] });
+  };
+
+  // Someone's public ZYX playlist: the server holds its songs, so they are copied in order with the name, the
+  // description and the cover. A copy of its own: later changes by the owner do not reach it
+  const importShared = async (id: string) => {
+    const t0 = Date.now();
+    let p: Awaited<ReturnType<typeof fetchSharedPlaylist>> = null;
+    try {
+      p = await fetchSharedPlaylist(id);
+    } catch (e) {
+      log('error', `zyx import: ${String((e as Error)?.message ?? e)} · src/screens/ImportScreen.tsx`);
+      if (!gone.current) setStep({ s: 'error', msg: t('import.zyxServer') });
+      return;
+    }
+    if (gone.current) return;
+    if (!p) return setStep({ s: 'error', msg: t('import.zyxGone') });
+    const songs = (p.tracks ?? []).filter((s) => s && typeof s.id === 'string' && typeof s.title === 'string');
+    if (!songs.length) return setStep({ s: 'error', msg: t('import.empty') });
+    const local = createPlaylist(p.title);
+    setPlaylistDescription(local, p.description || t('import.descZYX'));
+    if (p.cover?.startsWith('http') && p.cover !== songs[0].thumb) setPlaylistCover(local, p.cover);
+    songs.forEach((s) => addToPlaylist(local, s));
+    log('music', `zyx import: added ${songs.length} songs in ${Math.round((Date.now() - t0) / 1000)}s · src/screens/ImportScreen.tsx`);
+    setStep({ s: 'done', list: { kind: 'playlist', id, name: p.title, cover: p.cover, tracks: [], total: songs.length }, playlistId: local, added: songs.length, repeats: [], missing: [] });
   };
 
   const openPlaylist = () => step.s === 'done' && push({ type: 'collection', source: 'local', kind: 'playlist', id: step.playlistId, title: step.list.name });

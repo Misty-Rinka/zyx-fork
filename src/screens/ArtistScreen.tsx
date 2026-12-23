@@ -182,12 +182,13 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
                 radius={23}
                 haptic="light"
                 onPress={toggleFollow}
-                style={[styles.pillBtn, !onPhoto && styles.pillFit, isPop ? { backgroundColor: '#FFFFFF', borderWidth: 2.5, borderColor: ink } : !onPhoto ? { backgroundColor: following ? theme.colors.border : 'transparent', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border } : { overflow: 'hidden' }, matFollow]}
+                style={[styles.pillBtn, !onPhoto && styles.pillFit, !onPhoto && { flex: 1.35, paddingHorizontal: 8 }, isPop ? { backgroundColor: '#FFFFFF', borderWidth: 2.5, borderColor: ink } : !onPhoto ? { backgroundColor: following ? theme.colors.border : 'transparent', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border } : { overflow: 'hidden' }, matFollow]}
               >
                 {/* 11/12 (Tyson): on the photo Follow is a dark frost (a lighter wash once followed) */}
                 {!isPop && onPhoto && <FrostFill radius={23} dark wash={following ? 0.08 : 0.2} />}
-                {following && <Ionicons name="checkmark" size={16} color={isPop ? ink : (onPhoto ? '#FFFFFF' : text)} />}
-                <Text style={{ color: isPop ? ink : matFollow && !following ? theme.colors.onAccent : (onPhoto ? '#FFFFFF' : text), fontWeight: '600', fontSize: 15 }}>{t(following ? 'artist.following' : 'artist.follow')}</Text>
+                {following && onPhoto && <Ionicons name="checkmark" size={16} color={isPop ? ink : '#FFFFFF'} />}
+                {/* sideways the column is narrow: no tick (the grey fill says it), and the word may shrink a little */}
+                <Text numberOfLines={1} adjustsFontSizeToFit={!onPhoto} minimumFontScale={0.75} style={{ flexShrink: 1, color: isPop ? ink : matFollow && !following ? theme.colors.onAccent : (onPhoto ? '#FFFFFF' : text), fontWeight: '600', fontSize: 15 }}>{t(following ? 'artist.following' : 'artist.follow')}</Text>
               </Tap>
               <Tap kind="button" radius={23} shadow="fill" haptic="select" onPress={() => playAll(true)} disabled={!songs.length} accessibilityLabel={t('artist.shuffle')} style={styles.roundBtn}>
                 {(p) => (

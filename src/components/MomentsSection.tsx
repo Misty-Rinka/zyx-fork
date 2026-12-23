@@ -8,6 +8,7 @@ import { EdgeFade } from './kit/EdgeFade';
 import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './T';
 import { LinearGradient } from 'expo-linear-gradient';
+import { mono } from '../theme/skin';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useT, type StringKey } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
@@ -138,7 +139,7 @@ export function MomentsSection({ Title }: { Title: React.ComponentType<{ title: 
           : cards.map((c, i) => (
               <Animated.View key={c.id} entering={FadeIn.duration(220)}>
               <Tap kind="card" radius={20} onPress={() => open(c)} accessibilityLabel={c.title} style={[styles.card, landscape && styles.land]}>
-                <LinearGradient colors={GRADS[i % GRADS.length]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+                <LinearGradient colors={[mono(GRADS[i % GRADS.length][0]), mono(GRADS[i % GRADS.length][1])]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
                 <SmartImage url={c.thumb!} size={300} style={StyleSheet.absoluteFill} />
                 <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.15)', 'rgba(0,0,0,0.78)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
                 <View style={{ flex: 1 }} />

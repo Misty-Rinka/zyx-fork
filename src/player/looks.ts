@@ -16,7 +16,7 @@ export const LOOK_NAME = {
   minimal: 'settings.playerMinimal',
 } as const;
 // Looks with a sideways layout of their own. With any other one the player keeps the phone upright
-const SIDEWAYS: readonly PlayerLook[] = ['classic', 'vinyl', 'frame'];
+const SIDEWAYS: readonly PlayerLook[] = ['classic', 'vinyl', 'frame', 'minimal'];
 export const turns = (look: PlayerLook) => SIDEWAYS.includes(look);
 // the look that is really shown: a saved one this app does not offer counts as classic
 export const lookOf = (look: PlayerLook | undefined): PlayerLook => (look && PLAYER_LOOKS.includes(look) ? look : 'classic');

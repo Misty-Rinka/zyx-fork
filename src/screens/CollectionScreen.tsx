@@ -716,7 +716,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
               )}
             </Tap>
           </View>
-          <View style={{ alignSelf: 'center', width: art, height: art, borderRadius: 16, borderCurve: 'continuous', overflow: 'hidden', marginTop: -8, backgroundColor: surface }}>
+          <View style={{ alignSelf: 'center', width: art, height: art, borderRadius: 16, borderCurve: 'continuous', overflow: 'hidden', marginTop: art > leftW - 32 - 84 - 12 ? 6 : -8 /* a wide cover would touch the two buttons */, backgroundColor: surface }}>
             {info.thumb ? (
               <SmartImage url={info.thumb} size={Math.round(art * PixelRatio.get())} style={StyleSheet.absoluteFill} />
             ) : tint ? (

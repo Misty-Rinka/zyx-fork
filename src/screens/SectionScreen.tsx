@@ -201,7 +201,7 @@ export function SectionScreen({ page }: { page: SectionPage }) {
       )}
 
       {/* top bar over a fade of the page colour, so the list scrolls away under it */}
-      <LinearGradient pointerEvents="none" colors={[bg, bg + (isPop ? 'EE' : 'CC'), bg + '00']} locations={[0, 0.6, 1]} style={[styles.topFade, { height: topH + 40 }, landscape && { left: -safe.left, right: -(safe.right + landDockStrip(theme.dock.mode) + theme.dock.style.margin * 2) }]} />
+      <LinearGradient pointerEvents="none" colors={[bg, bg + (isPop ? 'EE' : 'CC'), bg + '00']} locations={[0, 0.6, 1]} style={[styles.topFade, { height: topH + (landscape ? 10 : 40) }, landscape && { left: -safe.left, right: -(safe.right + landDockStrip(theme.dock.mode) + theme.dock.style.margin * 2) }]} />
       <View style={[styles.topBar, { top: insets.top + 8 }]}>
         <RoundGlass onPress={goBack} label={t('common.back')}>
           <Ionicons name="chevron-back" size={20} color={text} />

@@ -82,7 +82,9 @@ function Sheet({ visible, onClose, inModal }: SheetProps) {
   //  y = 0 → mở hết, y = HALF → mở một nửa, y = CLOSED → đóng (nằm dưới đáy)
   const sheetH = Math.max(0, box.height - insets.top - 12);
   const CLOSED = sheetH + 40;
-  const HALF = Math.max(0, sheetH - Math.round(box.height * 0.5));
+  // sideways half a screen is one song: the sheet opens to its full height there
+  const LYING = box.width > box.height;
+  const HALF = LYING ? 0 : Math.max(0, sheetH - Math.round(box.height * 0.5));
 
   const y = useSharedValue(100000);
   const half = useSharedValue(HALF);
@@ -135,8 +137,8 @@ function Sheet({ visible, onClose, inModal }: SheetProps) {
   useEffect(() => {
     if (!sheetH) return;
     if (visible) {
-      isFull.value = false;
-      setFull(false);
+      isFull.value = LYING;
+      setFull(LYING);
       setGlass(true);
       y.value = CLOSED;
       y.value = withSpring(HALF, SPRING);

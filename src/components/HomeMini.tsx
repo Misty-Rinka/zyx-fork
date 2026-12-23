@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
+import { mono } from '../theme/skin';
 import { Ionicons } from '@expo/vector-icons';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -81,7 +82,7 @@ const Mini = React.memo(function Mini({ s, covers, block, bar, text }: { s: Home
             ['#3D3B8E', '#14123A'],
           ] as const
         ).map((g, i) => (
-          <LinearGradient key={i} colors={g} style={{ flex: 1, height: 46, borderRadius: 8, padding: 9, gap: 6 }}>
+          <LinearGradient key={i} colors={[mono(g[0]), mono(g[1])]} style={{ flex: 1, height: 46, borderRadius: 8, padding: 9, gap: 6 }}>
             {line(i ? 36 : 44, '#FFFFFF')}
             {line(i ? 48 : 28, 'rgba(255,255,255,0.6)')}
           </LinearGradient>

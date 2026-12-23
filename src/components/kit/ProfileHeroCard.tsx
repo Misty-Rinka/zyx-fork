@@ -14,7 +14,7 @@ import { CardFrameOverlay } from '../CardFrame';
 import { CARD_FRAMES, hasCardFrame, isPremiumFrame, LAYERED_CARDS, type FrameId } from '../../data/frames';
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Image } from './Img';
+import { Grey, Image } from './Img';
 import { Text } from '../T';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import Svg, { Path } from 'react-native-svg';
@@ -109,6 +109,7 @@ export function ProfileHeroCard({
         const face = (
           <View style={[StyleSheet.absoluteFill, { borderRadius: pop ? 29.5 : RO, overflow: 'hidden', backgroundColor: wall }]}>
             {!!cover && <Image source={{ uri: cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
+            <Grey />
             <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.18)', 'rgba(0,0,0,0.62)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
           </View>
         );

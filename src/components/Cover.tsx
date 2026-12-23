@@ -3,7 +3,7 @@ import { mono } from '../theme/skin';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import type { Track } from '../data/mock';
-import { GreyBox, greyOn } from './kit/Img';
+import { Grey, GreyBox, greyOn } from './kit/Img';
 import { localCover } from '../data/downloads';
 
 // Ảnh video YouTube: i.ytimg.com/vi/<id>/<tên>.jpg (default, mqdefault, hqdefault, sddefault...)
@@ -70,7 +70,10 @@ export function Cover({ track, size, style, children }: { track: Track; size?: n
         size ? (
           <SmartImage url={track.thumb} size={size} style={{ width: '100%', height: '100%' }} />
         ) : (
-          <Image source={{ uri: track.thumb }} contentFit="cover" cachePolicy="memory-disk" style={{ width: '100%', height: '100%' }} />
+          <>
+            <Image source={{ uri: track.thumb }} contentFit="cover" cachePolicy="memory-disk" style={{ width: '100%', height: '100%' }} />
+            <Grey />
+          </>
         )
       ) : (
         children

@@ -11,6 +11,7 @@ This version is a new install: it changes native parts, so v1.4.0 cannot update 
 - **Import from ZYX and SoundCloud.** Paste the link of a playlist a friend shared from ZYX to get your own copy, or a public SoundCloud playlist or album.
 - **Appearance as a shelf.** Swipe through large previews of every theme.
 - **Edit Home** is Home in miniature: drag the sections into the order you want.
+- **Everything in one list.** In Library, tap the lit button again to see playlists, albums and artists together.
 - **A Haptics switch** in Settings, Playback, and one that pauses your listening history.
 
 ### Better
@@ -21,6 +22,8 @@ This version is a new install: it changes native parts, so v1.4.0 cannot update 
 
 ### Fixed
 - Downloaded playlists, albums and covers show with no network.
+- Library remembers what you were looking at (playlists, albums, artists) and its order after a restart.
+- The three dots beside a song are easier to hit, and the Vinyl, Frame and Fireplace players have them too.
 - Search gives up on a slow answer and tries again instead of showing nothing.
 - A new song no longer starts at the previous song's position, and the queue is no longer skipped through when YouTube refuses song after song.
 - Albums that came up empty open, and songs played from an album show their artist.

@@ -46,6 +46,7 @@ import { deleteAppFile, pickSquareImage } from '../data/images';
 import { openComposer } from '../components/PostComposer';
 import { currentAccount } from '../data/auth';
 import { fetchSharedPlaylist } from '../data/community';
+import { RowDots } from '../components/MoreDots';
 import { linkForMyPlaylist, sharedLink, ytLink } from '../data/shareLink';
 import { popMode, popRow, popThumb, POP_ACCENTS } from '../theme/pop';
 
@@ -901,9 +902,7 @@ const SongRow = React.memo(function SongRow({
           <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={22} color={isLiked ? colors.accentText : colors.textSecondary} />
         </Tap>
       )}
-      <Tap kind="button" radius={16} onPress={() => handlers.current.menu(item)} hitSlop={12} style={styles.more}>
-        <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
-      </Tap>
+      <RowDots width={32} color={colors.textSecondary} onPress={() => handlers.current.menu(item)} />
     </Tap>
   );
 });
@@ -929,7 +928,6 @@ const styles = StyleSheet.create({
   playBtn: { flex: 1, maxWidth: 180, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 26 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   thumb: { width: 48, height: 48, borderRadius: 10 },
-  more: { width: 32, alignItems: 'flex-end' },
   heart: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
   popSide: { width: 46, borderCurve: 'circular', alignItems: 'center', justifyContent: 'center' },
   dlDot: { width: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },

@@ -20,6 +20,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { hapticSnap, hapticTick } from '../components/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../components/T';
+import { PlayerDots } from '../components/MoreDots';
 import { Tap } from '../components/Tap';
 import { SmartImage } from '../components/Cover';
 import { QueueSheet } from '../components/QueueSheet';
@@ -620,6 +621,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       <Tap kind="button" radius={14} haptic="light" onPress={onClose} accessibilityLabel={t('common.close')} style={[at(22, 50, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }]}>
         <Ionicons name="chevron-down" size={22 * k} color="#FFFFFF" />
       </Tap>
+      <PlayerDots track={track} glyph={21 * k} style={[at(328, 50, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)' }]} />
       </Animated.View>
       <Door door={door} swing={swing} W={W} H={H} />
       <QueueSheet visible={queueOpen} onClose={() => setQueueOpen(false)} />

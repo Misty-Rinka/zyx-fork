@@ -22,6 +22,7 @@ import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../components/T';
+import { DOTS, PlayerDots } from '../components/MoreDots';
 import { Tap } from '../components/Tap';
 import { SmartImage } from '../components/Cover';
 import { LyricsView } from '../components/LyricsView';
@@ -407,10 +408,13 @@ export function FrameNowPlaying({
       <CloseZone>
         <View collapsable={false} style={[styles.head, land ? { left: wordsLeft, right: wordsRight - 8, top: headTop } : { top: headTop }]}>
           {land ? null : arrow}
-          <Animated.View pointerEvents="none" style={[{ flex: 1 }, early]}>
+          <Animated.View pointerEvents="none" style={[{ flex: 1, paddingLeft: land ? 0 : DOTS }, early]}>
             {land ? null : <Text numberOfLines={1} style={styles.artist}>{artist}</Text>}
           </Animated.View>
           {land ? arrow : null}
+          <Animated.View pointerEvents={full ? 'none' : 'auto'} accessibilityElementsHidden={full} style={early}>
+            <PlayerDots track={track} glyph={24} />
+          </Animated.View>
           <Tap kind="button" radius={22} haptic="light" onPress={() => !idle && toggleLike(track.id)} accessibilityLabel="Like" accessibilityState={{ selected: isLiked }} style={styles.corner}>
             <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={26} color={isLiked ? scene.accent : '#FFFFFF'} />
           </Tap>

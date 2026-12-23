@@ -34,6 +34,7 @@ import { StretchyBg, useStretchScroll } from '../components/Stretchy';
 import { useActionSheet } from '../components/ActionSheet';
 import { openComposer } from '../components/PostComposer';
 import { squareRadius } from '../components/Glass';
+import { RowDots } from '../components/MoreDots';
 import { Tap } from '../components/Tap';
 
 const PAD = 16;
@@ -241,9 +242,7 @@ mine.top && (
                 <Text numberOfLines={1} style={{ color: s.id === track.id ? accentText : text, fontSize: 15, fontWeight: '500' }}>{s.title}</Text>
                 <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12, marginTop: 1 }}>{s.album || s.artist}</Text>
               </View>
-              <Tap kind="button" radius={12} onPress={() => songMenu(s)} hitSlop={10}>
-                <Ionicons name="ellipsis-horizontal" size={20} color={textSecondary} />
-              </Tap>
+              <RowDots width={20} color={textSecondary} onPress={() => songMenu(s)} />
             </Tap>
           ))}
           </View>

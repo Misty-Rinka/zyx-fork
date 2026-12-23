@@ -14,6 +14,7 @@
 // xoay máy thì đĩa trượt vào từ trái, nửa phải trượt vào từ phải
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Image as RNImage, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
+import { PlayerDots } from '../components/MoreDots';
 import { Text } from '../components/T';
 import Animated, {
   cancelAnimation, Easing, makeMutable, withDelay, interpolate, interpolateColor, useAnimatedProps, useAnimatedReaction, useFrameCallback, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming, type SharedValue,
@@ -668,6 +669,9 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
         </Pressable>
       </View>
 
+      {/* the song's menu (24/12, asked for on Discord) */}
+      <PlayerDots track={p.track} color={TEXT} style={{ position: 'absolute', right: 12 + insets.right, top: insets.top + 6, borderRadius: 15, backgroundColor: 'rgba(8,8,14,0.34)' }} />
+
       {/* cột trái: thích · lời · hàng chờ · hiệu ứng */}
       <View style={[styles.icons, { left: 12 + insets.left, top: iconsTop }]}>{p.icons}</View>
 
@@ -754,7 +758,10 @@ function LandPanel({
             <Text numberOfLines={1} style={[styles.title, { fontSize: 20 }]}>{p.title}</Text>
           </Animated.View>
         </View>
-        <View style={{ flexDirection: 'row' }}>{p.icons}</View>
+        <View style={{ flexDirection: 'row' }}>
+          {p.icons}
+          <PlayerDots track={p.track} color={TEXT} />
+        </View>
       </View>
       <View style={{ flex: 1, marginTop: 4 }} pointerEvents="box-none">
         {lyricsLive && (

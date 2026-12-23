@@ -58,7 +58,7 @@ import { CenterMenu } from '../components/CenterMenu';
 import { getMyFollowingCount, useShowListening } from '../data/presence';
 import { getMyFollowers } from '../data/community';
 import { userLink } from '../data/shareLink';
-import { getHoursThisMonth, useDbVersion } from '../data/db';
+import { getHoursThisMonth, kvGet, kvSet, useDbVersion } from '../data/db';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { Share } from 'react-native';
 import { SegmentSwitch } from '../components/kit/LibrarySwitch';
@@ -149,6 +149,13 @@ function AddHero({ look, thumbs }: { look: PopLook; thumbs: string[] }) {
   );
 }
 
+const VIEW_KEY = 'zyx.libraryView';
+function savedView(): { filter: Exclude<Filter, 'profile'>; sort: Sort } {
+  const v = kvGet<{ filter?: string; sort?: string }>(VIEW_KEY);
+  const f = v?.filter;
+  return { filter: f === 'all' || f === 'album' || f === 'artist' ? f : 'playlist', sort: v?.sort === 'alpha' ? 'alpha' : 'recents' };
+}
+
 export function LibraryScreen() {
   const SMALL_R = squareRadius(34); // computed while rendering so Theme Studio → Button shape applies
   const PLUS_R = squareRadius(30);
@@ -194,9 +201,19 @@ export function LibraryScreen() {
   const scrollY = useSharedValue(0); // để ảnh bìa giãn ra khi kéo quá đầu trang
   useDockCollapse(scrollY); // dock Apple Music: cuộn xuống thì thu dock
 
-  const [filter, setFilter] = useState<Filter>('playlist'); // mở Thư viện: mặc định ở mục Playlists (chip sáng)
-  useEffect(() => onLibraryPlaylists(() => setFilter('playlist')), []);
-  const [sort, setSort] = useState<Sort>('recents');
+  // 24/12 (IsaacLau on Discord): the kind and the order picked here are remembered; they went back to Playlists and the
+  // user's own order at every start. Only a choice made in Library is kept, not Home's "All playlists" shortcut
+  const [filter, showFilter] = useState<Filter>(() => savedView().filter);
+  useEffect(() => onLibraryPlaylists(() => showFilter('playlist')), []);
+  const [sort, showSort] = useState<Sort>(() => savedView().sort);
+  const setFilter = (f: Filter) => {
+    showFilter(f);
+    if (f !== 'profile') kvSet(VIEW_KEY, { ...savedView(), filter: f });
+  };
+  const setSort = (v: Sort) => {
+    showSort(v);
+    kvSet(VIEW_KEY, { ...savedView(), sort: v });
+  };
   const savedLibrary = useLibrary();
   // "Downloaded": every song on the phone, right after Liked Songs (23/12, users could not find what they had downloaded)
   useDownloads();
@@ -245,7 +262,7 @@ export function LibraryScreen() {
   // 20/12 (Tyson): the new layout is for every style now (was Glass only); sideways keeps the old one
   const lib2 = !landscape;
   useEffect(() => {
-    if (lib2 && filter !== 'playlist' && filter !== 'album' && filter !== 'artist') setFilter('playlist');
+    if (lib2 && filter === 'profile') showFilter('playlist');
   }, [lib2, filter]);
   // sideways: the grid lives in the right column, beside the fixed profile column (10/12)
   const innerW = (landscape ? width - LAND_LEFT(width) : width) - H_PAD * 2;
@@ -356,7 +373,7 @@ export function LibraryScreen() {
     let k = 0;
     setLibraryOrder(full.map((id) => (shown.has(id) ? ids[k++] : id)));
   };
-  const toggleFilter = (f: Exclude<Filter, 'all'>) => setFilter((cur) => (cur === f ? 'all' : f));
+  const toggleFilter = (f: Exclude<Filter, 'all'>) => setFilter(filter === f ? 'all' : f);
   // Profile / Playlists switch (07/12): Playlists comes back to the filter that was on before (All, Albums...)
   const lastListFilter = useRef<Exclude<Filter, 'profile'>>('playlist');
   if (filter !== 'profile') lastListFilter.current = filter;
@@ -769,7 +786,7 @@ export function LibraryScreen() {
         haptic="select"
         onPress={() => {
           setHoldH(listH.current);
-          setFilter(f);
+          toggleFilter(f); // a tap on the one that is lit shows everything together (24/12)
         }}
         accessibilityLabel={label}
         accessibilityState={{ selected: on }}
@@ -948,7 +965,6 @@ export function LibraryScreen() {
   void popHero;
   void filterBtn;
   void openLibMore; // its items moved into the avatar menu (TopCluster) // the old four buttons, kept until the switch has been tried on phones
-  void toggleFilter;
   void underCover;
   void heroShadow;
   // ================= Màn hình ngang =================

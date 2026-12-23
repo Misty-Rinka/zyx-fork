@@ -8,6 +8,7 @@ import { HEADER_GAP, HEADER_H, TabHeader } from '../components/TabHeader';
 import { useRotateEnter } from '../components/rotateEnter';
 import { onSearchFocusRequest, takePeopleRequest } from './searchFocus';
 import { useRenderProbe } from '../components/JankMonitor';
+import { RowDots } from '../components/MoreDots';
 import { Tap } from '../components/Tap';
 import { Stagger } from '../components/Stagger';
 import { DiscoverGrid, DiscoverSide, SearchDiscover, useDiscover } from '../components/search/SearchDiscover';
@@ -570,9 +571,7 @@ export function SearchScreen() {
                   </Text>
                 </View>
                 {it.song && (
-                  <Tap kind="button" radius={12} onPress={() => songMenu(toTrack(it.song!))} hitSlop={12} style={{ paddingLeft: 6 }}>
-                    <Ionicons name="ellipsis-horizontal" size={20} color={textSecondary} />
-                  </Tap>
+                  <RowDots color={textSecondary} onPress={() => songMenu(toTrack(it.song!))} />
                 )}
               </Tap>
             ))}
@@ -694,9 +693,7 @@ export function SearchScreen() {
                         {t.artist}
                       </Text>
                     </View>
-                    <Tap kind="button" radius={12} onPress={() => songMenu(t)} hitSlop={12} style={{ paddingLeft: 6 }}>
-                      <Ionicons name="ellipsis-horizontal" size={20} color={textSecondary} />
-                    </Tap>
+                    <RowDots color={textSecondary} onPress={() => songMenu(t)} />
                   </Tap>
                 </Stagger>
               ));
@@ -733,9 +730,7 @@ export function SearchScreen() {
                     </Text>
                   </View>
                   {/* Nút ... : mở bảng thao tác của bài */}
-                  <Tap kind="button" radius={12} onPress={() => songMenu(t)} hitSlop={12} style={{ paddingLeft: 6 }}>
-                    <Ionicons name="ellipsis-horizontal" size={20} color={textSecondary} />
-                  </Tap>
+                  <RowDots color={textSecondary} onPress={() => songMenu(t)} />
                 </Tap>
               );
               const cardRow = (c: Card) => (

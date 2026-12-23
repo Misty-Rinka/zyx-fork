@@ -1,36 +1,39 @@
-## ZYX v1.4.0
+## ZYX v1.5.0
 
-This version is a new install: it adds new native parts, so v1.3.0 cannot update to it from inside the app. Download and install it over the old one; your library stays.
+This version is a new install: it changes native parts, so v1.4.0 cannot update to it from inside the app. Download it and install it over the old one; your library stays.
 
 ### New
-- **Two lighter styles: Dot and Material.** Dot is black and white with a pixel typeface, raised cards and pressed-in controls. Material takes its colours from the button colour you pick. Both use plain backgrounds with no blur, so they run much smoother than glass. Each has its own light and dark mode.
-- **A redesigned app.** Home, Library, Feed, Search, Settings, the playlist and artist pages, the account panel and Notifications were all rebuilt: fewer cards and tags, plain covers, clearer type.
-- **My Collection.** Your music as cards on a globe you can spin. Add songs and playlists, and it is saved with your account.
-- **Your Museum.** A calendar of what you listened to, with each day's cover.
-- **Alex.** A mascot on Home who looks around, reacts, and suggests playlists for the hour and for your country. A listening streak comes with him.
-- **Live, redesigned.** A room with the cover and its progress line, chat, lyrics and queue in three panes, and a new page to open a room with its own cover.
-- **Friend code.** Your code is zyx/yourname: share it, or type a friend's code to find them. You can also scan a friend's QR code, and change your username in Edit profile.
-- **Opening screen.** The app opens on the ZX AL icon and fades into Home.
-- **New app icons.** The default icon is now ZX AL in Teal, with light, dark and tinted looks. Wordmark icons come in two shapes and six colours, plus a first partner icon, Rainy glass by z4nex.
-- **Sideways mode.** Home, Library, Search, Settings, playlists, artists, the Museum, Live and the account panel have their own two-column layouts when the phone is turned.
-- **Notifications.** Follows, reposts, comments and live rooms in one page.
-- **A new first-run flow.** Welcome, language, and sign in with a username or email.
-- **Trending for your country,** read from each country's weekly chart, with a global chart as fallback.
-- **Photo and video backgrounds** can be picked from the camera, Photos or Files.
+- **Three new themes.** Default is now flat cards under a softly blurred dock, light and dark. Minimal is black, white and one grey, pictures too. Cartoon has chubby cards with snow lying on them. The old Default is still there, named Glass.
+- **Three new players.** Frame: a square cover with the time running round it. Fireplace: the cover set in brick above a burning fire, with the lyrics rising into the chimney. Minimal: black and white, with the lyrics opening in place of the cover. Hold the player to zoom out and pick one.
+- **Audio mode is a tape deck.** Any speed from 0.5x to 2x, a Reverb you can make deeper, Concert hall, Underwater, 8D, an equalizer with six or ten bands, crossfade up to 6 seconds, and the sleep timer.
+- **Wrap.** Your year in listening as a flight, opened from the bar on Home in December and January.
+- **Queue history.** The last 50 songs you heard. Previous goes back to the song you really heard, with shuffle too.
+- **Import from SoundCloud** with a public playlist or album link.
+- **Appearance as a shelf.** Swipe through large previews of every theme.
+- **Edit Home** is Home in miniature: drag the sections into the order you want.
+- **A Haptics switch** in Settings, Playback, and one that pauses your listening history.
 
 ### Better
-- Audio mode is now a set of tiles: an 8D switch, the sleep timer and a stepped speed slider. A chip shows where the sound is going and opens the phone's own output picker.
-- Search opens on a discover page (For you, Hot, Recent). When you tap the field, recent searches and trending songs sit side by side.
-- Feed posts show the cover with the actions cut into its corner. Double tap a cover to like it.
-- Autoplay skips things that are not music, and a top search result plays on its own so Autoplay can recommend what comes next.
-- Popups, sheets and menus use a light frost instead of heavy glass, and pages scroll smoother.
-- One motion language across the app: shared curves and springs, popups that enter without bounce.
-- Glass has a solid fallback for Reduce Transparency and clearer edges for Increase Contrast.
+- Library, the playlist page, Edit profile, the account panel and every popup were redrawn.
+- Pages and tabs slide side by side, start moving at once and open lighter.
+- Android opens the player sooner, stays at the highest refresh rate on Android 15 and later, and starts faster after an install. A phone with little memory is told once that the Glass theme is heavy, with lighter ones to pick.
+- The Minimal and Frame players have sideways layouts. A player without one now stays upright.
 
 ### Fixed
-- Google sign-in no longer loops back to the sign-in screen.
-- Forgot password finds the account again.
-- My Collection comes back after a reinstall.
-- A song could keep playing with nothing controlling it after the app restarted into an update.
-- Tab and Song / Feed switches no longer rebuild Home.
-- Albums that failed to open now open through their playlist.
+- Downloaded playlists, albums and covers show with no network.
+- Search gives up on a slow answer and tries again instead of showing nothing.
+- A new song no longer starts at the previous song's position, and the queue is no longer skipped through when YouTube refuses song after song.
+- Albums that came up empty open, and songs played from an album show their artist.
+- Android asks for the notification permission, so the player's controls show on Android 13 and later.
+- Slowed and sped-up sound is clean, no longer drifts, and no longer drops out when you come back to the app.
+- Two Android crashes, and a freeze on iPhone after leaving the app in the middle of a swipe.
+
+### Still being watched
+- Android phones with less power can feel slow in the first moments after opening the app.
+- "Couldn't play" on some networks: YouTube gives some networks no link for a song. The message now says so.
+- The server is sometimes slow or unreachable. If sign-in, Feed or your backup does not load, try again later and tell us on Discord.
+- Live is closed while its rooms are rebuilt.
+
+### Which file
+- **Android:** `Zyx.apk`. If it does not install on an old phone, use `Zyx-32bit.apk`.
+- **iPhone:** `Zyx-unsigned.ipa`, signed with ESign, SideStore or Sideloadly.

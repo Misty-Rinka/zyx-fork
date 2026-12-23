@@ -17,6 +17,7 @@ import { RoomsPanel } from '../components/RoomsPanel';
 import { HOME_TAB_ORDER, HomeBento } from '../components/HomeBento';
 import { HomeSwitcher } from '../components/HomeSwitcher';
 import { MomentsSection } from '../components/MomentsSection';
+import { EditHome } from '../components/HomeMini';
 import { MediaCard } from '../components/kit/MediaCard';
 import { RecentCard } from '../components/kit/RecentCard';
 import { ArtistCard } from '../components/kit/ArtistCard';
@@ -784,72 +785,6 @@ function PlaylistPicks({ side }: { side?: boolean }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Chỉnh Home: bật/tắt khối và đổi thứ tự
-// ---------------------------------------------------------------------------
-export function EditHome({ onClose, bare }: { onClose?: () => void; bare?: boolean /* inside a sheet that has its own title */ }) {
-  const { theme, setHome } = useTheme();
-  const t = useT();
-  const { sections, hidden } = theme.home;
-  const { text, textSecondary, accent, accentText, surface } = theme.colors;
-  const move = (i: number, d: -1 | 1) => {
-    const j = i + d;
-    if (j < 0 || j >= sections.length) return;
-    const next = [...sections];
-    [next[i], next[j]] = [next[j], next[i]];
-    setHome({ sections: next });
-  };
-  const toggle = (s: HomeSection, on: boolean) => setHome({ hidden: on ? hidden.filter((h) => h !== s) : [...hidden, s] });
-  return (
-    <View style={[styles.editBox, { backgroundColor: bare ? 'transparent' : surface }, bare && { paddingHorizontal: 20, paddingTop: 4, marginBottom: 8 } /* the custom sheet body has no padding of its own */]}>
-      {!bare && (
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-        <Text style={{ flex: 1, color: text, fontSize: 17, fontWeight: '800' }}>{t('home.edit.title')}</Text>
-        {onClose && (
-          <Tap kind="button" radius={12} onPress={onClose} hitSlop={10}>
-            <Text style={{ color: accentText, fontSize: 15, fontWeight: '700' }}>{t('common.done')}</Text>
-          </Tap>
-        )}
-      </View>
-      )}
-      <Text style={{ color: textSecondary, fontSize: 13, marginBottom: 8 }}>{t('home.edit.hint')}</Text>
-      {/* Bento (07/12): one tile per section, two a row. Tap a tile to show / hide it; the arrows move it earlier / later */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {sections.map((s, i) => {
-          const on = !hidden.includes(s);
-          const tileFill = theme.colors.glassTint === 'dark' || theme.colors.text.toUpperCase() === '#FFFFFF' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
-          return (
-            <Tap
-              key={s}
-              kind="card"
-              radius={20}
-              haptic="select"
-              onPress={() => toggle(s, !on)}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: on }}
-              accessibilityLabel={t(`home.section.${s}`)}
-              style={[styles.editTile, { backgroundColor: tileFill }, on && { borderWidth: 1.5, borderColor: accent }]}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={on ? accentText : textSecondary} />
-                <View style={{ flexDirection: 'row', gap: 2 }}>
-                  <Tap kind="button" radius={12} onPress={() => move(i, -1)} hitSlop={6} disabled={i === 0} accessibilityLabel="move earlier" style={{ opacity: i === 0 ? 0.25 : 1, padding: 2 }}>
-                    <Ionicons name="chevron-back" size={18} color={text} />
-                  </Tap>
-                  <Tap kind="button" radius={12} onPress={() => move(i, 1)} hitSlop={6} disabled={i === sections.length - 1} accessibilityLabel="move later" style={{ opacity: i === sections.length - 1 ? 0.25 : 1, padding: 2 }}>
-                    <Ionicons name="chevron-forward" size={18} color={text} />
-                  </Tap>
-                </View>
-              </View>
-              <Text numberOfLines={2} style={{ color: on ? text : textSecondary, fontSize: 15, fontWeight: '700' }}>{t(`home.section.${s}`)}</Text>
-            </Tap>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
 function greetingKey() {
   const h = new Date().getHours();
   if (h < 11) return 'home.greet.morning' as const;
@@ -1222,8 +1157,6 @@ const styles = StyleSheet.create({
   moreBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   chipName: { fontSize: 13, fontWeight: '700' },
   chipSub: { fontSize: 11.5, marginTop: 1 },
-  editBox: { borderRadius: 12, padding: 14, marginBottom: 24 },
-  editTile: { flexBasis: '46%', flexGrow: 1, height: 96, borderRadius: 20, borderCurve: 'continuous', padding: 14, justifyContent: 'space-between' },
   editRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 8 },
   sectionTitle: { fontSize: 20, fontWeight: '800', flexShrink: 1 },

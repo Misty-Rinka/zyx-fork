@@ -22,14 +22,13 @@ import { useActionSheet } from '../ActionSheet';
 import { liveSleepTimer } from '../sleepTimerSheet';
 import { useT } from '../../i18n';
 import { useTheme } from '../../theme/ThemeProvider';
-import { useCoverTint } from '../../theme/coverTint';
 import { EASE_OUT as EASE } from '../../theme/motion';
 import { WATER_DEFAULT, resetHall, setDepth, setEqKind, setEqOn, setFxMode, setFxSpeed, useDepth, useEq, useFxMode, useFxSpeed, type EqKind, type FxSpeed } from '../../player/fxEngine';
 import { sleepMinutes, useSleepTimer } from '../../player/sleepTimer';
 import { OutputChip } from './OutputChip';
 import { Sea } from './Sea';
 import { EightPage, EqPage, FOOT_H, HallPage, PAGE_H, SleepKeyLabel, SleepOff, SleepPage, TapePage, TapeTime, Word } from './pages';
-import { deckLook, hueOf, type DeckLook } from './look';
+import { deckLook, type DeckLook } from './look';
 
 const STOPS: FxSpeed[] = ['slowed', 'normal', 'spedUp', 'nightcore'];
 const TOP_H = 44;
@@ -39,7 +38,6 @@ let eightBefore = false; // 8D was on when Hall / Underwater took over: it comes
 export function DeckSheet({ onClosed }: { onClosed: () => void }) {
   const t = useT();
   const { theme } = useTheme();
-  const tint = useCoverTint();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const { openInput, toast } = useActionSheet();
@@ -49,8 +47,7 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
   const eq = useEq();
   const sleep = liveSleepTimer(useSleepTimer());
   const [sleepPage, setSleepPage] = useState(false);
-  const hue = hueOf(tint?.accent);
-  const look = useMemo(() => deckLook(theme.colors, theme.style, hue), [theme, hue]);
+  const look = useMemo(() => deckLook(theme.colors, theme.style), [theme]);
 
   // ---- open, drag down, close
   const enter = useSharedValue(reduced ? 1 : 0);

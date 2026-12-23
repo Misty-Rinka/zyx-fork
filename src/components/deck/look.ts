@@ -1,5 +1,5 @@
 // The colours and shapes of the tape deck (Audio mode, 23/12) in each style. One layout, five skins:
-//   Default / glass  cream keys on a dark body; body, keys and lines take a touch of the cover's hue
+//   Default / glass  cream keys on a dark warm body, whatever the cover's colour
 //   Dot              raised black keys, a lamp that turns red, lines made of dots
 //   Material         tonal keys that turn into a filled pill
 //   Pop              ink outlines; a key sinks into its hard shadow
@@ -51,18 +51,18 @@ const hsl = (h: number, s: number, l: number) => {
   };
   return `#${f(0)}${f(8)}${f(4)}`;
 };
-export const hueOf = (hex: string | undefined): number | null => {
+const hueOf = (hex: string | undefined): number | null => {
   if (!hex || !/^#[0-9a-f]{6}/i.test(hex)) return null;
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   const hi = Math.max(r, g, b);
   const d = hi - Math.min(r, g, b);
-  if (d < 0.08) return null; // a grey cover has no hue of its own
+  if (d < 0.08) return null; // a grey has no hue of its own
   const h = hi === r ? ((g - b) / d) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return (h * 60 + 360) % 360;
 };
 const bar = (w = 24, h = 4): ViewStyle => ({ width: w, height: h, borderRadius: h / 2 });
 
-export function deckLook(C: Palette, style: Theme['style'], hue: number | null): DeckLook {
+export function deckLook(C: Palette, style: Theme['style']): DeckLook {
   const L = skinMode.look;
   const dark = skinMode.dark;
   if (popMode.on) {
@@ -139,8 +139,8 @@ export function deckLook(C: Palette, style: Theme['style'], hue: number | null):
       sea: { swells: ['#BFE6FF', '#7FCBFF', '#3FA9FF', '#2489DE'], deep: '#0E3E7A', foam: '#FFFFFF', phones: '#FFE07A' },
     };
   }
-  // Default and glass. No cover colour yet, or a grey cover: the warm cream of the mock
-  const h = hue ?? 44;
+  // Default and glass
+  const h = 44;
   return {
     id: 'default', ink: hsl(h, 0.6, 0.92), on: hsl(h, 1, 0.91), soft: hsl(h, 0.26, 0.64), bold: '600',
     sheet: { backgroundColor: hsl(h, 0.18, 0.125), borderRadius: 36 },

@@ -25,7 +25,7 @@ import { QueueSheet } from '../components/QueueSheet';
 import { CloseZone, usePlayerTransition } from '../components/PlayerTransition';
 import { useSoundSheet } from '../components/SoundSheet';
 import { useScreenSize } from '../components/ScreenSize';
-import { getLiveRate, useFxMode, useFxSpeed } from '../player/fxEngine';
+import { getLiveRate, useFxMode, useFxSpeed, useReverb } from '../player/fxEngine';
 import { playClock, usePlayerPick } from '../player/PlayerProvider';
 import { audio, musicSupported } from '../music/lazy';
 import { useLyrics } from '../music/lyrics';
@@ -150,7 +150,8 @@ export function BeachNowPlaying({
   const pickFx = useSoundSheet();
   const fxMode = useFxMode();
   const fxSpeed = useFxSpeed();
-  const fxOn = fxMode !== 'off' || fxSpeed !== 1;
+  const reverb = useReverb();
+  const fxOn = fxMode !== 'off' || fxSpeed !== 1 || reverb.on;
   const tint = useCoverTint();
   const hand = useFontsReady();
   const { track, isPlaying, duration, loading, togglePlay, next, prev, shuffle, repeat, toggleShuffle, cycleRepeat, liked, toggleLike } = usePlayerPick(

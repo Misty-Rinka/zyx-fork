@@ -1,6 +1,7 @@
 // Audio mode as a tape deck (23/12, Tyson's approved mock "ZYX sound sheet"; same layout in every style, colours and
 // shapes in look.ts). From the top: header, the display with a ruler under it, four press-down keys that change the
-// sound, and two buttons for what is a matter of time: Crossfade and Sleep (23/12, layout A of his mocks).
+// sound, and three flat buttons: 8D (on or off), Crossfade and Sleep (23/12, layout A of his mocks;
+// Reverb took 8D's place among the keys the same day).
 //   - The display shows the page of the key pressed last. All pages are equally high, so the sheet never changes size.
 //   - Concert hall and Underwater are heard alone: 8D, the other one, EQ and Speed are locked while one is on, and come
 //     back as they were when it is turned off.
@@ -23,10 +24,11 @@ import { liveSleepTimer, sleepLeftMinutes } from '../sleepTimerSheet';
 import { useT } from '../../i18n';
 import { useTheme } from '../../theme/ThemeProvider';
 import { EASE_OUT as EASE } from '../../theme/motion';
-import { WATER_DEFAULT, resetHall, setDepth, setEqKind, setEqOn, setFxMode, setFxSpeed, useDepth, useEq, useFxMode, useFxSpeed, SPEED_MAX, SPEED_MIN, SPEED_NAMES, SPEED_STEP, type EqKind } from '../../player/fxEngine';
+import { WATER_DEFAULT, resetHall, roomSeconds, setReverbOn, useReverb, setDepth, setEqKind, setEqOn, setFxMode, setFxSpeed, useDepth, useEq, useFxMode, useFxSpeed, SPEED_MAX, SPEED_MIN, SPEED_NAMES, SPEED_STEP, type EqKind } from '../../player/fxEngine';
 import { cancelSleepTimer, sleepMinutes, useSleepTimer } from '../../player/sleepTimer';
 import { FADE_MAX, FADE_STEP, setCrossfade, useCrossfade } from '../../player/crossfade';
 import { OutputChip } from './OutputChip';
+import { RoomPage, roomName } from './Room';
 import { Scale, type ScaleSpec } from './Scale';
 import { Sea } from './Sea';
 import { EightPage, EqPage, FadePage, FOOT_H, HallPage, PAGE_H, SleepValue, SleepOff, SleepPage, TapePage, Word } from './pages';
@@ -48,9 +50,11 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
   const mode = useFxMode();
   const speed = useFxSpeed();
   const eq = useEq();
+  const room = useReverb();
   const sleep = liveSleepTimer(useSleepTimer());
   const fade = useCrossfade();
   const [side, setSide] = useState<'fade' | 'sleep' | null>(null); // the page of a button is up
+  const [front, setFront] = useState<'reverb' | 'eq'>('reverb'); // both on: the one pressed last
   const [live, setLive] = useState<number | null>(null); // what is under the needle while its scale is pulled
   const sleepMin = sleep.kind === 'at' ? sleepLeftMinutes(sleep) : 0;
   // the scale follows the timer down while its page is up
@@ -104,13 +108,16 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
   const alone = hall || sea;
   const eight = mode === '8d';
   const eqOn = eq.on && !alone;
+  const vast = room.on && !alone;
+  const page = side ?? (sea ? 'sea' : hall ? 'hall' : vast && eqOn ? front : vast ? 'reverb' : eqOn ? 'eq' : eight ? '8d' : 'tape');
   const show = (s: typeof side) => {
     setLive(null);
     setSide(s);
   };
-  const press = (on: boolean, flip: () => void) => () => {
+  const press = (id: 'reverb' | 'eq' | 'hall' | 'sea', on: boolean, flip: () => void) => () => {
     show(null);
-    if (side && on) return; // only back to its page
+    if (id === 'reverb' || id === 'eq') setFront(id);
+    if (on && page !== id) return; // only back to its page
     flip();
   };
   const solo = (m: 'hall' | 'water') => () => {
@@ -119,10 +126,10 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
     setFxMode(m);
   };
   const keys = [
-    { id: '8d', name: t('am.8d'), label: t('deck.k8d'), on: eight, off: alone, run: press(eight, () => setFxMode(eight ? 'off' : '8d')) },
-    { id: 'hall', name: t('am.hall'), label: t('deck.kHall'), on: hall, off: sea, run: press(hall, solo('hall')) },
-    { id: 'water', name: t('deck.water'), label: t('deck.kWater'), on: sea, off: hall, run: press(sea, solo('water')) },
-    { id: 'eq', name: t('eq.title'), label: t('deck.kEq'), on: eqOn, off: alone, run: press(eqOn, () => setEqOn(!eq.on)) },
+    { id: 'reverb', name: t('deck.reverb'), label: t('deck.kReverb'), on: vast, off: alone, run: press('reverb', vast, () => setReverbOn(!room.on)) },
+    { id: 'hall', name: t('am.hall'), label: t('deck.kHall'), on: hall, off: sea, run: press('hall', hall, solo('hall')) },
+    { id: 'water', name: t('deck.water'), label: t('deck.kWater'), on: sea, off: hall, run: press('sea', sea, solo('water')) },
+    { id: 'eq', name: t('eq.title'), label: t('deck.kEq'), on: eqOn, off: alone, run: press('eq', eqOn, () => setEqOn(!eq.on)) },
   ];
   // ---- sizes. Landscape: the display on the left, ruler and keys on the right
   const wide = winW > winH;
@@ -133,8 +140,7 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
   const screenW = Math.round(wide ? inner * 0.52 : inner);
   const w = screenW - 2 * (Number(look.screen.borderWidth) || 0);
 
-  const page = side ?? (sea ? 'sea' : hall ? 'hall' : eqOn ? 'eq' : eight ? '8d' : 'tape');
-  const title = { fade: t('deck.fade'), sleep: t('sleep.title'), sea: t('deck.water'), hall: t('am.hall'), eq: eight ? `${t('eq.title')}, 8D` : t('eq.title'), '8d': t('am.8d'), tape: t('am.normal') }[page];
+  const title = { fade: t('deck.fade'), sleep: t('sleep.title'), sea: t('deck.water'), hall: t('am.hall'), reverb: t('deck.reverb'), eq: t('eq.title'), '8d': t('am.8d'), tape: t('am.normal') }[page];
   const wet = page === 'sea';
   const wetInk = look.sea.foam;
 
@@ -144,6 +150,7 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
       <View pointerEvents="box-none" style={styles.top}>
         <Text numberOfLines={1} accessibilityLiveRegion="polite" style={{ color: look.on, fontSize: 15, fontWeight: look.bold, flexShrink: 1 }}>{title}</Text>
         {(page === 'tape' || page === '8d') && <Text style={{ color: look.soft, fontSize: 14, fontWeight: look.bold, fontVariant: ['tabular-nums'] }}>{`${live ?? speed}x`}</Text>}
+        {page === 'reverb' && <Text numberOfLines={1} style={{ color: look.soft, fontSize: 14, fontWeight: look.bold, fontVariant: ['tabular-nums'] }}>{`${t(roomName(room.size))}, ${t('deck.sec', { n: roomSeconds(room.size).toFixed(1) })}`}</Text>}
         {page === 'sleep' && sleep.kind !== 'off' && <SleepOff look={look} />}
         {page === 'eq' && (
           <View style={{ flexDirection: 'row', gap: 18 }}>
@@ -156,10 +163,11 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
       </View>
       {page === 'tape' && <TapePage look={look} w={w} />}
       {page === 'eq' && <EqPage look={look} w={w} />}
+      {page === 'reverb' && <RoomPage look={look} w={w} />}
       {page === 'hall' && <HallPage look={look} w={w} />}
       {page === '8d' && <EightPage look={look} w={w} />}
       {page === 'sleep' && <SleepPage look={look} sleep={sleep} live={live} />}
-      {page === 'fade' && <FadePage look={look} w={w} sec={live ?? fade} pos={fadePos} waits={mode !== 'off' || eq.on || speed !== 1} />}
+      {page === 'fade' && <FadePage look={look} w={w} sec={live ?? fade} pos={fadePos} waits={mode !== 'off' || room.on || eq.on || speed !== 1} />}
       {(wet || page === 'hall') && (
         <View pointerEvents="box-none" style={styles.bottom}>
           <Text style={{ color: wet ? wetInk : look.soft, fontSize: 12, flexShrink: 1 }}>{t('deck.alone')}</Text>
@@ -192,6 +200,9 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
         ))}
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: look.id === 'cartoon' || look.id === 'pop' ? 14 : 10 }}>
+        <SideButton look={look} short={short} on={eight} locked={alone} name={t('am.8d')} label={t('deck.k8d')} onPress={() => setFxMode(eight ? 'off' : '8d')}>
+          {(style) => <Text numberOfLines={1} style={style}>{t(eight ? 'deck.on' : 'am.off')}</Text>}
+        </SideButton>
         <SideButton look={look} short={short} on={side === 'fade'} name={t('deck.fade')} onPress={() => show(side === 'fade' ? null : 'fade')}>
           {(style) => <Text numberOfLines={1} style={[style, { fontVariant: ['tabular-nums'] }]}>{fade ? t('deck.sec', { n: fade }) : t('am.off')}</Text>}
         </SideButton>
@@ -290,8 +301,8 @@ function DeckKey({ look, short, i, n, on, lit, locked, name, onPress, children }
   );
 }
 
-// Crossfade and Sleep: a flat button with its name and where it stands
-function SideButton({ look, short, on, name, onPress, children }: { look: DeckLook; short: boolean; on: boolean; name: string; onPress: () => void; children: (style: LabelStyle) => React.ReactNode }) {
+// 8D, Crossfade and Sleep: a flat button with its name and where it stands
+function SideButton({ look, short, on, locked, name, label, onPress, children }: { look: DeckLook; short: boolean; on: boolean; locked?: boolean; name: string; label?: string; onPress: () => void; children: (style: LabelStyle) => React.ReactNode }) {
   const own = look.side;
   const key = look.key(on, 1, 4);
   const ink = own ? (on ? own.inkOn : own.ink) : look.keyInk(on);
@@ -300,13 +311,14 @@ function SideButton({ look, short, on, name, onPress, children }: { look: DeckLo
       kind="button"
       radius={18}
       haptic="light"
+      disabled={locked}
       onPress={onPress}
       accessibilityLabel={name}
-      accessibilityState={{ selected: on }}
-      style={[styles.sideBtn, own ? { borderRadius: 18, backgroundColor: on ? own.bgOn : own.bg } : key, { height: short ? 46 : 54 }]}
+      accessibilityState={{ selected: on, disabled: locked }}
+      style={[styles.sideBtn, own ? { borderRadius: 18, backgroundColor: on ? own.bgOn : own.bg } : key, { height: short ? 50 : 58 }]}
     >
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: ink, fontSize: 15, fontWeight: look.bold, flexShrink: 1 }}>{name}</Text>
-      {children({ color: ink, opacity: 0.68, flexShrink: 0, fontSize: 14, fontWeight: look.bold })}
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: ink, fontSize: 15, lineHeight: 19, fontWeight: look.bold, opacity: locked ? 0.38 : 1 }}>{label ?? name}</Text>
+      {children({ color: ink, opacity: locked ? 0.3 : 0.7, fontSize: 12, lineHeight: 16, fontWeight: look.bold })}
     </Tap>
   );
 }
@@ -317,6 +329,6 @@ const styles = StyleSheet.create({
   top: { height: TOP_H, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: FOOT_H, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   keys: { flexDirection: 'row' },
-  sideBtn: { flex: 1, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingHorizontal: 14 },
+  sideBtn: { flex: 1, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   key: { alignItems: 'center', justifyContent: 'space-between', paddingTop: 14, paddingBottom: 14, paddingHorizontal: 3 },
 });

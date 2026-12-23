@@ -31,7 +31,7 @@ import { useSoundSheet } from '../components/SoundSheet';
 import { useScreenSize } from '../components/ScreenSize';
 import { CloseZone, usePlayerActive } from '../components/PlayerTransition';
 import { hapticTick } from '../components/haptics';
-import { useFxMode, useFxSpeed } from '../player/fxEngine';
+import { useFxMode, useFxSpeed, useReverb } from '../player/fxEngine';
 import { usePlayerPick, useProgress } from '../player/PlayerProvider';
 import { useLyrics } from '../music/lyrics';
 import { audio, musicSupported } from '../music/lazy';
@@ -215,7 +215,8 @@ export function FrameNowPlaying({
   const pickFx = useSoundSheet();
   const fxMode = useFxMode();
   const fxSpeed = useFxSpeed();
-  const fxOn = fxMode !== 'off' || fxSpeed !== 1;
+  const reverb = useReverb();
+  const fxOn = fxMode !== 'off' || fxSpeed !== 1 || reverb.on;
   const { track, isPlaying, duration, loading, togglePlay, next, prev, seekTo, shuffle, repeat, toggleShuffle, cycleRepeat, liked, toggleLike, queue, index, jumpTo } = usePlayerPick(
     'track', 'isPlaying', 'duration', 'loading', 'togglePlay', 'next', 'prev', 'seekTo', 'shuffle', 'repeat', 'toggleShuffle', 'cycleRepeat', 'liked', 'toggleLike', 'queue', 'index', 'jumpTo'
   );

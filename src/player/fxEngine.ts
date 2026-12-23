@@ -19,7 +19,7 @@ export type FxMode = 'off' | '8d' | 'hall' | 'water';
 export const FX_MODES: FxMode[] = ['off', '8d', 'hall', 'water'];
 // Tốc độ: chậm / nhanh đổi luôn cao độ (giống bản slowed / sped up trên mạng). Slowed + reverb thêm tiếng vang dài
 // 23/12 (Tyson): any speed from 0.5x to 2x in steps of 0.05, no longer four fixed ones. The four keep their names on the
-// scale (DeckSheet.tsx). The long reverb of "slowed + reverb" is still in buildChain; nothing turns it on for now
+// scale (DeckSheet.tsx). The old "slowed + reverb" is now 0.85x with Reverb on
 export const SPEED_MIN = 0.5;
 export const SPEED_MAX = 2;
 export const SPEED_STEP = 0.05;
@@ -69,14 +69,15 @@ let speed = 1;
 // 23/12: Underwater (mode 'water') is heard alone too
 const alone = (m: FxMode) => m === 'hall' || m === 'water';
 const rate = () => (alone(mode) ? 1 : speed);
-const reverb = false;
+let reverb = false; // Reverb is on (its own switch since 23/12, at any speed); silent while Hall or Underwater is on
 const reverbOn = () => reverb && !alone(mode);
 // Bộ hiệu ứng chạy khi có chế độ âm thanh HOẶC đang đổi tốc độ
 // (20/12) ... or the equalizer changes the sound (eqLive, further down)
-export const engineOn = () => mode !== 'off' || speed !== 1 || eqLive;
+export const engineOn = () => mode !== 'off' || speed !== 1 || reverb || eqLive;
 AsyncStorage.multiGet([SPEED_KEY, OLD_SPEED_KEY])
   .then(([[, now], [, old]]) => {
     const v = now != null ? roundSpeed(Number(now)) : old === 'slowedReverb' ? 0.85 : (SPEED_NAMES.find(([, n]) => n === old)?.[0] ?? 1);
+    if (now == null && old === 'slowedReverb') oldReverb();
     if (v !== 1 && Number.isFinite(v) && fxSupported()) {
       speed = v;
       uiSpeed = speed;
@@ -109,6 +110,7 @@ function scheduleCommit() {
     }
     if (uiSpeed !== speed) engineSetSpeed(uiSpeed);
     if (uiMode !== mode) engineSetMode(uiMode);
+    if (room.on !== reverb) engineSetReverb(room.on);
   };
   settleTimer = setTimeout(run, SETTLE_MS);
 }
@@ -424,6 +426,86 @@ export function setHallLevel(key: HallKey, v: number) {
     AsyncStorage.setItem(HALL_KEY, JSON.stringify(hall)).catch(() => {});
     flog(`concert hall: music ${Math.round(hall.music * 100)} · voice ${Math.round(hall.voice * 100)} · reverb ${Math.round(hall.reverb * 100)}`);
   }, 400);
+}
+
+// ---------- Reverb (23/12, Tyson's mock A: a room that gets deeper) ----------
+// One control, how big the room is: 0 = a studio (0.5 s of tail) … 1 = a cathedral (4.5 s, wide, with more bass).
+export interface RoomState { on: boolean; size: number }
+const ROOM_KEY = 'zyx:reverb';
+let room: RoomState = { on: false, size: 0.62 };
+let roomApply: ((now: boolean) => void) | null = null; // set by the reverb stage that is playing
+const roomListeners = new Set<() => void>();
+let roomSave: ReturnType<typeof setTimeout> | null = null;
+export const roomSeconds = (size: number) => 0.5 * Math.pow(9, size);
+function roomChanged(next: RoomState) {
+  room = next;
+  roomListeners.forEach((l) => l());
+  if (roomSave) clearTimeout(roomSave);
+  roomSave = setTimeout(() => {
+    roomSave = null;
+    AsyncStorage.setItem(ROOM_KEY, JSON.stringify(room)).catch(() => {});
+  }, 400);
+}
+AsyncStorage.getItem(ROOM_KEY)
+  .then((v) => {
+    const d = v ? (JSON.parse(v) as Partial<RoomState>) : null;
+    if (!d || typeof d.size !== 'number' || !(d.size >= 0 && d.size <= 1)) return;
+    room = { on: !!d.on && fxSupported(), size: d.size };
+    reverb = room.on;
+    roomListeners.forEach((l) => l());
+  })
+  .catch(() => {});
+// "Slowed + reverb" picked before 23/12
+function oldReverb() {
+  if (!fxSupported() || room.on) return;
+  reverb = true;
+  roomChanged({ on: true, size: 0.85 });
+}
+export function useReverb(): RoomState {
+  return useSyncExternalStore(
+    (l) => {
+      roomListeners.add(l);
+      return () => {
+        roomListeners.delete(l);
+      };
+    },
+    () => room
+  );
+}
+export function setReverbOn(on: boolean) {
+  if (on && !fxSupported()) {
+    showToast('fx.needBuild');
+    return;
+  }
+  if (on === room.on) return;
+  roomChanged({ ...room, on });
+  scheduleCommit();
+}
+let roomTimer: ReturnType<typeof setTimeout> | null = null;
+export function setRoomSize(v: number) {
+  const size = Math.max(0, Math.min(1, Math.round(v * 100) / 100));
+  if (size === room.size) return;
+  roomChanged({ ...room, size });
+  roomApply?.(false);
+  if (roomTimer) clearTimeout(roomTimer);
+  roomTimer = setTimeout(() => {
+    roomTimer = null;
+    roomApply?.(true); // the finger rests: now the tail takes its new length
+    flog(`reverb: room ${Math.round(room.size * 100)} (${roomSeconds(room.size).toFixed(1)} s) · src/player/fxEngine.ts (setRoomSize)`);
+  }, 350);
+}
+function engineSetReverb(on: boolean) {
+  const live = heard();
+  reverb = on;
+  flog(`reverb ${on ? `on (room ${Math.round(room.size * 100)})` : 'off'} · src/player/fxEngine.ts (engineSetReverb)`);
+  if (alone(mode)) return; // not heard now; it comes in when that mode is turned off
+  if (!live) {
+    cancelDip();
+    swellNext = engineOn();
+    applyMode();
+    return;
+  }
+  transition(() => applyMode(!engineOn()));
 }
 
 // ---------- Underwater (23/12, Tyson's mock) ----------
@@ -825,6 +907,49 @@ function makeImpulse(c: Ctx, seconds: number, early: number, damp: number): Buf 
   return buf;
 }
 
+// The tail of a room, up to 200 000 samples a side. Made in short slices: in one go it holds the JS thread for a few
+// hundred ms. The last few sizes are kept. It ends at −45 dB, where it can no longer be heard under the song
+const roomBufs = new Map<number, Buf>();
+let roomBufCtx: Ctx | null = null;
+async function roomImpulse(c: Ctx, sec: number): Promise<Buf | null> {
+  if (roomBufCtx !== c) {
+    roomBufs.clear();
+    roomBufCtx = c;
+  }
+  const hit = roomBufs.get(sec);
+  if (hit) return hit;
+  try {
+    const sr = c.sampleRate;
+    const len = Math.floor(sr * sec * 0.75);
+    const buf = c.createBuffer(2, len, sr);
+    const SLICE = 6000;
+    for (let ch = 0; ch < 2; ch++) {
+      const data = new Float32Array(len);
+      let lp = 0;
+      for (let from = 0; from < len; from += SLICE) {
+        const to = Math.min(len, from + SLICE);
+        for (let i = from; i < to; i++) {
+          const t = i / sr / sec;
+          const bright = t < 0.96 ? 1 - 0.92 * t : 0.1;
+          lp += bright * (Math.random() * 2 - 1 - lp);
+          data[i] = lp * Math.exp(-6.9 * t) * (i > len * 0.9 ? (len - i) / (len * 0.1) : 1);
+        }
+        await new Promise((ok) => setTimeout(ok, 0));
+      }
+      // the first echoes off the walls: later in a bigger room
+      const wall = 0.03 + 0.02 * sec;
+      for (let k = 0; k < 9; k++) data[Math.floor(sr * (0.006 + Math.random() * wall))] += (Math.random() > 0.5 ? 1 : -1) * 0.35 * (1 - k / 10);
+      buf.copyToChannel(data, ch);
+    }
+    roomBufs.set(sec, buf);
+    if (roomBufs.size > 4) roomBufs.delete(roomBufs.keys().next().value as number);
+    return buf;
+  } catch (e) {
+    flog(`reverb: no room made: ${String(e)} · src/player/fxEngine.ts (roomImpulse)`);
+    return null;
+  }
+}
+
 function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
   // Mỗi chuỗi có cổng vào / ra riêng: hai chuỗi chạy chồng lên nhau được trong lúc chuyển chế độ (morph)
   const entry = c.createGain();
@@ -840,26 +965,91 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
 
   // Slowed + reverb: tầng vang dài, ấm (đuôi vang tối) đặt trước chế độ âm thanh
   if (reverb) {
+    // song ─┬─ dry ───────────────────────────────────────┬─ bass ─→ the mode
+    //       └─ delay → room (convolver) → dark → no bass → wet ─┘
+    // The tail has no bass of its own (that is what makes a reverb muddy); the weight of a big room comes from "bass"
     const stage = keep(c.createGain());
     const dry = keep(c.createGain());
-    dry.gain.value = 0.72;
-    entry.connect(dry);
-    dry.connect(stage);
     const pre = keep(c.createDelay(0.2));
-    pre.delayTime.value = 0.045;
-    const verb = keep(c.createConvolver());
-    verb.buffer = impulse(c, 3.2, 0.35, 0.95);
     const tone = keep(c.createBiquadFilter());
     tone.type = 'lowpass';
-    tone.frequency.value = 5200;
+    const thin = keep(c.createBiquadFilter());
+    thin.type = 'highpass';
+    thin.frequency.value = 170;
     const wet = keep(c.createGain());
-    wet.gain.value = 0.5;
+    const bass = keep(c.createBiquadFilter());
+    bass.type = 'lowshelf';
+    bass.frequency.value = 110;
+    entry.connect(dry);
+    dry.connect(stage);
     entry.connect(pre);
-    pre.connect(verb);
-    verb.connect(tone);
-    tone.connect(wet);
+    tone.connect(thin);
+    thin.connect(wet);
     wet.connect(stage);
-    inp = stage;
+    stage.connect(bass);
+    const levels = (): [{ value: number; setTargetAtTime?: (v: number, t: number, k: number) => unknown }, number][] => {
+      const a = room.size;
+      return [
+        // the tail adds to the song's peaks, so both come down as the room grows (measured on loud masters)
+        [dry.gain, (0.9 - 0.36 * a) * (1 - 0.2 * a)],
+        [wet.gain, (0.6 + 0.9 * a) * (1 - 0.2 * a)],
+        [pre.delayTime, 0.012 + 0.036 * a],
+        [tone.frequency, 7600 - 2800 * a],
+        [bass.gain, 2 * a * a],
+      ];
+    };
+    for (const [p, v] of levels()) p.value = v;
+    let cur: { verb: ReturnType<Ctx['createConvolver']>; gain: Node; sec: number } | null = null;
+    let gone = false;
+    // The tail's length is in the convolver's buffer, so a new length is a new convolver, faded in over the old one
+    const tail = async () => {
+      const sec = Math.round(roomSeconds(room.size) * 10) / 10;
+      if (cur?.sec === sec) return;
+      const buf = await roomImpulse(c, sec);
+      if (!buf || gone || sec !== Math.round(roomSeconds(room.size) * 10) / 10 || cur?.sec === sec) return;
+      const verb = keep(c.createConvolver());
+      verb.buffer = buf;
+      const gain = keep(c.createGain());
+      pre.connect(verb);
+      verb.connect(gain);
+      gain.connect(tone);
+      const t = c.currentTime;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(1, t + 0.5);
+      const old = cur;
+      cur = { verb, gain, sec };
+      if (!old) return;
+      old.gain.gain.cancelScheduledValues(t);
+      old.gain.gain.setValueAtTime(old.gain.gain.value, t);
+      old.gain.gain.linearRampToValueAtTime(0, t + 0.5);
+      setTimeout(() => {
+        try {
+          old.verb.disconnect();
+          old.gain.disconnect();
+        } catch {}
+      }, 700);
+    };
+    const apply = (rest: boolean) => {
+      const t = c.currentTime;
+      for (const [p, v] of levels()) {
+        try {
+          if (p.setTargetAtTime) p.setTargetAtTime(v, t, 0.06);
+          else p.value = v;
+        } catch {
+          p.value = v;
+        }
+      }
+      if (rest) tail();
+    };
+    roomApply = apply;
+    sources.push({
+      stop: () => {
+        gone = true;
+        if (roomApply === apply) roomApply = null;
+      },
+    });
+    tail();
+    inp = bass;
   }
 
   if (m === '8d') {
@@ -1393,7 +1583,7 @@ let holdId: string | null = null;
 let holdTill = 0; // 0 = the song has not started to play yet
 let holdTimer: ReturnType<typeof setInterval> | null = null;
 function hold(id: string | null) {
-  if (!id || wantMix !== 1 || (mode === 'off' && speed === 1)) return;
+  if (!id || wantMix !== 1 || (mode === 'off' && speed === 1 && !reverb)) return;
   holdId = id;
   holdTill = 0;
   if (holdTimer) clearInterval(holdTimer);

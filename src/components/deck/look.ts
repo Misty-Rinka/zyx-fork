@@ -97,7 +97,7 @@ export function deckLook(C: Palette, style: Theme['style']): DeckLook {
       tray: { gap: 8 },
       key: (on) => ({ height: 88, borderRadius: 18, backgroundColor: on ? (dark ? '#343434' : '#E3E3DF') : dark ? '#1F1F1F' : L.up, boxShadow: on ? L.dnShadow : L.upShadow, transform: on ? [{ translateY: 3 }] : [] }),
       keyInk: () => T,
-      side: { bg: dark ? '#1F1F1F' : L.up, bgOn: T, ink: T, inkOn: C.bg },
+      side: { bg: dark ? '#2C2C2C' : '#EAEAE6', bgOn: T, ink: T, inkOn: C.bg },
       lamp: (_, lit) => ({ width: 8, height: 8, borderRadius: 4, backgroundColor: lit ? '#FF453A' : dark ? '#050505' : '#CFCFCB' }),
       tape: { shell: dark ? '#1D1D1D' : '#2B2B2B', raised: dark ? '#333333' : '#414141', metal: '#6A6A66', label: '#F2F2EE', stripes: ['#C9C9C4', '#8C8C87', '#FF453A'], ink: '#0A0A0A', pack: '#575754' },
       sea: dark

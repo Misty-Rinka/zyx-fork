@@ -120,15 +120,26 @@ export function setFxSpeed(s: FxSpeed) {
   modeListeners.forEach((l) => l());
   scheduleCommit();
 }
+// The song is heard through the effects right now. Asking engineOn() here was wrong: back to Original and then a new pick
+// within about a second found the engine "off" while its sound was still playing, so the new speed was never applied and
+// the dip that was running stopped half way: 12 s at 30 % volume (Tyson's log 23/12 16:49:17)
+const heard = () => wantMix === 1 && mix > 0.5 && !!source && source.id === curId;
+// Stop a dip that is on its way and bring the volume back. A dip that has only just begun still reads 1
+function cancelDip() {
+  transTok++;
+  if (duck !== 1 || duckTimer) rampDuck(1, 0.5);
+  // that dip was the one that hands the sound over to the effects: let the next look start it again, or the effects
+  // stay silent while everything says they are on
+  if (wantMix === 1 && mix < 0.5) wantMix = 0;
+}
 function engineSetSpeed(s: FxSpeed) {
   if (s === speed) return;
-  const wasLive = engineOn() && mix > 0.5 && !!source && source.id === curId;
+  const wasLive = heard();
   speed = s;
   flog(`đổi tốc độ → ${s} (${rate()}x)`);
   if (!wasLive) {
     stopGlide();
-    transTok++;
-    if (duck !== 1) rampDuck(1, 0.5);
+    cancelDip();
     swellNext = engineOn();
     quickSwell = swellNext;
     // From the plain player: the song keeps its speed until the effects source is running, the sound moves over at the
@@ -179,7 +190,11 @@ function waitForSource() {
   }, 150);
   rateTimer = setTimeout(() => {
     rateTimer = null;
-    if (gliding || wantMix === 1 || Math.abs(liveRate - rate()) < 0.001) return;
+    if (gliding || Math.abs(liveRate - rate()) < 0.001) return;
+    if (heard()) {
+      glideTo(rate()); // the sound has moved over but the speed did not follow
+      return;
+    }
     flog(`speed: effects not ready after ${RATE_WAIT_MS} ms, the main player takes ${rate()}x`);
     settleRate();
   }, RATE_WAIT_MS);
@@ -231,6 +246,9 @@ function glideTo(target: number, done?: () => void) {
     }
     if (k >= steps) {
       stopGlide();
+      // The main player ran at the old speed until now: count that stretch at the old speed, or the next look sees a
+      // drift that is not there and seeks (a small cut right after a speed change)
+      last = { ...last, time: last.playing ? last.time + ((Date.now() - last.at) / 1000) * from : last.time, at: Date.now() };
       liveRate = target;
       src.rate = target;
       audio().setRate(target);
@@ -304,15 +322,15 @@ export function setFxMode(m: FxMode) {
 }
 function engineSetMode(m: FxMode) {
   if (m === mode) return;
-  const wasOn = engineOn();
+  const live = heard();
   const hallEdge = alone(m) || alone(mode);
   mode = m;
   flog(`chế độ → ${m}`);
   if (hallEdge) {
     applyEq();
     const r = rate();
-    if (liveRate !== r) {
-      if (wasOn && mix > 0.5 && !!source && source.id === curId) glideTo(r);
+    if (liveRate !== r || gliding) { // a speed picked together with the mode has only just begun to glide
+      if (live) glideTo(r);
       else {
         stopGlide();
         liveRate = r;
@@ -322,12 +340,10 @@ function engineSetMode(m: FxMode) {
   }
   // Đổi chế độ do người dùng bấm: nhạc nhỏ xuống một chút, đổi, rồi to dần lên trong ~1,5 giây
   // (vào 8D thì tiếng còn từ từ lan dần ra hai bên tai)
-  const live = wasOn && mix > 0.5 && !!source && source.id === curId;
   if (!live) {
     // Đang nghe tiếng thường (chưa có bộ hiệu ứng chạy): bật lên thì đợi bộ hiệu ứng sẵn sàng rồi mới nhỏ xuống - to lên
     swellNext = engineOn();
-    transTok++; // huỷ lần nhỏ xuống - to lên đang dở (nếu có) và trả âm lượng về bình thường
-    if (duck !== 1) rampDuck(1, 0.5);
+    cancelDip(); // huỷ lần nhỏ xuống - to lên đang dở (nếu có) và trả âm lượng về bình thường
     applyMode();
     return;
   }
@@ -559,11 +575,10 @@ function eqChanged(next: EqState) {
     eqLive = want;
     flog(want ? `equalizer bật (${eq.kind} · ${eq.preset[eq.kind]})` : 'equalizer tắt');
     if (wasOn === engineOn()) return; // 8D or a speed keeps the engine running either way
-    const live = wasOn && mix > 0.5 && !!source && source.id === curId;
+    const live = heard();
     if (!live) {
       swellNext = engineOn();
-      transTok++;
-      if (duck !== 1) rampDuck(1, 0.5);
+      cancelDip();
       applyMode();
       return;
     }
@@ -703,6 +718,35 @@ let duckNode: Node | null = null;
 let chain: { key: string; exit: Node; stop: () => void } | null = null;
 const chainKey = () => `${mode}|${reverbOn() ? 'reverb' : ''}`;
 
+// Loud songs through an effect can go over full scale. The library answers that by turning each block of 128 samples down
+// on its own (AudioPlayer.h, renderNormalizedQuantum), and a volume that jumps 375 times a second is a crackle: Tyson's
+// report 23/12, bass-heavy song under water, 156 % measured. Here the peaks are rounded off sample by sample instead:
+// nothing changes below 85 %, and the output never gets past 100 %
+function limiter(c: Ctx): Node {
+  try {
+    const N = 4097;
+    const RANGE = 4; // the curve covers −4 … 4
+    const KNEE = 0.85;
+    const curve = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const x = ((2 * i) / (N - 1) - 1) * RANGE;
+      const a = Math.abs(x);
+      curve[i] = a <= KNEE ? x : Math.sign(x) * (KNEE + (1 - KNEE) * 0.995 * Math.tanh((a - KNEE) / (1 - KNEE)));
+    }
+    const pre = c.createGain();
+    pre.gain.value = 1 / RANGE;
+    const shaper = c.createWaveShaper();
+    shaper.curve = curve;
+    pre.connect(shaper);
+    shaper.connect(c.destination);
+    limit = [pre, shaper];
+    return pre;
+  } catch (e) {
+    flog(`no limiter: ${String(e)} · src/player/fxEngine.ts (limiter)`);
+    return c.destination as unknown as Node;
+  }
+}
+let limit: unknown[] = []; // kept referenced for as long as the context lives
 function context(): Ctx | null {
   const A = lib();
   if (!A) return null;
@@ -719,7 +763,7 @@ function context(): Ctx | null {
     duckNode = ctx.createGain();
     duckNode.gain.value = duck;
     master.connect(duckNode);
-    duckNode.connect(ctx.destination);
+    duckNode.connect(limiter(ctx));
     audio().onUserVolume(() => setMix(mix, 0.05));
   } catch (e) {
     console.warn('[fx] AudioContext', e);
@@ -1026,8 +1070,10 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
         [lp1.frequency, f],
         [lp2.frequency, f * 1.6],
         [body.gain, 1 + 3 * depth],
-        [swell.gain, 0.86 - 0.1 * depth], // room for the bass lift: loud passages must not clip
-        [oscDepth.gain, 0.03 + 0.05 * depth],
+        // Taking the highs off a loud master makes its peaks taller, not lower, and the bass lift adds to that: measured
+        // up to 1.6 at the surface and 2.3 at the bottom, so the level comes down with the depth
+        [swell.gain, 0.57 - 0.19 * depth],
+        [oscDepth.gain, 0.02 + 0.02 * depth],
         [wet.gain, 0.1 + 0.16 * depth],
       ];
     };
@@ -1326,6 +1372,45 @@ let prog: { src: FxSource | null; p: number; ok: boolean } = { src: null, p: -1,
 // Vị trí trong bài lúc này theo trình phát chính (đang đổi tốc độ thì thời gian trong bài chạy nhanh / chậm hơn đồng hồ)
 const expected = () => (last.playing ? last.time + ((Date.now() - last.at) / 1000) * liveRate : last.time);
 
+// ---------- Next song while a mode is on ----------
+// The effects need a moment to open the next song. The main player used to be let through meanwhile, so every song began
+// with about a second of plain, louder sound (Tyson 23/12, Underwater). Now the main player stays silent and the effects
+// come in as soon as they run; only when they take longer than HOLD_MS is the plain sound let through.
+// The equalizer alone does not need this: the plain sound is close to it
+const HOLD_MS = 1200;
+let holdId: string | null = null;
+let holdTill = 0; // 0 = the song has not started to play yet
+let holdTimer: ReturnType<typeof setInterval> | null = null;
+function hold(id: string | null) {
+  if (!id || wantMix !== 1 || (mode === 'off' && speed === 'normal')) return;
+  holdId = id;
+  holdTill = 0;
+  if (holdTimer) clearInterval(holdTimer);
+  // the main player reports only every 0.5 s: look more often until the effects run
+  let looks = 0;
+  holdTimer = setInterval(() => {
+    if (!holdId || !engineOn()) endHold();
+    else if (++looks > 50) {
+      if (holdTimer) clearInterval(holdTimer); // paused or still loading: the regular reports go on from here
+      holdTimer = null;
+    } else if (holdId === curId && last.playing) sync();
+  }, 100);
+}
+function endHold() {
+  holdId = null;
+  if (holdTimer) clearInterval(holdTimer);
+  holdTimer = null;
+}
+function holding(): boolean {
+  if (!holdId || holdId !== curId) return false;
+  if (!last.playing) return true;
+  if (!holdTill) holdTill = Date.now() + HOLD_MS;
+  if (Date.now() < holdTill) return true;
+  flog(`next song: effects not ready after ${HOLD_MS} ms, plain sound until they are · src/player/fxEngine.ts (hold)`);
+  endHold();
+  return false;
+}
+
 function dropSource() {
   source?.close();
   source = null;
@@ -1373,6 +1458,7 @@ async function loadTrack(id: string) {
     flog(`không dựng được bài ${id}: ${String(e)}`);
     if (failedId !== id) showToast('fx.trackFail');
     failedId = id;
+    endHold();
     if (Math.abs(liveRate - rate()) > 0.001) settleRate();
   } finally {
     if (loadingTok === token) loadingId = null;
@@ -1470,7 +1556,7 @@ function reopen() {
     }
     return;
   }
-  if (wantMix !== 0) {
+  if (wantMix !== 0 && !holding()) {
     wantMix = 0;
     setMix(0, 0.15);
   }
@@ -1489,7 +1575,7 @@ function sync(force = false) {
     // Bài mới chưa sẵn: tiếng trả về trình phát chính, nguồn cũ tắt
     if (source?.playing) source.pause();
     stuck = { p: -1, at: Date.now() };
-    if (wantMix !== 0) {
+    if (wantMix !== 0 && !holding()) {
       wantMix = 0;
       setMix(0, 0.15);
     }
@@ -1541,6 +1627,7 @@ function sync(force = false) {
   }
   if (src.ended() && want < src.pos() - 1) {
     flog(`nguồn đã hết file (pos=${src.pos().toFixed(1)}) mà nhạc ở ${want.toFixed(1)}s → mở lại nguồn`);
+    hold(curId); // the song starts over, or the player is already on the next one
     reopen();
     return;
   }
@@ -1589,6 +1676,17 @@ function sync(force = false) {
     lastLog = now;
     flog(`ctx=${c.state} t=${c.currentTime.toFixed(1)} pos=${p.toFixed(1)} want=${want.toFixed(1)} mix=${mix.toFixed(2)} duck=${duck.toFixed(2)} vol=${audio().getUserVolume().toFixed(2)} · ${audio().volumeDebug()}`);
   }
+  if (holdId) {
+    if (prog.ok) {
+      endHold();
+      swellNext = false; // already over
+      quickSwell = false;
+      catchUp();
+    } else if (!holding()) {
+      wantMix = 0;
+      setMix(0, 0.15);
+    }
+  }
   if (wantMix !== 1 && !prog.ok) {
     // nguồn chưa chạy: tiếng vẫn ở trình phát chính (lần sau đồng bộ, nguồn nhích rồi mới chuyển)
     if (wantMix !== 0) {
@@ -1633,6 +1731,7 @@ export function fxTick(id: string | null, playing: boolean, time: number, durati
   const changed = id !== curId;
   curId = id;
   if (!engineOn() || !fxSupported()) return;
+  if (changed && id && source?.id !== id) hold(id);
   if (changed && id && source?.id !== id) dropSource(); // bỏ bài cũ trước khi mở bài mới
   // Chưa phát thì chưa mở file / dựng bộ hiệu ứng (vừa mở app mà đã mở stream → khựng ~1s lúc khởi động)
   if (!playing && !chain) {

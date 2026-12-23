@@ -15,8 +15,8 @@ import { showToast } from '../components/toastBridge';
 //   - trong lúc đang tải bài mới, tiếng vẫn ra từ trình phát chính (không bị im), tải xong thì chuyển dần sang bộ hiệu ứng
 // Bản app cũ chưa có thư viện này (cần cài bản build mới): fxSupported() = false, nút chọn chế độ báo cần cập nhật app.
 
-export type FxMode = 'off' | '8d' | 'hall';
-export const FX_MODES: FxMode[] = ['off', '8d', 'hall'];
+export type FxMode = 'off' | '8d' | 'hall' | 'water';
+export const FX_MODES: FxMode[] = ['off', '8d', 'hall', 'water'];
 // Tốc độ: chậm / nhanh đổi luôn cao độ (giống bản slowed / sped up trên mạng). Slowed + reverb thêm tiếng vang dài
 export type FxSpeed = 'slowedReverb' | 'slowed' | 'normal' | 'spedUp' | 'nightcore';
 export const FX_SPEEDS: FxSpeed[] = ['slowedReverb', 'slowed', 'normal', 'spedUp', 'nightcore'];
@@ -48,7 +48,7 @@ AsyncStorage.getItem(MODE_KEY)
   .then((v) => {
     // 'hall' was taken out of the sound sheet (05/12, kept in the engine): a saved 'hall' starts as off
     // 20/12: 'hall' is back in the sheet as Concert hall
-    if (v === '8d' || v === 'hall') {
+    if (v === '8d' || v === 'hall' || v === 'water') {
       mode = v;
       uiMode = v;
       modeListeners.forEach((l) => l());
@@ -61,8 +61,10 @@ const SPEED_KEY = 'zyx:fxSpeed';
 let speed: FxSpeed = 'normal';
 // Concert hall (mode 'hall') is heard alone: while it is on, speed plays at 1× and the equalizer is flat. Both keep
 // their picks and come back when it is turned off (Tyson 20/12)
-const rate = () => (mode === 'hall' ? 1 : SPEED_RATE[speed]);
-const reverbOn = () => mode !== 'hall' && speed === 'slowedReverb';
+// 23/12: Underwater (mode 'water') is heard alone too
+const alone = (m: FxMode) => m === 'hall' || m === 'water';
+const rate = () => (alone(mode) ? 1 : SPEED_RATE[speed]);
+const reverbOn = () => !alone(mode) && speed === 'slowedReverb';
 // Bộ hiệu ứng chạy khi có chế độ âm thanh HOẶC đang đổi tốc độ
 // (20/12) ... or the equalizer changes the sound (eqLive, further down)
 export const engineOn = () => mode !== 'off' || speed !== 'normal' || eqLive;
@@ -303,7 +305,7 @@ export function setFxMode(m: FxMode) {
 function engineSetMode(m: FxMode) {
   if (m === mode) return;
   const wasOn = engineOn();
-  const hallEdge = m === 'hall' || mode === 'hall';
+  const hallEdge = alone(m) || alone(mode);
   mode = m;
   flog(`chế độ → ${m}`);
   if (hallEdge) {
@@ -397,6 +399,53 @@ export function setHallLevel(key: HallKey, v: number) {
   }, 400);
 }
 
+// ---------- Underwater (23/12, Tyson's mock) ----------
+// One control: how deep, 0 (just under the surface) … 1 (the bottom)
+const WATER_KEY = 'zyx:water';
+export const WATER_DEFAULT = 0.45;
+let depth = WATER_DEFAULT;
+let waterApply: (() => void) | null = null; // set by the water chain that is playing
+let waterSave: ReturnType<typeof setTimeout> | null = null;
+AsyncStorage.getItem(WATER_KEY)
+  .then((v) => {
+    const x = v == null ? NaN : Number(v);
+    if (!(x >= 0 && x <= 1)) return;
+    depth = x;
+    hallListeners.forEach((l) => l());
+    waterApply?.();
+  })
+  .catch(() => {});
+export const getDepth = () => depth;
+export function useDepth(): number {
+  return useSyncExternalStore(
+    (l) => {
+      hallListeners.add(l);
+      return () => {
+        hallListeners.delete(l);
+      };
+    },
+    () => depth
+  );
+}
+export function setDepth(v: number) {
+  const x = Math.max(0, Math.min(1, Math.round(v * 100) / 100));
+  if (x === depth) return;
+  depth = x;
+  hallListeners.forEach((l) => l());
+  waterApply?.();
+  if (waterSave) clearTimeout(waterSave);
+  waterSave = setTimeout(() => {
+    waterSave = null;
+    AsyncStorage.setItem(WATER_KEY, String(depth)).catch(() => {});
+    flog(`underwater: depth ${Math.round(depth * 100)}`);
+  }, 400);
+}
+export function resetHall() {
+  setHallLevel('music', 0.2);
+  setHallLevel('voice', 0.85);
+  setHallLevel('reverb', 0.5);
+}
+
 // ---------- Equalizer (20/12, asked for by users; Tyson's approved mock) ----------
 // Two looks over one set of filters: Simple = 6 wide bands (drawn as a curve), Advanced = 10 octave bands (columns).
 // Each look keeps its own preset and its own Custom gains; only the look that is picked is heard.
@@ -484,7 +533,7 @@ function applyEq() {
   let peak = 0;
   eqNodes.forEach((n, i) => {
     const used = i < freqs.length;
-    const db = eq.on && used && mode !== 'hall' ? g[i] : 0;
+    const db = eq.on && used && !alone(mode) ? g[i] : 0;
     if (used) {
       n.frequency.value = freqs[i];
       n.Q.value = EQ_Q[eq.kind];
@@ -938,6 +987,62 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
       dry.gain.value = 0.85 / Math.max(1, vg, mg);
     }
     hallApply = set;
+  } else if (m === 'water') {
+    // Underwater: water swallows the high notes, more the deeper you go. Two soft low-pass filters in a row take them off;
+    // a slow, small swell of loudness (one wave every 6 s) and a short dark room give the feeling of being inside it.
+    // The filters stand still while the music plays and only glide when the depth is changed (a filter that is moved all
+    // the time crackles, as the first 8D did).
+    const lp1 = keep(c.createBiquadFilter());
+    const lp2 = keep(c.createBiquadFilter());
+    for (const f of [lp1, lp2]) f.type = 'lowpass';
+    lp1.Q.value = 0.9; // a faint ring at the edge: the hollow sound of water
+    lp2.Q.value = 0.55;
+    const body = keep(c.createBiquadFilter()); // the ears hear mostly this region under water
+    body.type = 'peaking';
+    body.frequency.value = 220;
+    body.Q.value = 0.8;
+    const swell = keep(c.createGain());
+    const osc = keep(c.createOscillator());
+    osc.frequency.value = 1 / 6;
+    const oscDepth = keep(c.createGain());
+    osc.connect(oscDepth);
+    oscDepth.connect(swell.gain);
+    sources.push(osc);
+    osc.start();
+    inp.connect(lp1);
+    lp1.connect(lp2);
+    lp2.connect(body);
+    body.connect(swell);
+    swell.connect(out);
+    const room = keep(c.createConvolver());
+    room.buffer = impulse(c, 0.8, 0.3, 0.75); // the one 8D uses: already made, no wait
+    const wet = keep(c.createGain());
+    swell.connect(room);
+    room.connect(wet);
+    wet.connect(out);
+    const now = (): [{ value: number; setTargetAtTime?: (v: number, t: number, k: number) => unknown }, number][] => {
+      const f = 2600 * Math.pow(260 / 2600, depth); // 2.6 kHz at the surface … 260 Hz at the bottom
+      return [
+        [lp1.frequency, f],
+        [lp2.frequency, f * 1.6],
+        [body.gain, 1 + 3 * depth],
+        [swell.gain, 0.86 - 0.1 * depth], // room for the bass lift: loud passages must not clip
+        [oscDepth.gain, 0.03 + 0.05 * depth],
+        [wet.gain, 0.1 + 0.16 * depth],
+      ];
+    };
+    for (const [p, v] of now()) p.value = v;
+    waterApply = () => {
+      const t = c.currentTime;
+      for (const [p, v] of now()) {
+        try {
+          if (p.setTargetAtTime) p.setTargetAtTime(v, t, 0.06);
+          else p.value = v;
+        } catch {
+          p.value = v;
+        }
+      }
+    };
   } else {
     inp.connect(out);
   }

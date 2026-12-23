@@ -122,7 +122,7 @@ function migrate(saved: unknown): unknown {
   return anchor ? { ...saved, miniPlayer: { ...mp, anchor } } : saved;
 }
 
-const LOOKS: readonly PlayerLook[] = ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame'];
+const LOOKS: readonly PlayerLook[] = ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame', 'minimal'];
 const isLook = (v: unknown): v is PlayerLook => LOOKS.includes(v as PlayerLook);
 
 // Cartoon is the Christmas style: putting it on opens the songs in the fireplace room (Lab, upright). Taking it off gives

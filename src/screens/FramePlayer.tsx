@@ -192,7 +192,7 @@ const ICON = 21; // the speaker under the bar, with its gap
 
 // Does the name fit on one line? A guess from its letters (Chinese, Japanese and Korean ones are twice as wide), so the
 // size is right from the first frame
-const lineWidth = (t: string, size: number) => {
+export const lineWidth = (t: string, size: number) => {
   let w = 0;
   for (const ch of t) w += ch > '\u2e7f' ? 1 : /[A-Z0-9MWmw]/.test(ch) ? 0.66 : /[ iljtfr.,:;'|()\-]/.test(ch) ? 0.32 : 0.54;
   return w * size;

@@ -29,6 +29,8 @@ export function Slider({
   track = 'rgba(255,255,255,0.25)',
   vertical = false,
   moving = false,
+  plain = false,
+  knob = false,
 }: {
   value: number;
   onChange?: (v: number) => void;
@@ -38,6 +40,8 @@ export function Slider({
   track?: string;
   vertical?: boolean;
   moving?: boolean; // Material: the wave runs along the bar (the song is playing)
+  plain?: boolean; // the same straight bar in every style (the Minimal player)
+  knob?: boolean; // a small square on the head (plain bars only)
 }) {
   const len = useSharedValue(1);
   const v = useSharedValue(Math.max(0, Math.min(1, value)));
@@ -145,7 +149,7 @@ export function Slider({
   // Material: the played part is a wavy line and the head a short upright bar (the Material 3 media slider). The wave
   // is drawn once at full length and stays put; a clipping view slides over it and the wave slides back by as much,
   // so only two transforms change while it moves
-  const wavy = skinMode.id === 'material' && !vertical;
+  const wavy = skinMode.id === 'material' && !vertical && !plain;
   const [w, setW] = useState(0);
   const wave = useMemo(() => {
     if (!wavy || w < 2) return '';
@@ -170,8 +174,9 @@ export function Slider({
   const restStyle = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * len.value + 8 }] }));
   const headStyle = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * len.value - 2 }, { scaleY: 1 + 0.25 * grow.value }] }));
   // Dot: the bar is a row of dots. Played dots take the fill colour, the head is the style's one red dot
-  const dotted = skinMode.id === 'dot' && !vertical;
+  const dotted = skinMode.id === 'dot' && !vertical && !plain;
   const dotHead = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * len.value - 6 }, { scale: 1 + 0.3 * grow.value }] }));
+  const knobStyle = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * len.value - 7 }, { scale: 1 + 0.2 * grow.value }] }));
   const dots = (color: string) => (
     <Svg width={w} height={32}>
       <Line x1={2} y1={16} x2={Math.max(2, w - 2)} y2={16} stroke={color} strokeWidth={4} strokeLinecap="round" strokeDasharray="0.01 8" />
@@ -244,6 +249,7 @@ export function Slider({
           >
             <Animated.View style={[fillBox, fillStyle]} />
           </Animated.View>
+          {knob ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 9, width: 14, height: 14, borderRadius: 4, backgroundColor: fill }, knobStyle]} /> : null}
         </View>
       )}
     </GestureDetector>

@@ -10,7 +10,7 @@ import { SnowLayer } from './kit/ToonSnow';
 //  - phía trên, giữa dock: thanh "Search" nhỏ kiểu màn hình chính iOS — chạm = sang trang Tìm kiếm + bật bàn phím
 //  - dock và thanh Search luôn hiện đủ, không thu khi cuộn
 // Chỉ dùng khi màn hình dọc; xoay ngang thì App dùng lại dock dạng thanh dọc
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from './T';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
@@ -45,6 +45,10 @@ const SQUISH = { stiffness: 600, damping: 28, mass: 1 };
 const HOLD_MS = 450;
 
 type Tab = Exclude<TabId, 'player'>;
+// Inside the open tab: glyph size, the gap to the name, the room left at both ends
+const GLYPH = 25;
+const NAME_GAP = 8;
+const NAME_PAD = 18;
 
 export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: TabId; onChange: (t: TabId) => void; onOpenPlayer: () => void; hidden: boolean }) {
   const { theme } = useTheme();
@@ -65,9 +69,14 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
   const dockW = W - M * 2;
   const PAD = 6;
   const inner = dockW - PAD * 2;
-  // ws: a closed tab (glyph only) · wa: the open one (glyph + name) takes what is left
-  const ws = Math.min(58, inner / (n + 1.2));
-  const wa = inner - ws * (n - 1);
+  // wa: the open tab is as wide as the longest name needs · ws: the closed tabs share the rest evenly (23/12, Tyson: the
+  // open tab used to take all that was left, so a short name like Live sat at the left of a half empty pill)
+  const [nameW, setNameW] = useState<Record<string, number>>({});
+  const onName = useCallback((label: string, w: number) => setNameW((m) => (Math.abs((m[label] ?? 0) - w) < 1 ? m : { ...m, [label]: w })), []);
+  const widthOf = (id: Tab) => nameW[t(LABELS[id])] ?? t(LABELS[id]).length * 8.3; // a guess until the text is measured
+  const longest = Math.max(0, ...tabs.map(widthOf));
+  const wa = Math.round(Math.min(inner - Math.min(50, inner / (n + 1.2)) * (n - 1), GLYPH + NAME_GAP + longest + NAME_PAD * 2));
+  const ws = (inner - wa) / Math.max(1, n - 1);
   const tw = ws;
   const idx = tabs.indexOf(active as Tab);
 
@@ -172,6 +181,8 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
                 wa={wa}
                 on={i === lastIdx.current}
                 label={t(LABELS[id])}
+                nameW={widthOf(id)}
+                onName={onName}
                 id={id}
                 color={text}
                 onColor={skinMode.id === 'material' || skinMode.id === 'cartoon' ? theme.colors.onAccent : accentText}
@@ -223,24 +234,34 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
 }
 
 // One tab of the bar. It is as wide as an open tab and placed by a transform: tabs after the open one are pushed right
-// by the extra width, and the name fades and slides out of the glyph as its tab opens
-function DockTab({ i, sel, ws, wa, on, label, id, color, onColor, onPress }: { i: number; sel: SharedValue<number>; ws: number; wa: number; on: boolean; label: string; id: Tab; color: string; onColor: string; onPress: () => void }) {
+// by the extra width. As it opens, the glyph moves from the middle of a closed tab to where glyph and name together stand
+// in the middle of the pill, and the name fades and slides out of the glyph
+function DockTab({ i, sel, ws, wa, on, label, nameW, onName, id, color, onColor, onPress }: { i: number; sel: SharedValue<number>; ws: number; wa: number; on: boolean; label: string; nameW: number; onName: (label: string, w: number) => void; id: Tab; color: string; onColor: string; onPress: () => void }) {
+  const start = Math.max(10, (wa - GLYPH - NAME_GAP - nameW) / 2);
+  const shift = start - (ws - GLYPH) / 2;
   const place = useAnimatedStyle(() => ({ transform: [{ translateX: i * ws + (wa - ws) * Math.min(1, Math.max(0, i - sel.value)) }] }));
+  const glyph = useAnimatedStyle(() => ({ transform: [{ translateX: shift * Math.min(1, Math.max(0, 1 - Math.abs(sel.value - i))) }] }));
   const name = useAnimatedStyle(() => {
     const open = Math.min(1, Math.max(0, 1 - Math.abs(sel.value - i)));
     return { opacity: open * open, transform: [{ translateX: (1 - open) * -14 }] };
   });
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, width: wa }, place]}>
-      <Pressable testID={`zyx-tab-${id}`} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={onPress} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ width: ws, alignItems: 'center' }}>
-          <DockGlyph id={id} size={25} color={on ? onColor : color} />
-        </View>
-        <Animated.View pointerEvents="none" style={[{ flex: 1, marginLeft: -6, paddingRight: 12 }, name]}>
+      <Pressable testID={`zyx-tab-${id}`} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={onPress} style={{ flex: 1, justifyContent: 'center' }}>
+        <Animated.View style={[{ width: ws, alignItems: 'center' }, glyph]}>
+          <DockGlyph id={id} size={GLYPH} color={on ? onColor : color} />
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: start + GLYPH + NAME_GAP, top: 0, bottom: 0, width: wa - start - GLYPH - NAME_GAP - 4, justifyContent: 'center' }, name]}>
           <Text numberOfLines={1} style={{ color: onColor, fontSize: 15, fontWeight: '700' }}>
             {label}
           </Text>
         </Animated.View>
+        {/* the name's own width, measured where nothing cuts it */}
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 0, top: 0, width: 240, flexDirection: 'row', opacity: 0 }}>
+          <Text numberOfLines={1} onLayout={(e) => onName(label, Math.ceil(e.nativeEvent.layout.width))} style={{ fontSize: 15, fontWeight: '700' }}>
+            {label}
+          </Text>
+        </View>
       </Pressable>
     </Animated.View>
   );

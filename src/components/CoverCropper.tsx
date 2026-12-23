@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text } from './T';
 import { Tap } from './Tap';
 import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
@@ -181,7 +182,7 @@ export function CoverCropper({
   const dim = 'rgba(0,0,0,0.6)';
 
   return (
-    <Modal visible animationType="slide" onRequestClose={onCancel} supportedOrientations={['portrait']}>
+    <Modal name="CoverCropper" visible animationType="slide" onRequestClose={onCancel} supportedOrientations={['portrait']}>
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000' }}>
       <GestureDetector gesture={gesture}>
       <View collapsable={false} style={StyleSheet.absoluteFill}>

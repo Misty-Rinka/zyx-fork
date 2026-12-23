@@ -5,7 +5,8 @@
 import { FrostFill } from '../kit/FrostFill';
 import { skinMode } from '../../theme/skin';
 import React, { useEffect, useState } from 'react';
-import { Image, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal } from '../kit/Modal';
 import { Text } from '../T';
 import { BlurView } from '../kit/Blur';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -120,7 +121,7 @@ function PersonPopup({ person, onClose }: { person: Person | null; onClose: () =
   useEffect(() => setPosts(person?.posts ?? []), [person]);
   useEffect(() => onPostPatch((p) => setPosts((l) => applyPatch(l, p))), []);
   return (
-    <Modal supportedOrientations={['portrait', 'landscape']} visible={!!person} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+    <Modal name="FollowRow" supportedOrientations={['portrait', 'landscape']} visible={!!person} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       {person && (
         <View style={StyleSheet.absoluteFill}>
           <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />

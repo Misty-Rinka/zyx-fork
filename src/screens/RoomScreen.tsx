@@ -9,7 +9,8 @@
 //   - landscape: cover and controls on the left, the panes on the right with the pane switch on the top row
 // The room's name is not shown in here (it is on the Live lobby cards). Colours come from the active theme.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal } from '../components/kit/Modal';
 import { Text, TextInput } from '../components/T';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -493,7 +494,7 @@ export function RoomScreen({ id }: { id: string }) {
 
       {people && <PeoplePopup members={members} myId={myId} onOpenUser={(uid) => push({ type: 'user', id: uid })} onClose={() => setPeople(false)} />}
 
-      <Modal visible={confirmEnd} transparent animationType="fade" statusBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setConfirmEnd(false)}>
+      <Modal name="RoomScreen" visible={confirmEnd} transparent animationType="fade" statusBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setConfirmEnd(false)}>
         <View style={styles.dim}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setConfirmEnd(false)} accessibilityLabel={t('common.close')} />
           <View style={[styles.dialog, { backgroundColor: theme.colors.bg }, pop && { borderWidth: 2.5, borderColor: popMode.ink }]}>

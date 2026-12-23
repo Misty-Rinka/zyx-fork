@@ -1,7 +1,9 @@
 import { EASE_SHEET } from '../theme/motion';
 import { isLightBg } from '../theme/accents';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated as RNAnimated, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated as RNAnimated, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Modal } from './kit/Modal';
+import { afterWindow } from './touchWatch';
 import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { isMat, matChip } from '../theme/skin';
@@ -214,7 +216,8 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         label: t('sheet.share'),
         icon: 'share-outline',
         run: () => {
-          Share.share({ message: `${track.title} - ${track.artist}\nhttps://music.youtube.com/watch?v=${track.id}` }).catch(() => {});
+          // In the player this menu is a window of its own: the share sheet waits until it is gone (touchWatch.ts afterWindow)
+          afterWindow('ActionSheet', () => void Share.share({ message: `${track.title} - ${track.artist}\nhttps://music.youtube.com/watch?v=${track.id}` }).catch(() => {}));
         },
       },
       {
@@ -484,7 +487,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         (dark ? (
           // Mở trong player: bảng nằm trong cửa sổ riêng (Modal) luôn ở trên cùng. Nhờ vậy hai trang sách nghiêng 3D của
           // player ngang không đè lên bảng, không phải duỗi phẳng chúng ra nữa (ảnh bìa và lời đứng yên khi mở bảng)
-          <Modal visible transparent animationType="none" statusBarTranslucent supportedOrientations={ORIENTATIONS} onRequestClose={close}>
+          <Modal name="ActionSheet" visible transparent animationType="none" statusBarTranslucent supportedOrientations={ORIENTATIONS} onRequestClose={close}>
             <GestureHandlerRootView style={{ flex: 1 }}>{sheetView}</GestureHandlerRootView>
           </Modal>
         ) : (

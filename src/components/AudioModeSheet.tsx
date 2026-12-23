@@ -9,7 +9,8 @@
 // than the one above it; let go past 180 pt (or flick) and it closes. The Log tile moved to Settings → Audio log.
 import { EASE_OUT as EASE } from '../theme/motion';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, TurboModuleRegistry, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, TurboModuleRegistry, useWindowDimensions, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text } from './T';
 import Animated, { Easing, FadeIn, LinearTransition, SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
@@ -50,7 +51,7 @@ const useShown = () => useSyncExternalStore((f) => (subs.add(f), () => subs.dele
 export function AudioModeHost() {
   const open = useShown();
   return (
-    <Modal visible={open} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShown(false)} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
+    <Modal name="AudioModeSheet" visible={open} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShown(false)} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
       {open && <Stack />}
     </Modal>
   );

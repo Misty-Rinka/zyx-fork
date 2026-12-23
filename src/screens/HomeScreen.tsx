@@ -35,7 +35,8 @@ import { useActionSheet as useHomeSheet } from '../components/ActionSheet';
 import { feedKey, useFeed } from '../components/FeedList';
 import type { Post } from '../data/social';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, LayoutChangeEvent, Modal, PixelRatio, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, LayoutChangeEvent, PixelRatio, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
+import { Modal } from '../components/kit/Modal';
 import { Text, TextInput } from '../components/T';
 import Animated, { Easing, FadeIn, FadeOut, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { setDockCollapsed, useDockCollapse } from '../components/dockCollapse';
@@ -517,7 +518,7 @@ export function RegionPicker({ open, anchor, region, onPick, onClose }: {
   const list = REGIONS.filter((k) => !q.trim() || fold(regionLabel(t, k)).includes(fold(q.trim())) || k.toLowerCase().includes(fold(q.trim())));
   const left = Math.min(Math.max(12, anchor.x), win.width - W - 12);
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent supportedOrientations={['portrait', 'landscape-left', 'landscape-right']} onRequestClose={onClose}>
+    <Modal name="HomeScreen" visible transparent animationType="none" statusBarTranslucent supportedOrientations={['portrait', 'landscape-left', 'landscape-right']} onRequestClose={onClose}>
       {/* the whole screen behind the popup closes it — including the Trending block itself */}
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('common.cancel')} />
       <Animated.View

@@ -11,7 +11,8 @@ import { ToonBadge, ToonFill } from './kit/ToonTile';
 // Motion: the panel slides in on a no-bounce spring (~300 ms); the tiles fade in one after another; the Support
 // gradient drifts and a sheen passes over it (transforms only, on the UI thread). Reduce Motion: plain fades, no shimmer.
 import React, { useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text } from './T';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -424,7 +425,7 @@ export function AccountDrawer() {
 
 
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => close()} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
+    <Modal name="AccountDrawer" visible transparent animationType="none" statusBarTranslucent onRequestClose={() => close()} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         {/* the strip of the app left on screen: lightly dimmed, not blurred; tap to close. The swipe to the right works
             anywhere on screen, the strip and the left edge included */}

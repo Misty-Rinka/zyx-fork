@@ -8,7 +8,8 @@
 //   FloatPopup  Modal with blur + dim, fade + lift in 200 ms, tap outside closes
 //   copyText    clipboard + light haptic
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInputProps, View } from 'react-native';
+import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInputProps, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { AText, Text, TextInput } from './T';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -344,7 +345,7 @@ export function FloatPopup({
   );
   const dark = theme.colors.statusBar === 'light-content';
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={close} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}>
+    <Modal name="PopKit" visible transparent animationType="none" statusBarTranslucent onRequestClose={close} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}>
       <View style={{ flex: 1 }}>
         <Animated.View style={[StyleSheet.absoluteFill, dimStyle]}>
           {Platform.OS === 'ios' && <BlurView intensity={30} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}

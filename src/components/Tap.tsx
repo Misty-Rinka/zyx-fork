@@ -21,6 +21,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { popMode } from '../theme/pop';
 import { GlassFill, hasIosDockGlass, popShadowOffset } from './Glass';
 import { useTheme } from '../theme/ThemeProvider';
+import { touchPressed } from './touchWatch';
 import { skinMode } from '../theme/skin';
 
 // Glass for all (19/12, Tyson: "cards and buttons are all glass, coloured buttons too"): a button that paints a surface
@@ -137,6 +138,7 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
       // doesn't light it (the scroll takes the touch before the delay ends). iOS lists do the same (07/12)
       unstable_pressDelay={kind === 'row' ? 110 : undefined}
       onPressIn={(e) => {
+        touchPressed();
         p.set(reduced ? withTiming(1, { duration: 90 }) : straight ? withTiming(1, DOWN) : withSpring(1, SQUISH));
         onPressIn?.(e);
       }}

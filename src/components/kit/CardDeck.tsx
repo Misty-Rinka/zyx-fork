@@ -8,7 +8,8 @@
 // The swipe runs on the UI thread (shared value `pos` = which card is in front, as a float). React only re-renders
 // when a swipe settles. Tap the front card to pick it, tap a side card to bring it to the front.
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, PixelRatio, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, PixelRatio, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal } from './Modal';
 import { Text } from '../T';
 import Animated, { SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
@@ -61,7 +62,7 @@ const mod = (a: number, n: number) => ((a % n) + n) % n;
 export function CardDeck(p: Props) {
   // The sheet is only built while open, so a closed deck costs nothing on Home
   return (
-    <Modal visible={p.open} transparent animationType="fade" statusBarTranslucent onRequestClose={p.onClose} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
+    <Modal name="CardDeck" visible={p.open} transparent animationType="fade" statusBarTranslucent onRequestClose={p.onClose} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
       {p.open && <Deck {...p} />}
     </Modal>
   );

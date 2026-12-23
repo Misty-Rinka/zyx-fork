@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -85,7 +86,7 @@ export function PostComposer({ visible, onClose, initial }: { visible: boolean; 
   const left = POST_MAX - body.length;
 
   return (
-    <Modal supportedOrientations={['portrait', 'landscape']} visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal name="PostComposer" supportedOrientations={['portrait', 'landscape']} visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: bg }}>
         {/* Thanh trên: Huỷ | Bài mới | Đăng */}
         <View style={[styles.top, { borderBottomColor: border, paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 10 }]}>

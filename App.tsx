@@ -15,6 +15,7 @@ import { ActivityIndicator, Animated, AppState, BackHandler, Image, Linking, Pla
 import { Text } from './src/components/T';
 import { pageForLink } from './src/data/shareLink';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { rootTouch } from './src/components/touchWatch';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ScreenSizeProvider } from './src/components/ScreenSize';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -1058,7 +1059,7 @@ setTimeout(() => void reportPreviousRun(previousSession), 4000);
 
 export default function App() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }} {...rootTouch}>
       <SafeAreaProvider>
         <ScreenSizeProvider>
         <ThemeProvider>

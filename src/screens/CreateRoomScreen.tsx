@@ -12,7 +12,8 @@
 // While you are already in a live room (one per person) the page offers to go back to it instead.
 import { GlassFill } from '../components/Glass';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal } from '../components/kit/Modal';
 import { AText, Text, TextInput } from '../components/T';
 import { useAnimatedBack } from '../nav/SwipeBack';
 import { Ionicons } from '@expo/vector-icons';
@@ -333,7 +334,7 @@ export function CreateRoomScreen({ asPage }: { asPage?: boolean } = {}) {
   const overlays = (
     <>
       <RoomCoverPicker visible={bgOpen !== null} initial={bgOpen ?? undefined} hasCustom={!!bgPick} onClose={() => setBgOpen(null)} onPick={setBgPick} />
-      <Modal visible={count > 0} transparent animationType="fade" statusBarTranslucent supportedOrientations={['portrait', 'landscape']}>
+      <Modal name="CreateRoomScreen" visible={count > 0} transparent animationType="fade" statusBarTranslucent supportedOrientations={['portrait', 'landscape']}>
         <View style={styles.countWrap}>
           <AText key={count} entering={countIn} style={styles.countText}>
             {count}

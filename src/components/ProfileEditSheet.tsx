@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text, TextInput } from './T';
 import { BlurView } from './kit/Blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -75,7 +76,7 @@ export function ProfileEditSheet({
   const translateY = show.interpolate({ inputRange: [0, 1], outputRange: [420, 0] });
 
   return (
-    <Modal supportedOrientations={['portrait', 'landscape']} visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal name="ProfileEditSheet" supportedOrientations={['portrait', 'landscape']} visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       {/* Nền mờ nhẹ, bấm ra ngoài để đóng */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: show }]}>
         <BlurView intensity={25} tint={glassTint} style={StyleSheet.absoluteFill} />

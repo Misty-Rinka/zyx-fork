@@ -3,7 +3,8 @@
 // comes from. The page behind blurs and dims; tap outside or a row to close. Quiet on purpose: one surface, hairlines,
 // line icons in one size, sentence-case labels.
 import React from 'react';
-import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from './kit/Blur';
@@ -27,7 +28,7 @@ export function CenterMenu({ visible, title, sub, items, onClose }: { visible: b
   const apple = hasAppleGlass && Platform.OS === 'ios' && theme.glass.material === 'all' && theme.style === 'glass';
   if (!visible) return null;
   return (
-    <Modal visible transparent animationType={apple ? 'none' : 'fade'} statusBarTranslucent onRequestClose={onClose} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
+    <Modal name="CenterMenu" visible transparent animationType={apple ? 'none' : 'fade'} statusBarTranslucent onRequestClose={onClose} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
       <View style={styles.wrap}>
         <Animated.View entering={apple ? FadeIn.duration(180) : undefined} style={StyleSheet.absoluteFill}>
           <BlurView intensity={16} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />

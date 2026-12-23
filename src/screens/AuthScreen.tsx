@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal } from '../components/kit/Modal';
 import { Text, TextInput } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
@@ -424,7 +425,7 @@ export function AuthScreen({ onDone, preview, onBack }: { onDone: () => void; pr
       </KeyboardAvoidingView>
 
       {/* Popup: username does not exist yet → create a new account? */}
-      <Modal supportedOrientations={['portrait', 'landscape']} visible={askCreate} transparent animationType="fade" onRequestClose={() => setAskCreate(false)}>
+      <Modal name="AuthScreen" supportedOrientations={['portrait', 'landscape']} visible={askCreate} transparent animationType="fade" onRequestClose={() => setAskCreate(false)}>
         <View style={styles.backdrop}>
           <View style={[styles.dialog, d.up]}>
             <Ionicons name="alert-circle-outline" size={34} color={d.ink} />

@@ -6,7 +6,8 @@
 // The header Alex (AlexButton) opens the customizer on tap; a long press brings the last message back. While a
 // message was put off ("Later") Alex keeps a red dot.
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
-import { AppState, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text } from './T';
 import { BlurView } from './kit/Blur';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -141,7 +142,7 @@ function AlexPopup({ m }: { m: Msg }) {
         : [{ label: track ? t('alexMsg.resume') : t('alexMsg.ok'), primary: true, onPress: play }];
   const text = '#FFFFFF';
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => dismiss(true)} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
+    <Modal name="AlexMessage" visible transparent animationType="none" statusBarTranslucent onRequestClose={() => dismiss(true)} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
       {/* the blur's strength never animates, only this wrapper's opacity */}
       <Animated.View style={[StyleSheet.absoluteFill, shade]}>
         <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />

@@ -1,7 +1,8 @@
 // Country picker (09/12): a searchable list of every country, opened from the account panel. The first row follows
 // the phone's own region again.
 import React, { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from './kit/Blur';
@@ -35,7 +36,7 @@ export function CountryPicker({ visible, onClose }: { visible: boolean; onClose:
   };
   const auto = !countryPicked();
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
+    <Modal name="CountryPicker" visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
       <View style={[styles.wrap, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 40 }]}>
         <BlurView intensity={16} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.16)' }]} />

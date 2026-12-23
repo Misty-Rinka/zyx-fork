@@ -8,7 +8,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../theme/ThemeProvider';
 import { landDockStrip } from '../components/layout';
 import { useScreenSize } from '../components/ScreenSize';
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, useWindowDimensions, View, StatusBar } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, useWindowDimensions, View, StatusBar } from 'react-native';
+import { Modal } from '../components/kit/Modal';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from '../components/kit/Blur';
@@ -234,7 +235,7 @@ export function MyCollectionScreen() {
       <ListPopup item={listPop} onClose={() => setListPop(null)} />
 
       {/* a filled card, large */}
-      <Modal visible={!!shown} transparent animationType="fade" statusBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setDetail(null)}>
+      <Modal name="MyCollectionScreen" visible={!!shown} transparent animationType="fade" statusBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setDetail(null)}>
         <View style={styles.center}>
           <BlurView intensity={22} tint="dark" style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5,4,10,0.5)' }]} />
@@ -285,7 +286,7 @@ function LibrarySheet({ visible, forPlace, onClose, onAdd }: { visible: boolean;
   const canOpen = (e: LibraryEntry) => e.kind === 'liked' || e.kind === 'local';
 
   return (
-    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={() => (inside ? setInside(null) : onClose())}>
+    <Modal name="MyCollectionScreen" visible={visible} transparent animationType="slide" statusBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={() => (inside ? setInside(null) : onClose())}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('common.close')} />
         <View style={styles.sheet}>
@@ -406,7 +407,7 @@ function ListPopup({ item, onClose }: { item: CollectionList | null; onClose: ()
     onClose();
   };
   return (
-    <Modal visible={!!item} transparent animationType="fade" statusBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={onClose}>
+    <Modal name="MyCollectionScreen" visible={!!item} transparent animationType="fade" statusBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={onClose}>
       <View style={styles.center}>
         <BlurView intensity={22} tint="dark" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5,4,10,0.5)' }]} />

@@ -4,7 +4,8 @@
 // expo-camera is native: on a build made before it was added, the module is missing, so this file only loads the
 // camera when the native part exists and otherwise never registers the Scan button (QrSheet hides it).
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Image, Linking, Modal, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, StyleSheet, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo-modules-core';
@@ -41,7 +42,7 @@ export function QrScannerHost() {
   const shown = useOpen();
   if (!hasCamera) return null;
   return (
-    <Modal visible={shown} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => set(false)}>
+    <Modal name="QrScanner" visible={shown} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => set(false)}>
       {shown && <Scanner />}
     </Modal>
   );

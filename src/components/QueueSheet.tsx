@@ -1,6 +1,7 @@
 import { skinMode } from '../theme/skin';
 import React, { startTransition, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { FrostFill } from './kit/FrostFill';
@@ -417,7 +418,7 @@ function Sheet({ visible, onClose, inModal }: SheetProps) {
   );
   if (!inModal) return body;
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent supportedOrientations={['portrait', 'landscape-left', 'landscape-right']} onRequestClose={onClose}>
+    <Modal name="QueueSheet" visible transparent animationType="none" statusBarTranslucent supportedOrientations={['portrait', 'landscape-left', 'landscape-right']} onRequestClose={onClose}>
       <GestureHandlerRootView style={{ flex: 1 }}>{body}</GestureHandlerRootView>
     </Modal>
   );

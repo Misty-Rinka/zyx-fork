@@ -5,7 +5,8 @@
 //      or my playlists); tapping one picks its cover
 // The card fades in and grows from 96% (never from 0); the backdrop fades. Steps cross-fade.
 import React, { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeOut, Keyframe, useReducedMotion } from 'react-native-reanimated';
@@ -202,7 +203,7 @@ export function RoomCoverPicker({
   );
 
   return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={close} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
+    <Modal name="RoomCoverPicker" visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={close} supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
       <View style={styles.wrap}>
         <Animated.View entering={reduced ? undefined : FadeIn.duration(180)} style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.glassTint === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.2)' }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.cancel')} />

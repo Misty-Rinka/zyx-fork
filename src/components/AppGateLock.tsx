@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { Linking, Modal, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
+import { Modal } from './kit/Modal';
 import { Text } from './T';
 import { Tap } from './Tap';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,7 +36,7 @@ export function AppGateLock() {
   const message = (theme.language === 'vi' ? gate.messageVi : gate.messageEn) ?? gate.messageEn ?? t('gate.message');
   const url = gate.url;
   return (
-    <Modal
+    <Modal name="AppGateLock"
       visible={gate.locked}
       animationType="none"
       statusBarTranslucent

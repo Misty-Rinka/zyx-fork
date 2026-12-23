@@ -3,7 +3,8 @@
 //   long-press  opens a small menu above the button with our 8 icons; the picked one is sent and becomes the button's icon
 // The choice is remembered on this phone ('rooms:reaction'). On the wire a reaction is its emoji (see ReactIcons).
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal } from './kit/Modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -73,7 +74,7 @@ function ReactMenu({ anchor, current, onPick, onClose }: { anchor: Anchor; curre
   });
 
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => close()} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}>
+    <Modal name="ReactButton" visible transparent animationType="none" statusBarTranslucent onRequestClose={() => close()} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}>
       <View style={{ flex: 1 }}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel="close" />
         <Animated.View style={[{ position: 'absolute', left, top, width: W, height: H, transformOrigin: `${originX}px ${H}px` }, cardStyle]}>

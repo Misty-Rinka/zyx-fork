@@ -3,20 +3,21 @@
 //   EqPage     Simple: a curve through 6 points. Advanced: 10 faders. Drag a band up or down; presets below
 //   HallPage   the same curve through Music, Voice, Reverb
 //   EightPage  a wave
-//   SleepPage  the time left and the choices
+//   SleepPage  the time left; the minutes are picked on the scale under the display
+//   FadePage   this song and the next one, overlapping by the seconds picked on the scale
 // Only the page that is shown is mounted, and only the pages with a clock redraw by themselves.
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedProps, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Text } from '../T';
 import { Tap } from '../Tap';
 import { hapticTick } from '../haptics';
-import { useT, type Translate } from '../../i18n';
+import { useT } from '../../i18n';
 import { usePlayerPick, useProgress } from '../../player/PlayerProvider';
-import { cancelSleepTimer, sleepAtEndOfTrack, sleepMinutes, type SleepTimer } from '../../player/sleepTimer';
+import { cancelSleepTimer, sleepAtEndOfTrack, type SleepTimer } from '../../player/sleepTimer';
 import { EQ_FREQS, EQ_MAX, EQ_PRESETS, HALL_KEYS, eqGains, setEqBand, setEqPreset, setHallLevel, useEq, useHall } from '../../player/fxEngine';
 import { Cassette } from './Cassette';
 import type { DeckLook } from './look';
@@ -25,7 +26,6 @@ export const PAGE_H = 184;
 export const FOOT_H = 48;
 const H = 146; // the draggable part
 const PAD = 14; // room above the highest and below the lowest value
-const PRESETS = [15, 30, 45, 60];
 
 export const clock = (s: number) => {
   const v = Math.max(0, Math.floor(s));
@@ -211,6 +211,43 @@ export function TapeTime({ look }: { look: DeckLook }) {
   return <Text style={{ color: look.soft, fontSize: 14, fontWeight: look.bold, fontVariant: ['tabular-nums'] }}>{`${clock(at)} / ${clock(duration)}`}</Text>;
 }
 
+// ---- crossfade
+const APath = Animated.createAnimatedComponent(Path);
+const FADE_H = 78;
+// One of the two songs: full on its own side, leaving (or coming in) over the overlap along the curve the player uses
+function ramp(sec: number, w: number, next: boolean) {
+  'worklet';
+  const ov = (Math.max(0, Math.min(6, sec)) / 6) * w * 0.58;
+  const gap = ov < 3 ? 2 : 0; // off: the songs stand side by side
+  const x = (v: number) => (next ? w - v : v);
+  const from = w / 2 - ov / 2 - gap;
+  let d = `M${x(0)} ${FADE_H}V0H${x(from)}`;
+  for (let i = 1; i <= 24; i++) d += `L${x(from + (ov * i) / 24).toFixed(1)} ${(FADE_H * (1 - Math.cos(((i / 24) * Math.PI) / 2))).toFixed(1)}`;
+  return `${d}V${FADE_H}Z`;
+}
+// pos: the scale's place in seconds, on the UI thread, so the shapes move with the finger. sec: the snapped value
+export function FadePage({ look, w, sec, pos, waits }: { look: DeckLook; w: number; sec: number; pos: SharedValue<number>; waits: boolean }) {
+  const t = useT();
+  const { track, queue, index } = usePlayerPick('track', 'queue', 'index');
+  const next = queue[index + 1];
+  const a = useAnimatedProps(() => ({ d: ramp(pos.value, w, false) }));
+  const b = useAnimatedProps(() => ({ d: ramp(pos.value, w, true) }));
+  return (
+    <View style={{ height: PAGE_H + FOOT_H, alignItems: 'center' }}>
+      <Text style={{ color: look.on, fontSize: 48, lineHeight: 56, fontWeight: look.bold, fontVariant: ['tabular-nums'], letterSpacing: -1.5 }}>{sec ? t('deck.sec', { n: sec }) : t('am.off')}</Text>
+      <Svg width={w} height={FADE_H} style={{ marginTop: 12, opacity: waits ? 0.45 : 1 }}>
+        <APath animatedProps={a} fill={look.line} />
+        <APath animatedProps={b} fill={look.soft} fillOpacity={0.6} />
+      </Svg>
+      <View style={{ alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingHorizontal: 16, marginTop: 10 }}>
+        <Text numberOfLines={1} style={{ flex: 1, color: look.on, fontSize: 13, fontWeight: look.bold }}>{track.title}</Text>
+        <Text numberOfLines={1} style={{ flex: 1, color: look.soft, fontSize: 13, fontWeight: look.bold, textAlign: 'right' }}>{next?.title ?? ''}</Text>
+      </View>
+      <Text numberOfLines={2} style={{ position: 'absolute', left: 16, right: 16, bottom: 12, color: look.soft, fontSize: 12, textAlign: 'center' }}>{t(waits ? 'deck.fadeWait' : 'deck.fadeNote')}</Text>
+    </View>
+  );
+}
+
 // ---- sleep timer
 function Left({ sleep, render }: { sleep: SleepTimer; render: (left: number | null) => React.ReactNode }) {
   return sleep.kind === 'at' ? <LeftAt endsAt={sleep.endsAt} render={render} /> : sleep.kind === 'endOfTrack' ? <LeftSong render={render} /> : <>{render(null)}</>;
@@ -228,47 +265,31 @@ function LeftSong({ render }: { render: (left: number | null) => React.ReactNode
   return <>{render(Math.max(0, duration - useProgress()))}</>;
 }
 
-export function SleepKeyLabel({ sleep, style }: { sleep: SleepTimer; style: React.ComponentProps<typeof Text>['style'] }) {
+// what the Sleep button shows: the time left, or Off
+export function SleepValue({ sleep, style }: { sleep: SleepTimer; style: React.ComponentProps<typeof Text>['style'] }) {
   const t = useT();
-  return (
-    <Left
-      sleep={sleep}
-      render={(left) => (
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[style, { fontVariant: ['tabular-nums'] }]}>
-          {left == null ? t('deck.kSleep') : clock(left)}
-        </Text>
-      )}
-    />
-  );
+  return <Left sleep={sleep} render={(left) => <Text numberOfLines={1} style={[style, { fontVariant: ['tabular-nums'] }]}>{left == null ? t('am.off') : clock(left)}</Text>} />;
 }
 
-const sleepNote = (sleep: SleepTimer, t: Translate) => {
-  if (sleep.kind === 'endOfTrack') return t('am.stopsEnd');
-  if (sleep.kind === 'off') return t('deck.pick');
-  const d = new Date(sleep.endsAt);
-  return t('deck.stopsAt', { time: `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` });
+const at = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-export function SleepPage({ look, sleep, onCustom }: { look: DeckLook; sleep: SleepTimer; onCustom: () => void }) {
+// live: the minutes under the needle while the scale is being pulled
+export function SleepPage({ look, sleep, live }: { look: DeckLook; sleep: SleepTimer; live: number | null }) {
   const t = useT();
-  const own = sleep.kind === 'at' && !PRESETS.includes(sleep.minutes);
+  const big = (s: string) => <Text style={{ color: look.on, fontSize: 60, lineHeight: 70, fontWeight: look.bold, fontVariant: ['tabular-nums'], letterSpacing: -1.5 }}>{s}</Text>;
+  const end = sleep.kind === 'endOfTrack' && live == null;
+  const note = live ? t('deck.stopsAt', { time: at(Date.now() + live * 60_000) }) : live === 0 || sleep.kind === 'off' ? t('deck.pick') : sleep.kind === 'at' ? t('deck.stopsAt', { time: at(sleep.endsAt) }) : t('am.stopsEnd');
   return (
     <>
-      <View style={{ height: PAGE_H, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-        <Left
-          sleep={sleep}
-          render={(left) => (
-            <Text style={{ color: look.on, fontSize: 56, lineHeight: 64, fontWeight: look.bold, fontVariant: ['tabular-nums'], letterSpacing: -1 }}>{left == null ? t('am.off') : clock(left)}</Text>
-          )}
-        />
-        <Text style={{ color: look.soft, fontSize: 14, fontWeight: look.bold, textAlign: 'center', paddingHorizontal: 16 }}>{sleepNote(sleep, t)}</Text>
+      <View style={{ height: PAGE_H, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+        {live != null ? big(live ? clock(live * 60) : t('am.off')) : <Left sleep={sleep} render={(left) => big(left == null ? t('am.off') : clock(left))} />}
+        <Text style={{ color: look.soft, fontSize: 14, fontWeight: look.bold, textAlign: 'center', paddingHorizontal: 16 }}>{note}</Text>
       </View>
-      <View style={styles.foot}>
-        {PRESETS.map((n) => (
-          <Word key={n} look={look} und label={String(n)} a11y={t('sleep.chipMin', { n })} on={sleep.kind === 'at' && sleep.minutes === n} onPress={() => sleepMinutes(n)} />
-        ))}
-        <Word look={look} und label={t('deck.songEnd')} on={sleep.kind === 'endOfTrack'} onPress={sleepAtEndOfTrack} />
-        <Word look={look} und label={t('deck.own')} on={own} onPress={onCustom} />
+      <View style={[styles.foot, { justifyContent: 'center' }]}>
+        <Word look={look} und label={t('deck.end')} on={end} onPress={() => (end ? cancelSleepTimer() : sleepAtEndOfTrack())} />
       </View>
     </>
   );

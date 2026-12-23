@@ -37,7 +37,7 @@ export function cancelSleepTimer() {
 export function getSleepTimer() {
   return state;
 }
-// Crossfade would start the next song 6 s early; the end-of-track timer has to let the song end alone
+// Crossfade would start the next song a few seconds early; the end-of-track timer has to let the song end alone
 export function sleepBlocksCrossfade() {
   return state.kind === 'endOfTrack';
 }

@@ -953,7 +953,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       checkStallRef.current();
       // Chế độ âm thanh (8D / Phòng hoà nhạc) bám theo trình phát chính
       fxTick(queueRef.current[indexRef.current]?.id ?? null, s.playing, s.currentTime, s.duration ?? 0);
-      // Chuyển bài mượt (crossfade 6 giây) — chỉ khi không bật bộ hiệu ứng
+      // Chuyển bài mượt (crossfade, player/crossfade.ts) — chỉ khi không bật bộ hiệu ứng
       if (s.isLoaded) audio().crossfadeTick(s.currentTime, s.duration ?? 0, s.playing, !engineOn() && !sleepBlocksCrossfade(), (m) => flog(m, 'music'));
       // Sleep timer (fade out, then pause; or pause at the end of this song). Counted as an app pause, not "stopped by the system"
       if (s.isLoaded) {

@@ -1,10 +1,12 @@
 // Audio mode as a tape deck (23/12, Tyson's approved mock "ZYX sound sheet"; same layout in every style, colours and
-// shapes in look.ts). From the top: header, the display with the speed ruler under it, five press-down keys.
+// shapes in look.ts). From the top: header, the display with a ruler under it, four press-down keys that change the
+// sound, and two buttons for what is a matter of time: Crossfade and Sleep (23/12, layout A of his mocks).
 //   - The display shows the page of the key pressed last. All pages are equally high, so the sheet never changes size.
 //   - Concert hall and Underwater are heard alone: 8D, the other one, EQ and Speed are locked while one is on, and come
 //     back as they were when it is turned off.
-//   - Sleep shows and hides its page; its lamp is lit while a timer runs. With that page up, pressing a key that is
-//     already on only goes back to its page; the next press turns it off.
+//   - Crossfade and Sleep show and hide their page and always say where they stand. Their scale takes the place of the
+//     speed ruler, so there is one ruler at a time. With such a page up, pressing a key that is already on only goes
+//     back to its page; the next press turns it off.
 // Motion runs on the UI thread and only while its page is up; closing the sheet unmounts everything.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -18,21 +20,24 @@ import { Text } from '../T';
 import { Tap } from '../Tap';
 import { hapticTick } from '../haptics';
 import { SnowCap } from '../kit/ToonSnow';
-import { useActionSheet } from '../ActionSheet';
-import { liveSleepTimer } from '../sleepTimerSheet';
+import { liveSleepTimer, sleepLeftMinutes } from '../sleepTimerSheet';
 import { useT } from '../../i18n';
 import { useTheme } from '../../theme/ThemeProvider';
 import { EASE_OUT as EASE } from '../../theme/motion';
 import { WATER_DEFAULT, resetHall, setDepth, setEqKind, setEqOn, setFxMode, setFxSpeed, useDepth, useEq, useFxMode, useFxSpeed, type EqKind, type FxSpeed } from '../../player/fxEngine';
-import { sleepMinutes, useSleepTimer } from '../../player/sleepTimer';
+import { cancelSleepTimer, sleepMinutes, useSleepTimer } from '../../player/sleepTimer';
+import { FADE_MAX, FADE_STEP, setCrossfade, useCrossfade } from '../../player/crossfade';
 import { OutputChip } from './OutputChip';
+import { Scale, type ScaleSpec } from './Scale';
 import { Sea } from './Sea';
-import { EightPage, EqPage, FOOT_H, HallPage, PAGE_H, SleepKeyLabel, SleepOff, SleepPage, TapePage, TapeTime, Word } from './pages';
+import { EightPage, EqPage, FadePage, FOOT_H, HallPage, PAGE_H, SleepValue, SleepOff, SleepPage, TapePage, TapeTime, Word } from './pages';
 import { deckLook, type DeckLook } from './look';
 
 const STOPS: FxSpeed[] = ['slowed', 'normal', 'spedUp', 'nightcore'];
 const TOP_H = 44;
 const SCREEN_H = TOP_H + PAGE_H + FOOT_H;
+const FADE: Omit<ScaleSpec, 'zero'> = { max: FADE_MAX, step: FADE_STEP, unit: 48, tick: 0.25, mid: 0.5, big: 1, glide: 0.05 };
+const SLEEP: Omit<ScaleSpec, 'zero'> = { max: 600, step: 1, unit: 8, tick: 1, mid: 5, big: 15, glide: 0.25 };
 let eightBefore = false; // 8D was on when Hall / Underwater took over: it comes back after
 
 export function DeckSheet({ onClosed }: { onClosed: () => void }) {
@@ -40,13 +45,25 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
-  const { openInput, toast } = useActionSheet();
   const { width: winW, height: winH } = useWindowDimensions();
   const mode = useFxMode();
   const speed = useFxSpeed();
   const eq = useEq();
   const sleep = liveSleepTimer(useSleepTimer());
-  const [sleepPage, setSleepPage] = useState(false);
+  const fade = useCrossfade();
+  const [side, setSide] = useState<'fade' | 'sleep' | null>(null); // the page of a button is up
+  const [live, setLive] = useState<number | null>(null); // what is under the needle while its scale is pulled
+  const sleepMin = sleep.kind === 'at' ? sleepLeftMinutes(sleep) : 0;
+  // the scale follows the timer down while its page is up
+  const [, tick] = useState(0);
+  const counting = side === 'sleep' && sleep.kind === 'at';
+  useEffect(() => {
+    if (!counting) return;
+    const id = setInterval(() => tick((n) => n + 1), 15_000);
+    return () => clearInterval(id);
+  }, [counting]);
+  const fadePos = useSharedValue(fade);
+  const sleepPos = useSharedValue(sleepMin);
   const look = useMemo(() => deckLook(theme.colors, theme.style), [theme]);
 
   // ---- open, drag down, close
@@ -86,9 +103,13 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
   const alone = hall || sea;
   const eight = mode === '8d';
   const eqOn = eq.on && !alone;
+  const show = (s: typeof side) => {
+    setLive(null);
+    setSide(s);
+  };
   const press = (on: boolean, flip: () => void) => () => {
-    if (sleepPage && on) return setSleepPage(false); // only back to its page
-    setSleepPage(false);
+    show(null);
+    if (side && on) return; // only back to its page
     flip();
   };
   const solo = (m: 'hall' | 'water') => () => {
@@ -101,38 +122,18 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
     { id: 'hall', name: t('am.hall'), label: t('deck.kHall'), on: hall, off: sea, run: press(hall, solo('hall')) },
     { id: 'water', name: t('deck.water'), label: t('deck.kWater'), on: sea, off: hall, run: press(sea, solo('water')) },
     { id: 'eq', name: t('eq.title'), label: t('deck.kEq'), on: eqOn, off: alone, run: press(eqOn, () => setEqOn(!eq.on)) },
-    { id: 'sleep', name: t('sleep.title'), label: '', on: sleepPage || sleep.kind !== 'off', off: false, run: () => setSleepPage((v) => !v) },
   ];
-  const custom = () => {
-    close();
-    setTimeout(
-      () =>
-        openInput({
-          title: t('sleep.customTitle'),
-          placeholder: t('sleep.customHint'),
-          numeric: true,
-          onSubmit: (s) => {
-            const n = Number(s.trim().replace(',', '.'));
-            if (!Number.isInteger(n) || n < 1 || n > 600) return;
-            sleepMinutes(n);
-            toast(t('sleep.toastMin', { n }));
-          },
-        }),
-      450
-    );
-  };
-
   // ---- sizes. Landscape: the display on the left, ruler and keys on the right
   const wide = winW > winH;
-  const short = !wide && winH - insets.top - insets.bottom < 640; // small phones: lower keys, so nothing has to scroll
+  const short = !wide && winH - insets.top - insets.bottom < 660; // small phones: lower keys, so nothing has to scroll
   const edge = Number(look.sheet.borderWidth) || 0;
   const sheetW = Math.min(winW - insets.left - insets.right - 24, wide ? 760 : 460);
   const inner = sheetW - 2 * edge - 40;
   const screenW = Math.round(wide ? inner * 0.52 : inner);
   const w = screenW - 2 * (Number(look.screen.borderWidth) || 0);
 
-  const page = sleepPage ? 'sleep' : sea ? 'sea' : hall ? 'hall' : eqOn ? 'eq' : eight ? '8d' : 'tape';
-  const title = { sleep: t('sleep.title'), sea: t('deck.water'), hall: t('am.hall'), eq: eight ? `${t('eq.title')}, 8D` : t('eq.title'), '8d': t('am.8d'), tape: t('am.normal') }[page];
+  const page = side ?? (sea ? 'sea' : hall ? 'hall' : eqOn ? 'eq' : eight ? '8d' : 'tape');
+  const title = { fade: t('deck.fade'), sleep: t('sleep.title'), sea: t('deck.water'), hall: t('am.hall'), eq: eight ? `${t('eq.title')}, 8D` : t('eq.title'), '8d': t('am.8d'), tape: t('am.normal') }[page];
   const wet = page === 'sea';
   const wetInk = look.sea.foam;
 
@@ -156,7 +157,8 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
       {page === 'eq' && <EqPage look={look} w={w} />}
       {page === 'hall' && <HallPage look={look} w={w} />}
       {page === '8d' && <EightPage look={look} w={w} />}
-      {page === 'sleep' && <SleepPage look={look} sleep={sleep} onCustom={custom} />}
+      {page === 'sleep' && <SleepPage look={look} sleep={sleep} live={live} />}
+      {page === 'fade' && <FadePage look={look} w={w} sec={live ?? fade} pos={fadePos} waits={mode !== 'off' || eq.on || speed !== 'normal'} />}
       {(wet || page === 'hall') && (
         <View pointerEvents="box-none" style={styles.bottom}>
           <Text style={{ color: wet ? wetInk : look.soft, fontSize: 12, flexShrink: 1 }}>{t('deck.alone')}</Text>
@@ -165,22 +167,37 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
       )}
     </View>
   );
-  const ruler = <Ruler look={look} w={wide ? inner - screenW - 16 : w} speed={speed} locked={alone} />;
+  const rulerW = wide ? inner - screenW - 16 : w;
+  const ruler =
+    side === 'fade' ? (
+      <Scale key="fade" look={look} w={rulerW} spec={{ ...FADE, zero: t('am.off') }} value={fade} pos={fadePos} label={t('deck.fade')} text={fade ? t('deck.sec', { n: fade }) : t('am.off')} onLive={setLive} onPick={setCrossfade} />
+    ) : side === 'sleep' ? (
+      // stops at the end of the song: the minutes are not in use, pulling the scale brings them back
+      <Scale key="sleep" look={look} w={rulerW} spec={{ ...SLEEP, zero: t('am.off') }} value={sleepMin} pos={sleepPos} faded={sleep.kind === 'endOfTrack' && live == null} label={t('sleep.title')} text={sleepMin ? t('sleep.chipMin', { n: sleepMin }) : t('am.off')} onLive={setLive} onPick={(n) => (n ? sleepMinutes(n) : cancelSleepTimer())} />
+    ) : (
+      <Ruler look={look} w={rulerW} speed={speed} locked={alone} />
+    );
   const tray = (
-    <View style={[styles.keys, look.tray]}>
-      {keys.map((k, i) => (
-        <DeckKey key={k.id} look={look} short={short} i={i} n={keys.length} on={k.on} lit={k.id === 'sleep' ? sleep.kind !== 'off' : k.on} locked={k.off} name={k.name} onPress={k.run}>
-          {(style) =>
-            k.id === 'sleep' ? (
-              <SleepKeyLabel sleep={sleep} style={style} />
-            ) : (
+    <View>
+      <View style={[styles.keys, look.tray]}>
+        {keys.map((k, i) => (
+          <DeckKey key={k.id} look={look} short={short} i={i} n={keys.length} on={k.on} lit={k.on} locked={k.off} name={k.name} onPress={k.run}>
+            {(style) => (
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={style}>
                 {k.label}
               </Text>
-            )
-          }
-        </DeckKey>
-      ))}
+            )}
+          </DeckKey>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: look.id === 'cartoon' || look.id === 'pop' ? 14 : 10 }}>
+        <SideButton look={look} short={short} on={side === 'fade'} name={t('deck.fade')} onPress={() => show(side === 'fade' ? null : 'fade')}>
+          {(style) => <Text numberOfLines={1} style={[style, { fontVariant: ['tabular-nums'] }]}>{fade ? t('deck.sec', { n: fade }) : t('am.off')}</Text>}
+        </SideButton>
+        <SideButton look={look} short={short} on={side === 'sleep'} name={t('deck.sleep')} onPress={() => show(side === 'sleep' ? null : 'sleep')}>
+          {(style) => <SleepValue sleep={sleep} style={style} />}
+        </SideButton>
+      </View>
     </View>
   );
   const box = [look.screen, { backgroundColor: look.screenBg }];
@@ -210,7 +227,9 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
                 <View style={{ overflow: 'hidden', borderRadius: Math.max(0, Number(look.screen.borderRadius) - edge) }}>{screen}</View>
               </View>
               <View style={{ flex: 1, justifyContent: 'space-between' }}>
-                <View style={box}>{ruler}</View>
+                <View style={box}>
+                  <View style={{ overflow: 'hidden', borderRadius: Math.max(0, Number(look.screen.borderRadius) - edge) }}>{ruler}</View>
+                </View>
                 {tray}
               </View>
             </View>
@@ -333,11 +352,33 @@ function DeckKey({ look, short, i, n, on, lit, locked, name, onPress, children }
   );
 }
 
+// Crossfade and Sleep: a flat button with its name and where it stands
+function SideButton({ look, short, on, name, onPress, children }: { look: DeckLook; short: boolean; on: boolean; name: string; onPress: () => void; children: (style: LabelStyle) => React.ReactNode }) {
+  const own = look.side;
+  const key = look.key(on, 1, 4);
+  const ink = own ? (on ? own.inkOn : own.ink) : look.keyInk(on);
+  return (
+    <Tap
+      kind="button"
+      radius={18}
+      haptic="light"
+      onPress={onPress}
+      accessibilityLabel={name}
+      accessibilityState={{ selected: on }}
+      style={[styles.sideBtn, own ? { borderRadius: 18, backgroundColor: on ? own.bgOn : own.bg } : key, { height: short ? 46 : 54 }]}
+    >
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: ink, fontSize: 15, fontWeight: look.bold, flexShrink: 1 }}>{name}</Text>
+      {children({ color: ink, opacity: 0.68, flexShrink: 0, fontSize: 14, fontWeight: look.bold })}
+    </Tap>
+  );
+}
+
 const styles = StyleSheet.create({
   sheet: { position: 'absolute', borderCurve: 'continuous' },
   head: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   top: { height: TOP_H, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: FOOT_H, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   keys: { flexDirection: 'row' },
+  sideBtn: { flex: 1, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingHorizontal: 14 },
   key: { alignItems: 'center', justifyContent: 'space-between', paddingTop: 14, paddingBottom: 14, paddingHorizontal: 3 },
 });

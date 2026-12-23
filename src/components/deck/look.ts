@@ -37,6 +37,7 @@ export interface DeckLook {
   keyFace?: (on: boolean) => [string, string]; // top and bottom of the key's face
   keyInk: (on: boolean) => string;
   lamp: (on: boolean, lit: boolean) => ViewStyle;
+  side?: { bg: string; bgOn: string; ink: string; inkOn: string }; // Crossfade and Sleep, where the keys' own look does not fit a flat button
   tape: { shell: string; raised: string; metal: string; label: string; stripes: [string, string, string]; ink: string; pack: string; edge?: string };
   sea: { swells: [string, string, string, string]; deep: string; foam: string; phones: string; edge?: string };
 }
@@ -96,6 +97,7 @@ export function deckLook(C: Palette, style: Theme['style']): DeckLook {
       tray: { gap: 8 },
       key: (on) => ({ height: 88, borderRadius: 18, backgroundColor: on ? (dark ? '#343434' : '#E3E3DF') : dark ? '#1F1F1F' : L.up, boxShadow: on ? L.dnShadow : L.upShadow, transform: on ? [{ translateY: 3 }] : [] }),
       keyInk: () => T,
+      side: { bg: dark ? '#1F1F1F' : L.up, bgOn: T, ink: T, inkOn: C.bg },
       lamp: (_, lit) => ({ width: 8, height: 8, borderRadius: 4, backgroundColor: lit ? '#FF453A' : dark ? '#050505' : '#CFCFCB' }),
       tape: { shell: dark ? '#1D1D1D' : '#2B2B2B', raised: dark ? '#333333' : '#414141', metal: '#6A6A66', label: '#F2F2EE', stripes: ['#C9C9C4', '#8C8C87', '#FF453A'], ink: '#0A0A0A', pack: '#575754' },
       sea: dark
@@ -173,6 +175,7 @@ export function deckLook(C: Palette, style: Theme['style']): DeckLook {
     keyFace: (on) => (on ? [hsl(h, 0.28, 0.705), hsl(h, 0.33, 0.77)] : [hsl(h, 0.5, 0.875), hsl(h, 0.34, 0.752)]),
     keyInk: () => hsl(h, 0.18, 0.125),
     lamp: (_, lit) => ({ ...bar(), backgroundColor: lit ? '#D9431B' : 'rgba(38,35,26,0.25)' }),
+    side: { bg: hsl(h, 0.2, 0.19), bgOn: hsl(h, 1, 0.91), ink: hsl(h, 0.6, 0.92), inkOn: hsl(h, 0.18, 0.125) },
     tape: { shell: hsl(h, 0.24, 0.187), raised: hsl(h, 0.23, 0.276), metal: hsl(h, 0.18, 0.47), label: hsl(h, 0.53, 0.866), stripes: ['#D98E32', '#B4502F', '#3F5A55'], ink: '#26231A', pack: '#5A3D22' },
     sea: { swells: ['#6FA39A', '#3F7C77', '#2B5F60', '#1D494E'], deep: '#071619', foam: '#E3F1E6', phones: '#F3D9A0' },
   };

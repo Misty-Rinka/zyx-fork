@@ -20,7 +20,6 @@ import { useContentInsets } from '../components/FloatingDock';
 import { LANGUAGES, useT } from '../i18n';
 import { useNav } from '../nav/Nav';
 import { signOut, useSession } from '../data/auth';
-import { setCrossfade, useCrossfade } from '../player/crossfade';
 import { setHistoryPaused, useHistoryPaused } from '../data/historyPause';
 import { setCrashReports, useCrashReports } from '../data/crashReports';
 import { FrostFill } from '../components/kit/FrostFill';
@@ -124,11 +123,10 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const [editOpen, setEditOpen] = React.useState(false);
   const syncErr = useProfileSyncError();
   const crashReports = useCrashReports();
-  const crossfade = useCrossfade();
   const historyOff = useHistoryPaused();
   const isAdmin = useIsAdmin();
   const enter = useRotateEnter();
-  useRenderProbe('Cài đặt', { theme, landscape, t, push, pad, session, profile, syncErr, crossfade });
+  useRenderProbe('Cài đặt', { theme, landscape, t, push, pad, session, profile, syncErr });
   const pop = theme.style === 'pop';
   const { text, textSecondary } = theme.colors;
 
@@ -221,12 +219,11 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   );
 
   const haptics = useHaptics();
-  // Listening: crossfade, listening history (museum), Spotify import
+  // Listening: listening history (museum), Spotify import
   const playback = (
     <Group label={t('settings.group.playback')} color={GROUP_COLORS.sky}>
-      {/* Crossfade: the old song fades out while the next one fades in over 6 seconds */}
-      <Row first left={<IconTile name="shuffle" />} title={t('settings.crossfade')} hint={t('settings.crossfadeHint')} right={<Toggle value={crossfade} onChange={setCrossfade} />} />
-      <Row left={<IconTile name="phone-portrait" />} title={t('settings.haptics')} hint={t('settings.hapticsHint')} right={<Toggle value={haptics} onChange={setHaptics} />} />
+      {/* Crossfade moved to the Audio mode sheet (23/12) */}
+      <Row first left={<IconTile name="phone-portrait" />} title={t('settings.haptics')} hint={t('settings.hapticsHint')} right={<Toggle value={haptics} onChange={setHaptics} />} />
       <Row left={<IconTile name="eye-off" />} title={t('settings.historyPause')} hint={t('settings.historyPauseHint')} right={<Toggle value={historyOff} onChange={setHistoryPaused} />} />
       <Row left={<IconTile name="time" />} title={t('museum.rowTitle')} right={<Chevron />} onPress={() => push({ type: 'stats' })} />
       {/* Import playlists from other apps (28/11): Spotify first */}

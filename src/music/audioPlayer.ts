@@ -251,22 +251,26 @@ export function showNowPlaying(meta: AudioMetadata) {
 }
 
 
-// ---------------- Crossfade giữa bài (6 giây) ----------------
+// ---------------- Crossfade giữa bài ----------------
+// 23/12: the length is the user's choice, 0 (off) to 6 s in half seconds (Audio mode → Crossfade); the "6 giây" below is
+// the longest one.
 // Còn 6 giây là hết bài: mở thêm một trình phát phụ chạy nốt đuôi bài cũ (đúng chỗ đang nghe), rồi cho trình phát chính
 // sang bài kế ngay (màn hình khoá, chạy nền, lịch sử... đi theo bài mới như bình thường). Trong 6 giây đó đuôi bài cũ
 // nhỏ dần, bài mới to dần (kiểu "công suất đều": tổng âm lượng không bị hụt ở giữa).
 // Trình phát phụ được mở sẵn từ lúc còn ~10 giây để kịp tải; tới giờ mà chưa tải xong thì thôi, chuyển bài bình thường.
 // Không chạy khi: tắt trong Cài đặt, đang bật Chế độ âm thanh / đổi tốc độ (bộ hiệu ứng tự lo tiếng), lặp 1 bài, bài < 30 giây.
-export const CROSSFADE_SEC = 6;
-let xfadeOn = false;
+let xSec = 0; // 0 = off
+let xStart: ReturnType<typeof setTimeout> | null = null; // the exact start: status updates come only every 0.5 s
 let tail: AudioPlayer | null = null;
 let xState: 'idle' | 'prep' | 'fading' = 'idle';
 let xFor: string | null = null; // bài (key) đã crossfade / đang chuẩn bị — mỗi bài một lần
 let xTimer: ReturnType<typeof setInterval> | null = null;
 
-export function setCrossfadeEnabled(on: boolean) {
-  xfadeOn = on;
-  if (!on) endCrossfade();
+export function setCrossfadeSeconds(sec: number) {
+  if (sec === xSec) return;
+  xSec = sec;
+  if (xState !== 'fading') endCrossfade(); // a tail made ready for the old length is dropped
+  if (!sec) endCrossfade();
 }
 
 function releaseTail() {
@@ -284,6 +288,8 @@ function releaseTail() {
 export function endCrossfade() {
   if (xTimer) clearInterval(xTimer);
   xTimer = null;
+  if (xStart) clearTimeout(xStart);
+  xStart = null;
   releaseTail();
   xState = 'idle';
   if (xIn !== 1) {
@@ -324,7 +330,7 @@ export function crossfadeTick(time: number, duration: number, playing: boolean, 
   const p = pl;
   // Not in the background: the fade needs steady updates that Android does not give with the screen off
   const bg = AppState.currentState !== 'active';
-  if (!p || !xfadeOn || !allowed || !playing || bg || !(duration >= 30) || loopOne || rate !== 1) {
+  if (!p || !xSec || !allowed || !playing || bg || !(duration >= 30) || loopOne || rate !== 1) {
     if (xState === 'prep') endCrossfade();
     return;
   }
@@ -334,7 +340,7 @@ export function crossfadeTick(time: number, duration: number, playing: boolean, 
   const nextReady = cur < p.trackCount - 1;
   if (xState === 'idle') {
     if (!nextReady || !key || xFor === key || !uris[cur]) return;
-    if (remaining <= CROSSFADE_SEC + 4 && remaining > CROSSFADE_SEC + 0.6) {
+    if (remaining <= xSec + 4 && remaining > xSec + 0.6) {
       xFor = key;
       xState = 'prep';
       try {
@@ -347,14 +353,27 @@ export function crossfadeTick(time: number, duration: number, playing: boolean, 
     return;
   }
   // prep
-  if (!nextReady || keys[cur] !== xFor || remaining > CROSSFADE_SEC + 4.5) {
+  if (!nextReady || keys[cur] !== xFor || remaining > xSec + 4.5) {
     endCrossfade(); // tua ngược / đổi bài / bỏ bài kế: thôi
     return;
   }
-  if (remaining > CROSSFADE_SEC) return;
+  if (xStart) return;
+  // The start is timed: with a fade of half a second, waiting for the next status update could miss it altogether
+  const wait = remaining - xSec;
+  if (wait > 0.7) return;
+  const t0 = Date.now();
+  xStart = setTimeout(() => {
+    xStart = null;
+    startFade(time + (Date.now() - t0) / 1000, duration, log);
+  }, Math.max(0, wait * 1000));
+}
+
+function startFade(time: number, duration: number, log?: (m: string) => void) {
+  const p = pl;
   const t = tail;
+  if (xState !== 'prep' || !p || keys[p.currentIndex] !== xFor) return;
   if (!t || !t.isLoaded) {
-    log?.('crossfade: đuôi bài chưa tải kịp → chuyển bài bình thường');
+    log?.('crossfade: the end of the song was not loaded in time, normal change · src/music/audioPlayer.ts (startFade)');
     endCrossfade();
     return;
   }
@@ -370,9 +389,9 @@ export function crossfadeTick(time: number, duration: number, playing: boolean, 
       xIn = 0;
       applyVolume();
       p.next(); // trình phát chính sang bài kế (app được báo qua trackChanged như khi hết bài)
-      log?.(`crossfade ${CROSSFADE_SEC}s từ ${from.toFixed(1)}s`);
+      log?.(`crossfade ${xSec}s from ${from.toFixed(1)}s · src/music/audioPlayer.ts (startFade)`);
       xT0 = Date.now();
-      xMs = Math.max(1000, (duration - from) * 1000);
-      xTimer = setInterval(stepFade, 120);
+      xMs = Math.max(300, Math.min(xSec, duration - from) * 1000);
+      xTimer = setInterval(stepFade, xSec < 2 ? 50 : 120);
     });
 }

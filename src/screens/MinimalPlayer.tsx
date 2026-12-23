@@ -6,7 +6,8 @@
 //  - lyrics: the cover shrinks into the top left corner with the names beside it and the words take the middle. One value
 //    does it all on the UI thread: lp, 0 = player, 1 = lyrics
 //  - pull down anywhere but on the lyrics to close
-//  - sideways: the cover, four buttons in a standing pill, the song and the controls on the left, the lyrics always open on the right
+//  - sideways: the cover, the song and the controls centred on the left, the lyrics always open in
+//    the middle, four buttons in a standing pill at the right edge
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -149,10 +150,10 @@ export function MinimalNowPlaying({
   const coverY = Math.round(roomTop + (room - S) / 2);
   const cornerX = 26;
 
-  // ---- sideways: a left column measured from what the phone leaves free (camera, home bar), the words take the rest
+  // ---- sideways: a left column measured from what the phone leaves free (camera, home bar), then the words, then the pill
   const land = W > H;
   const L = Math.max(insets.left + 10, 66); // clear of the close button on phones without a camera there
-  const R = Math.max(insets.right + 4, 28);
+  const R = Math.max(insets.right, 20); // from the pill to the edge
   const freeTop = Math.max(insets.top, 14) + 4;
   const freeEnd = H - Math.max(insets.bottom, 12);
   const PLAYL = Math.round(Math.min(70, Math.max(56, H * 0.158)));
@@ -160,17 +161,15 @@ export function MinimalNowPlaying({
   const TIME = 46;
   const PILLW = 52;
   const SL = Math.round(Math.min(230, freeEnd - freeTop - NAME - TIME - PLAYL - 18));
-  const COL = Math.max(232, SL + 14 + PILLW);
+  const COL = Math.round(Math.max(SL, Math.min(320, Math.max(248, W * 0.33))));
   const spare = Math.max(0, freeEnd - freeTop - SL - NAME - TIME - PLAYL - 18);
   const topL = Math.round(freeTop + spare * 0.4);
   const nameL = topL + SL + 8 + Math.round(spare * 0.2);
   const timeL = nameL + NAME + 4;
   const rowL = timeL + TIME + 6 + Math.round(spare * 0.2);
-  // the pill is as tall as the cover; where that would squeeze its buttons (small phones) it goes on past the name
-  const tall = SL < 160;
-  const pillH = tall ? nameL + NAME - topL : SL;
-  const nameWL = tall ? COL - PILLW - 14 : COL;
-  const longL = lineWidth(title, 20) > nameWL * 1.04;
+  const pillH = Math.min(freeEnd - freeTop, 232);
+  const pillTop = Math.round(freeTop + (freeEnd - freeTop - pillH) / 2);
+  const longL = lineWidth(title, 20) > COL * 1.04;
   const ruleX = L + COL + Math.round(Math.min(32, W * 0.034));
   const wordsX = ruleX + Math.round(Math.min(38, W * 0.04));
   const wordsTop = roomTop + SMALL + 16;
@@ -211,7 +210,7 @@ export function MinimalNowPlaying({
   const lyrics = useMemo(() => <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} scale={0.86} ink={pal.ink} fadeStops={[0.1, 0.86]} />, [lyr.status, lyr.lyrics, seekTo, pal.ink]);
 
   const landLyrics = useMemo(
-    () => (land ? <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} scale={W < 700 ? 0.78 : H > 410 ? 0.94 : 0.86} ink={pal.ink} focus={Math.round(H * 0.27)} fadeStops={[0.12, 0.76]} /> : null),
+    () => (land ? <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} scale={W < 700 ? 0.68 : H > 410 ? 0.84 : 0.76} ink={pal.ink} focus={Math.round(H * 0.27)} fadeStops={[0.12, 0.76]} /> : null),
     [land, W, H, lyr.status, lyr.lyrics, seekTo, pal.ink]
   );
 
@@ -260,19 +259,19 @@ export function MinimalNowPlaying({
           <View collapsable={false} style={{ position: 'absolute', left: L - 56, top: topL - 8 }}>{close}</View>
         </CloseZone>
         <CloseZone>
-          <View collapsable={false} style={[styles.fill, { position: 'absolute', left: L, top: topL, width: SL, height: SL, borderRadius: SL * 0.17, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: pal.tile }]}>{picture(SL)}</View>
+          <View collapsable={false} style={[styles.fill, { position: 'absolute', left: L + Math.round((COL - SL) / 2), top: topL, width: SL, height: SL, borderRadius: SL * 0.17, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: pal.tile }]}>{picture(SL)}</View>
         </CloseZone>
         <CloseZone>
-          <View collapsable={false} style={[styles.pill, { left: L + COL - PILLW, width: PILLW, top: topL, height: pillH, borderRadius: PILLW / 2, backgroundColor: pal.pill }]}>
+          <View collapsable={false} style={[styles.pill, { right: R, width: PILLW, top: pillTop, height: pillH, borderRadius: PILLW / 2, backgroundColor: pal.pill }]}>
             {like}
             {sound}
             {queue}
             {more}
           </View>
         </CloseZone>
-        <View pointerEvents="none" style={{ position: 'absolute', left: L, width: nameWL, top: nameL, height: NAME, justifyContent: 'center' }}>
-          <Text numberOfLines={longL ? 2 : 1} style={{ color: pal.ink, fontSize: longL ? 16 : 20, lineHeight: longL ? 20 : 26, fontWeight: '600', letterSpacing: -0.2 }}>{title}</Text>
-          <Text numberOfLines={1} style={{ color: pal.soft, fontSize: longL ? 13 : 15, lineHeight: longL ? 18 : 22 }}>{artist}</Text>
+        <View pointerEvents="none" style={{ position: 'absolute', left: L, width: COL, top: nameL, height: NAME, justifyContent: 'center' }}>
+          <Text numberOfLines={longL ? 2 : 1} style={{ color: pal.ink, textAlign: 'center', fontSize: longL ? 16 : 20, lineHeight: longL ? 20 : 26, fontWeight: '600', letterSpacing: -0.2 }}>{title}</Text>
+          <Text numberOfLines={1} style={{ color: pal.soft, textAlign: 'center', fontSize: longL ? 13 : 15, lineHeight: longL ? 18 : 22 }}>{artist}</Text>
         </View>
         <CloseZone>
           <View collapsable={false} style={{ position: 'absolute', left: L, width: COL, top: timeL }}>
@@ -283,7 +282,7 @@ export function MinimalNowPlaying({
           <View collapsable={false} style={[styles.row, { left: L - 12, width: COL + 24, top: rowL, height: PLAYL }]}>{controls(PLAYL)}</View>
         </CloseZone>
         <View pointerEvents="none" style={{ position: 'absolute', left: ruleX, width: 1, top: freeTop + 14, height: freeEnd - freeTop - 28, backgroundColor: pal.track }} />
-        <View style={{ position: 'absolute', left: wordsX, right: R, top: 0, bottom: 0 }}>{landLyrics}</View>
+        <View style={{ position: 'absolute', left: wordsX, right: R + PILLW + 22, top: 0, bottom: 0 }}>{landLyrics}</View>
         <QueueSheet visible={queueOpen} onClose={() => setQueueOpen(false)} />
       </View>
     );

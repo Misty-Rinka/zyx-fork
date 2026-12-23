@@ -1,3 +1,46 @@
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/AudioContextHostObject.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/AudioContextHostObject.cpp
+index 4e9bbaee..2feedfdf 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/AudioContextHostObject.cpp
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/AudioContextHostObject.cpp
+@@ -74,7 +74,9 @@ JSI_HOST_FUNCTION_IMPL(AudioContextHostObject, createMediaElementSource) {
+   auto fileSourceHostObject = sourceObject.getHostObject<AudioFileSourceNodeHostObject>(runtime);
+   auto *fileSourceRaw = fileSourceHostObject->audioFileSourceNode();
+   auto mediaElementHostObject = std::make_shared<MediaElementAudioSourceNodeHostObject>(
+-      std::static_pointer_cast<AudioContext>(context_), fileSourceRaw);
++      std::static_pointer_cast<AudioContext>(context_),
++      fileSourceRaw,
++      fileSourceHostObject->rawNode()->handle);
+   auto object = jsi::Object::createFromHostObject(runtime, mediaElementHostObject);
+   object.setExternalMemoryPressure(runtime, mediaElementHostObject->getMemoryPressure());
+   return object;
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/sources/MediaElementAudioSourceNodeHostObject.h b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/sources/MediaElementAudioSourceNodeHostObject.h
+index 067505b6..741e8994 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/sources/MediaElementAudioSourceNodeHostObject.h
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/sources/MediaElementAudioSourceNodeHostObject.h
+@@ -7,6 +7,7 @@
+ #include <audioapi/core/sources/MediaElementAudioSourceNode.h>
+ #include <audioapi/types/NodeOptions.h>
+ #include <memory>
++#include <utility>
+ 
+ namespace audioapi {
+ 
+@@ -14,12 +15,14 @@ class MediaElementAudioSourceNodeHostObject : public AudioNodeHostObject {
+  public:
+   explicit MediaElementAudioSourceNodeHostObject(
+       const std::shared_ptr<AudioContext> &context,
+-      AudioFileSourceNode *fileSource)
++      AudioFileSourceNode *fileSource,
++      std::shared_ptr<utils::graph::NodeHandle> fileSourceHandle)
+       : AudioNodeHostObject(
+             context->getGraph(),
+             std::make_unique<MediaElementAudioSourceNode>(
+                 context,
+                 fileSource,
++                std::move(fileSourceHandle),
+                 MediaElementAudioSourceOptions(
+                     static_cast<int>(fileSource->getOutputChannelNumber().value())))) {}
+ };
 diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/sources/AudioFileSourceNode.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/core/sources/AudioFileSourceNode.cpp
 index b5f129e..fef2df6 100644
 --- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/sources/AudioFileSourceNode.cpp
@@ -112,6 +155,75 @@ index 9d5e2a6..93ce20a 100644
  
    /// @brief Drops any partially consumed decoder chunk retained for sub-1.0x playback.
    /// @note Audio thread only.
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/sources/MediaElementAudioSourceNode.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/core/sources/MediaElementAudioSourceNode.cpp
+index 3e51653c..660b9c4e 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/sources/MediaElementAudioSourceNode.cpp
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/core/sources/MediaElementAudioSourceNode.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include <atomic>
+ #include <memory>
++#include <utility>
+ 
+ namespace audioapi {
+ 
+@@ -16,8 +17,12 @@ uint64_t MediaElementAudioSourceNode::generateBindingId() {
+ MediaElementAudioSourceNode::MediaElementAudioSourceNode(
+     const std::shared_ptr<BaseAudioContext> &context,
+     AudioFileSourceNode *fileSource,
++    std::shared_ptr<utils::graph::NodeHandle> fileSourceHandle,
+     const MediaElementAudioSourceOptions &options)
+-    : AudioNode(context, options), bindingId_(generateBindingId()), fileSource_(fileSource) {
++    : AudioNode(context, options),
++      bindingId_(generateBindingId()),
++      fileSourceHandle_(std::move(fileSourceHandle)),
++      fileSource_(fileSource) {
+   if (fileSource_ != nullptr) {
+     fileSource_->bindMediaElementSource(bindingId_);
+   }
+@@ -30,7 +35,9 @@ MediaElementAudioSourceNode::~MediaElementAudioSourceNode() {
+ }
+ 
+ bool MediaElementAudioSourceNode::canBeDestructed() const {
+-  return fileSourceNodePaused();
++  // Same rule as the file source itself. A finished source is not "paused", and waiting for a pause that never comes
++  // would keep both nodes forever now that this node keeps the file source alive.
++  return fileSource_ == nullptr || fileSource_->canBeDestructed();
+ }
+ 
+ std::optional<size_t> MediaElementAudioSourceNode::getOutputChannelNumber() const {
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/sources/MediaElementAudioSourceNode.h b/node_modules/react-native-audio-api/common/cpp/audioapi/core/sources/MediaElementAudioSourceNode.h
+index ad388c49..3fc0eb6c 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/sources/MediaElementAudioSourceNode.h
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/core/sources/MediaElementAudioSourceNode.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <audioapi/core/AudioNode.h>
++#include <audioapi/core/utils/graph/NodeHandle.h>
+ #include <cstdint>
+ #include <memory>
+ #include <optional>
+@@ -15,6 +16,7 @@ class MediaElementAudioSourceNode : public AudioNode {
+   explicit MediaElementAudioSourceNode(
+       const std::shared_ptr<BaseAudioContext> &context,
+       AudioFileSourceNode *fileSource,
++      std::shared_ptr<utils::graph::NodeHandle> fileSourceHandle,
+       const MediaElementAudioSourceOptions &options);
+ 
+   ~MediaElementAudioSourceNode() override;
+@@ -38,6 +40,11 @@ class MediaElementAudioSourceNode : public AudioNode {
+   static uint64_t generateBindingId();
+ 
+   const uint64_t bindingId_;
++  /// Shares ownership of the graph handle that owns `fileSource_`. The two nodes are not linked in the graph, so
++  /// without this the file source could be destroyed first and leave `fileSource_` dangling: the destructor,
++  /// onOutputsDisconnected(), canBeDestructed() and processNode() would then read freed memory. The host graph only
++  /// destroys a node whose handle nobody else holds, so the file source now always goes after this node.
++  std::shared_ptr<utils::graph::NodeHandle> fileSourceHandle_;
+   AudioFileSourceNode *fileSource_;
+ };
+ 
 diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/decoding/SeekDecoderDaemon.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/decoding/SeekDecoderDaemon.cpp
 index ae24170..005f625 100644
 --- a/node_modules/react-native-audio-api/common/cpp/audioapi/decoding/SeekDecoderDaemon.cpp

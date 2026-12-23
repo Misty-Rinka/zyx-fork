@@ -179,6 +179,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VER=$(node -p "require('./src/app.json').expo.version")
+          # An older draft of this version is replaced. A published release is never touched
+          for ID in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq ".[] | select(.draft and .tag_name == \"v$VER\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$ID"
+          done
           gh release create "v$VER" out/Zyx.apk out/Zyx-32bit.apk out/Zyx-unsigned.ipa \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
             --title "ZYX v$VER" --notes-file src/RELEASE_NOTES.md

@@ -1494,6 +1494,8 @@ function streamSource(c: Ctx, id: string, uri: string): FxSource | null {
 // node down on the GC thread while the audio graph is still running and crashes (EXC_BAD_ACCESS in
 // AudioFileSourceNode::releaseMediaElementSource). Keep closed sources referenced for a while so they are
 // not collected right after a track change; only the oldest ones are released.
+// 23/12: the cause is fixed in patches/react-native-audio-api (the media node now keeps its file source alive). This
+// stays for apps installed before that patch.
 const graveyard: unknown[][] = [];
 const GRAVEYARD_MAX = 30;
 function bury(...objs: unknown[]) {

@@ -26,7 +26,8 @@ This version is a new install: it changes native parts, so v1.4.0 cannot update 
 - Albums that came up empty open, and songs played from an album show their artist.
 - Android asks for the notification permission, so the player's controls show on Android 13 and later.
 - Slowed and sped-up sound is clean, no longer drifts, and no longer drops out when you come back to the app.
-- Two Android crashes, and a freeze on iPhone after leaving the app in the middle of a swipe.
+- A crash when changing songs with a sound mode or another speed on.
+- Two more Android crashes, and a freeze on iPhone after leaving the app in the middle of a swipe.
 
 ### Still being watched
 - Android phones with less power can feel slow in the first moments after opening the app.

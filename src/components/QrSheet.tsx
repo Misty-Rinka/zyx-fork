@@ -7,24 +7,18 @@
 // to enter a friend's code: it shows who that is with Add friend, as the scanner does. The QR code itself still
 // holds zyx://u/<id> so older builds keep scanning it.
 // Drawn with react-native-qrcode-svg (MIT, on top of react-native-svg which the app already has); no native code.
-import { mono } from '../theme/skin';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import * as Clipboard from 'expo-clipboard';
-import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
-import { Image } from './kit/Img';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import { Text, TextInput } from './T';
+import { BackHandler, Pressable, Share, StyleSheet, View } from 'react-native';
+import { PopButtons, PopFace, PopTitle, PopupSheet, usePopLook } from './kit/Popup';
+import { TextInput } from './T';
 import QRCode from 'react-native-qrcode-svg';
-import { Ionicons } from '@expo/vector-icons';
 import { useT } from '../i18n';
-import { useTheme } from '../theme/ThemeProvider';
-import { popMode } from '../theme/pop';
 import { currentAccount } from '../data/auth';
 import { useProfile } from '../data/profile';
 import { userLink } from '../data/shareLink';
 import { findByCode, NeedAccount, setFollow, type ProfileCard } from '../data/community';
 import { useNav } from '../nav/Nav';
-import { Tap } from './Tap';
 import { log } from '../data/applog';
 
 let open = false;
@@ -63,21 +57,18 @@ export function QrSheetHost() {
   }, [shown]);
   if (!shown) return null;
   return (
-    <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]} accessibilityViewIsModal>
+    <View style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
       <QrCard />
-    </Animated.View>
+    </View>
   );
 }
 
 function QrCard() {
   const t = useT();
-  const { theme } = useTheme();
   const { push } = useNav();
   const profile = useProfile();
   const acc = currentAccount();
-  const pop = popMode.on;
-  const ink = popMode.ink;
-  const { text, textSecondary, accent, onAccent, surface } = theme.colors;
+  const look = usePopLook();
   const link = acc?.id ? userLink(acc.id) : '';
   const code = acc ? `zyx/${acc.username}` : '';
   const [copied, setCopied] = useState(false);
@@ -130,114 +121,53 @@ function QrCard() {
     setEntry('');
   };
 
-  const edge = pop && { borderWidth: 2.5, borderColor: ink };
-  const well = { backgroundColor: pop ? '#FFFFFF' : theme.colors.bg };
-  const wide = (label: string, onPress: () => void, primary?: boolean) => (
-    <Tap kind="button" radius={23} onPress={onPress} style={[styles.wide, primary ? { backgroundColor: accent } : well, edge]}>
-      <Text style={{ color: primary ? onAccent : pop ? ink : text, fontSize: 15, fontWeight: '700' }}>{label}</Text>
-    </Tap>
-  );
-  return (
-    <View style={StyleSheet.absoluteFill}>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.55)' }]} onPress={() => set(false)} accessibilityLabel={t('common.close')} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.center} pointerEvents="box-none">
-        <View style={[styles.card, { backgroundColor: surface }, pop ? { borderWidth: 2.5, borderColor: ink, boxShadow: `5px 5px 0px ${ink}` } : { boxShadow: '0px 24px 60px rgba(0,0,0,0.5)' }]}>
-          {found ? (
-            // the person behind the code just entered
-            <>
-              <View style={[styles.avatar, { width: 84, height: 84, borderRadius: 42, backgroundColor: mono(found.color) }, edge]}>
-                {found.avatar ? <Image source={{ uri: found.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#fff', fontSize: 30, fontWeight: '800' }}>{found.name.slice(0, 1).toUpperCase()}</Text>}
-              </View>
-              <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '800', marginTop: 12 }}>
-                {found.name}
-                <Text style={{ color: textSecondary, fontWeight: '600' }}>{found.tag ? ` #${found.tag}` : ''}</Text>
-              </Text>
-              {added && found.id !== acc?.id && <Text style={{ color: textSecondary, fontSize: 13, textAlign: 'center', marginTop: 6 }}>{t('qr.added')}</Text>}
-              {note && <Text style={{ color: textSecondary, fontSize: 13, textAlign: 'center', marginTop: 6 }}>{t(note)}</Text>}
-              <View style={[styles.linkRow, { marginTop: 20 }]}>
-                {wide(t('qr.back'), back)}
-                {busy ? (
-                  <View style={[styles.wide, { backgroundColor: accent }, edge]}>
-                    <ActivityIndicator color={onAccent} />
-                  </View>
-                ) : added ? (
-                  wide(t('qr.goProfile'), () => {
-                    set(false);
-                    push({ type: 'user', id: found.id });
-                  }, true)
-                ) : (
-                  wide(t('qr.addFriend'), add, true)
-                )}
-              </View>
-            </>
-          ) : (
-            <>
-              <View style={[styles.avatar, { backgroundColor: mono(profile.avatarColor) }, edge]}>
-                {profile.avatar ? <Image source={{ uri: profile.avatar }} style={StyleSheet.absoluteFill} /> : <Ionicons name="person" size={30} color="rgba(255,255,255,0.85)" />}
-              </View>
-              <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '800', marginTop: 10 }}>
-                {profile.name}
-                <Text style={{ color: textSecondary, fontWeight: '600' }}>{` #${profile.tag}`}</Text>
-              </Text>
-              {acc ? (
-                <View style={[styles.qr, edge]}>
-                  <QRCode value={link} size={188} color="#111111" backgroundColor="#FFFFFF" ecl="M" />
-                </View>
-              ) : (
-                <Text style={{ color: textSecondary, fontSize: 14, textAlign: 'center', marginVertical: 30 }}>{t('community.needAccount')}</Text>
-              )}
-              {acc && <Text style={{ color: textSecondary, fontSize: 12.5, textAlign: 'center' }}>{t('qr.hint')}</Text>}
-              {acc && (
-                <View style={styles.linkRow}>
-                  <Tap kind="button" radius={24} onPress={copy} accessibilityLabel={`${t('qr.code')}: ${code}. ${t('qr.copyHint')}`} style={[styles.link, well, edge]}>
-                    <Text numberOfLines={1} ellipsizeMode="middle" style={{ flex: 1, color: pop ? ink : text, fontSize: 15, fontWeight: '700' }}>{code}</Text>
-                    <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={17} color={copied ? '#34C759' : textSecondary} />
-                  </Tap>
-                  <Tap kind="button" radius={24} onPress={() => Share.share({ message: t('profile.shareText', { name: profile.name, link: code }) }).catch(() => {})} accessibilityLabel={t('qr.share')} style={[styles.share, { backgroundColor: accent }, edge]}>
-                    <Ionicons name="share-outline" size={20} color={onAccent} />
-                  </Tap>
-                </View>
-              )}
-              {acc && (
-                <View style={[styles.linkRow, { marginTop: 8 }]}>
-                  <View style={[styles.link, well, edge]}>
-                    <TextInput value={entry} onChangeText={(v) => (setEntry(v), setNote(null))} placeholder={t('qr.enter')} placeholderTextColor={textSecondary} autoCapitalize="none" autoCorrect={false} returnKeyType="search" onSubmitEditing={find} accessibilityLabel={t('qr.enter')} style={{ flex: 1, color: pop ? ink : text, fontSize: 15, fontWeight: '600', paddingVertical: 0 }} />
-                  </View>
-                  <Tap kind="button" radius={24} onPress={find} disabled={!entry.trim() || busy} accessibilityLabel={t('qr.find')} style={[styles.share, well, edge, { opacity: entry.trim() ? 1 : 0.45 }]}>
-                    {busy ? <ActivityIndicator color={pop ? ink : text} /> : <Ionicons name="arrow-forward" size={20} color={pop ? ink : text} />}
-                  </Tap>
-                </View>
-              )}
-              {acc && (note || copied) && <Text style={{ color: textSecondary, fontSize: 12, textAlign: 'center', marginTop: 8 }}>{t(note ?? 'qr.copied')}</Text>}
-              {onScan && (
-                <View style={styles.btns}>
-                  <Tap kind="button" radius={22} onPress={() => { set(false); setTimeout(() => onScan?.(), 250); }} style={[styles.btn, well, edge]}>
-                    <Ionicons name="scan-outline" size={17} color={pop ? ink : text} />
-                    <Text style={{ color: pop ? ink : text, fontWeight: '700', fontSize: 15 }}>{t('qr.scan')}</Text>
-                  </Tap>
-                </View>
-              )}
-            </>
-          )}
+  const share = () => Share.share({ message: t('profile.shareText', { name: profile.name, link: code }) }).catch(() => {});
+  const head = found ? (
+    // the person behind the code just entered
+    <View style={{ paddingTop: 44, alignItems: 'center' }}>
+      <PopFace uri={found.avatar ?? undefined} name={found.name} color={found.color} size={112} />
+      <PopTitle look={look} title={found.tag ? `${found.name} #${found.tag}` : found.name} sub={note ? t(note) : added && found.id !== acc?.id ? t('qr.added') : undefined} style={{ paddingTop: 16 }} />
+    </View>
+  ) : (
+    <View style={{ paddingTop: 42, alignItems: 'center' }}>
+      {acc ? (
+        <View style={[{ backgroundColor: '#FFFFFF', borderRadius: 34, borderCurve: 'continuous', padding: 24 }, !look.dark && !look.edge && { borderWidth: 1, borderColor: look.fill }, look.edge]}>
+          <QRCode value={link} size={196} color="#111111" backgroundColor="#FFFFFF" ecl="M" />
         </View>
-        <Tap kind="button" radius={22} onPress={() => set(false)} accessibilityLabel={t('common.close')} style={[styles.close, pop ? { backgroundColor: '#FFFFFF', borderWidth: 2.5, borderColor: ink } : { backgroundColor: 'rgba(255,255,255,0.16)' }]}>
-          <Ionicons name="close" size={22} color={pop ? ink : '#FFFFFF'} />
-        </Tap>
-      </KeyboardAvoidingView>
+      ) : null}
+      {/* tap the code to copy it */}
+      {acc ? (
+        <Pressable onPress={copy} accessibilityRole="button" accessibilityLabel={`${t('qr.code')}: ${code}. ${t('qr.copyHint')}`}>
+          <PopTitle look={look} title={code} sub={t(note ?? (copied ? 'qr.copied' : 'qr.hint'))} style={{ paddingTop: 18 }} />
+        </Pressable>
+      ) : (
+        <PopTitle look={look} title={profile.name} sub={t('community.needAccount')} />
+      )}
     </View>
   );
+  return (
+    <PopupSheet name="QrSheet" inline head={head} onClose={() => set(false)}>
+      {(close) =>
+        found ? (
+          <View style={{ paddingTop: 24 }}>
+            <PopButtons look={look} quiet={{ label: t('qr.back'), onPress: back }} main={added ? { label: t('qr.goProfile'), onPress: () => close(() => push({ type: 'user', id: found.id })) } : { label: t('qr.addFriend'), onPress: add, disabled: busy }} />
+          </View>
+        ) : (
+          <View style={{ paddingTop: 20, gap: 14 }}>
+            {acc ? (
+              <View style={[{ height: 52, borderRadius: look.btnR, borderCurve: 'continuous', backgroundColor: look.fill, marginHorizontal: 20, paddingHorizontal: 22, justifyContent: 'center' }, look.edge]}>
+                <TextInput value={entry} onChangeText={(v) => (setEntry(v), setNote(null))} placeholder={t('qr.enter')} placeholderTextColor={look.soft} autoCapitalize="none" autoCorrect={false} returnKeyType="search" onSubmitEditing={find} accessibilityLabel={t('qr.enter')} style={{ color: look.ink, fontSize: 17, fontWeight: '500', paddingVertical: 0 }} />
+              </View>
+            ) : null}
+            {/* once a code is typed, the main button looks it up */}
+            <PopButtons
+              look={look}
+              quiet={onScan ? { label: t('popup.scanCode'), onPress: () => close(() => setTimeout(() => onScan?.(), 50)) } : null}
+              main={!acc ? { label: t('common.close'), onPress: () => close() } : entry.trim() ? { label: t('qr.find'), onPress: find, disabled: busy } : { label: t('popup.shareCode'), onPress: share }}
+            />
+          </View>
+        )
+      }
+    </PopupSheet>
+  );
 }
-
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  card: { width: '100%', maxWidth: 340, borderRadius: 32, padding: 22, alignItems: 'center', borderCurve: 'continuous' },
-  avatar: { width: 64, height: 64, borderRadius: 32, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  qr: { marginVertical: 14, padding: 12, borderRadius: 24, backgroundColor: '#FFFFFF' },
-  linkRow: { flexDirection: 'row', gap: 8, marginTop: 16, alignSelf: 'stretch' },
-  link: { flex: 1, height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
-  share: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  wide: { flex: 1, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  btns: { flexDirection: 'row', gap: 10, marginTop: 12, alignSelf: 'stretch' },
-  btn: { flex: 1, height: 46, borderRadius: 23, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  close: { marginTop: 18, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-});

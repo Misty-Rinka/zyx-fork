@@ -9,6 +9,8 @@ import { keptHasDownloads } from '../data/keptCollections';
 import { getLikedTracks, getPlaylistTracks } from '../data/db';
 import { Alert, PixelRatio, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Image } from '../components/kit/Img';
+import { LibraryViewBody } from '../components/LibraryView';
+import { Piece, type PopLook } from '../components/kit/Popup';
 import { Text, TextInput } from '../components/T';
 import { holdPortrait, releasePortrait } from '../data/images';
 import RNMaskedView from '@react-native-masked-view/masked-view';
@@ -130,6 +132,22 @@ function CoverBox({ item, size, radius }: { item: Entry; size: number; radius: n
 
 // Sideways: width of the fixed profile column on the left (10/12)
 const LAND_LEFT = (w: number) => Math.round(Math.min(290, Math.max(240, w * 0.33)));
+
+// "Add a playlist": the empty one between the ones you have
+function AddHero({ look, thumbs }: { look: PopLook; thumbs: string[] }) {
+  const side = (i: number) => <Piece key={i} uri={thumbs.length ? thumbs[i % thumbs.length] : undefined} size={96} i={i} look={look} r={18} />;
+  return (
+    <View pointerEvents="none" style={{ paddingTop: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12 }}>
+      {side(0)}
+      {side(1)}
+      <View style={[{ width: 116, height: 116, borderRadius: 22, borderCurve: 'continuous', backgroundColor: look.accent, alignItems: 'center', justifyContent: 'center' }, look.edge]}>
+        <Ionicons name="add" size={52} color={look.onAccent} />
+      </View>
+      {side(2)}
+      {side(3)}
+    </View>
+  );
+}
 
 export function LibraryScreen() {
   const SMALL_R = squareRadius(34); // computed while rendering so Theme Studio → Button shape applies
@@ -404,10 +422,15 @@ export function LibraryScreen() {
       <Ionicons name={VIEW_ICON[viewMode]} size={22} color={color} />
     );
   const openAddMenu = () =>
-    actions.openActions({ title: t('lib.addTitle'), icon: 'add' }, [
-      { label: t('lib.create'), icon: 'add-circle-outline', run: newPlaylist },
-      { label: t('import.title'), icon: 'download-outline', run: () => push({ type: 'import' }) },
-    ]);
+    actions.openConfirm({
+      title: t('lib.addTitle'),
+      sub: t('popup.addMsg'),
+      body: (look) => <AddHero look={look} thumbs={ordered.map((i) => i.thumb).filter((x): x is string => !!x)} />,
+      keep: t('popup.import'),
+      onKeep: () => push({ type: 'import' }),
+      ok: t('sheet.newPlaylist'),
+      onOk: () => setTimeout(newPlaylist, 260), // the sheet is still sliding away
+    });
   const addRow = (
     <View style={{ paddingHorizontal: H_PAD, marginTop: 14 }}>
       <PopButton height={52} style={{ width: '100%' }} accessibilityLabel={t('lib.addTitle')} onPress={openAddMenu} icon={<Ionicons name="add" size={24} color={text} />} label={t('lib.create')} />
@@ -711,20 +734,23 @@ export function LibraryScreen() {
 
     </>
   );
-  const openLib2Menu = () =>
-    actions.openActions({ title: t('lib.filter'), icon: 'filter' }, [
-      {
-        label: t('lib.sort'),
-        icon: 'swap-vertical',
-        run: () => {},
-        chips: [
-          { label: t('lib.customOrder'), on: sort === 'recents', run: () => setSort('recents') },
-          { label: t('lib.az'), on: sort === 'alpha', run: () => setSort('alpha') },
-        ],
-      },
-      { label: t('lib.onlyDownloaded'), icon: 'arrow-down-circle-outline', on: onlyDl, run: () => setOnlyDownloaded(!onlyDl) },
-      { label: t('lib.layout'), icon: LAYOUT_ICON[layout], run: cycleLayout },
-    ] as SheetAction[]);
+  const openLib2Menu = () => {
+    const list = ordered.filter(matches);
+    const byKey = new Map(list.map((i) => [i.key, i] as const));
+    actions.openCustom({ title: t('popup.libView') }, ({ look }) => (
+      <LibraryViewBody
+        look={look}
+        items={list.map((i) => ({ key: i.key, title: titleOf(i), sub: shortSubOf(i), thumb: i.kind === 'liked' || i.kind === 'downloads' ? undefined : i.thumb, ...(i.kind === 'liked' ? { icon: 'heart' as const, bg: '#5B3CC4' } : i.kind === 'downloads' ? { icon: 'arrow-down' as const, bg: DOWNLOADS_BG } : null) }))}
+        has={(k) => hasDownloads(byKey.get(k)!)}
+        sort={sort}
+        layout={layout}
+        only={onlyDl}
+        onSort={setSort}
+        onLayout={(l) => (setHoldH(listH.current), setLibraryLayout(l))}
+        onOnly={setOnlyDownloaded}
+      />
+    ));
+  };
   const COVER2_H = 150;
   // 20/12 (Tyson's approved mock, option A): the three kinds are round icon buttons, so the search field can be long
   // and always on show. The one that is picked is filled with the accent
@@ -850,11 +876,13 @@ export function LibraryScreen() {
       <CenterMenu
         visible={meOpen}
         title={profile.tag ? `${profile.name} #${profile.tag}` : profile.name}
+        sub={myFollowers == null ? undefined : `${myFollowers} ${t('community.followers')}`}
+        me={{ cover: profile.cover, wall: profile.wallColor, avatar: profile.avatar, name: profile.name, color: profile.avatarColor }}
         onClose={() => setMeOpen(false)}
         items={[
-          { icon: 'create-outline', label: t('profile.editProfile'), run: () => push({ type: 'editProfile' }) },
-          { icon: 'share-outline', label: t('profile.share'), run: () => void setTimeout(shareMine, Platform.OS === 'ios' ? 350 : 0) },
-          { icon: 'qr-code-outline', label: t('profile.scanQr'), run: () => void setTimeout(() => { if (!scanQr()) openMyQr(); }, 250) },
+          { label: t('profile.editProfile'), run: () => push({ type: 'editProfile' }) },
+          { label: t('profile.share'), run: () => void setTimeout(shareMine, Platform.OS === 'ios' ? 250 : 0) },
+          { label: t('profile.scanQr'), run: () => void setTimeout(() => { if (!scanQr()) openMyQr(); }, 100) },
         ]}
       />
       <ProfileEditSheet

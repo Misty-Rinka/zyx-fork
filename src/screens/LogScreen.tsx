@@ -108,10 +108,7 @@ export function LogScreen({ day = null }: { day?: string | null }) {
     if (meta) openSend(meta);
   };
   const clear = () =>
-    Alert.alert(t('log.clear'), t('log.clearAsk'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('log.clear'), style: 'destructive', onPress: clearLog },
-    ]);
+    sheet.openConfirm({ title: t('log.clear'), sub: t('log.clearAsk'), ok: t('common.delete'), danger: true, onOk: clearLog });
 
   const label = (f: Filter) => t(`log.f.${f}` as any);
 

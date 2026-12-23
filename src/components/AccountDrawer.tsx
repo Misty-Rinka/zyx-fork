@@ -13,6 +13,7 @@ import { ToonFill } from './kit/ToonTile';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Modal } from './kit/Modal';
+import { hapticTick } from './haptics';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from './kit/Blur';
@@ -34,7 +35,6 @@ import { openMyQr } from './QrSheet';
 import { Tap } from './Tap';
 import { GlassNow, hasAppleGlass } from './Glass';
 import { RingAvatar } from './StreakAvatar';
-import { CenterMenu } from './CenterMenu';
 import { CountryPicker } from './CountryPicker';
 import { useCountry } from '../data/country';
 import { LANGUAGES } from '../i18n';
@@ -123,7 +123,6 @@ export function AccountDrawer() {
   const { theme, setLanguage } = useTheme();
   const country = useCountry();
   const [countryOpen, setCountryOpen] = useState(false);
-  const [langOpen, setLangOpen] = useState(false);
   const t = useT();
   const { push } = useNav();
   const profile = useProfile();
@@ -382,7 +381,21 @@ export function AccountDrawer() {
   const listEl = (
     <Animated.View entering={fade()} style={{ paddingHorizontal: 4 }}>
       {row('country', t('country.short'), country || '—', () => setCountryOpen(true))}
-      {row('lang', t('settings.language'), theme.language === 'vi' ? 'Tiếng Việt' : 'English', () => setLangOpen(true))}
+{/* 23/12: no popup for two words, they stand in the row */}
+      <View accessibilityRole="radiogroup" style={styles.row}>
+        <Text numberOfLines={1} style={{ color: text, fontSize: 15, fontWeight: '500' }}>{t('settings.language')}</Text>
+        <View style={{ flexDirection: 'row', gap: 18 }}>
+          {LANGUAGES.map((l) => {
+            const on = theme.language === l.id;
+            return (
+              <Pressable key={l.id} onPress={() => !on && (hapticTick(), setLanguage(l.id))} hitSlop={{ top: 12, bottom: 12, left: 9, right: 9 }} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={l.label}>
+                <Text style={{ color: on ? text : soft, fontSize: 15, fontWeight: on ? '600' : '400' }}>{l.label}</Text>
+                <View style={{ height: 2, borderRadius: 1, marginTop: 3, marginBottom: -5, backgroundColor: !on ? 'transparent' : dot || pop ? text : C.accent }} />
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
       {row('settings', t('tab.settings'), null, go(() => push({ type: 'settings' })))}
     </Animated.View>
   );
@@ -432,12 +445,6 @@ export function AccountDrawer() {
         </View>
         </GestureDetector>
         <CountryPicker visible={countryOpen} onClose={() => setCountryOpen(false)} />
-        <CenterMenu
-          visible={langOpen}
-          title={t('settings.language')}
-          onClose={() => setLangOpen(false)}
-          items={LANGUAGES.map((l) => ({ icon: theme.language === l.id ? ('checkmark-circle' as const) : ('ellipse-outline' as const), label: l.label, run: () => setLanguage(l.id) }))}
-        />
       </GestureHandlerRootView>
     </Modal>
   );

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Modal } from '../components/kit/Modal';
+import { PopupSheet } from '../components/kit/Popup';
 import { Text, TextInput } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
@@ -425,27 +425,31 @@ export function AuthScreen({ onDone, preview, onBack }: { onDone: () => void; pr
       </KeyboardAvoidingView>
 
       {/* Popup: username does not exist yet → create a new account? */}
-      <Modal name="AuthScreen" supportedOrientations={['portrait', 'landscape']} visible={askCreate} transparent animationType="fade" onRequestClose={() => setAskCreate(false)}>
-        <View style={styles.backdrop}>
-          <View style={[styles.dialog, d.up]}>
-            <Ionicons name="alert-circle-outline" size={34} color={d.ink} />
-            <Text style={[styles.dialogTitle, dotText(19, true), { color: d.ink }]}>{t('auth.notExistTitle')}</Text>
-            <Text style={[styles.dialogText, dotText(15), { color: d.ink }]}>{t('auth.notExistBody', { name: username })}</Text>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-              <DotPill label={t('auth.cancel')} onPress={() => setAskCreate(false)} style={{ flex: 1 }} />
-              <View style={{ flex: 1 }}>
-                <Cta
-                  label={t('auth.agree')}
-                  onPress={() => {
-                    setAskCreate(false);
-                    reset('signup');
-                  }}
-                />
+      {askCreate && (
+        <PopupSheet
+          name="AuthScreen"
+          look={{ dark: d.dark, sheet: d.dark ? '#1C1C1C' : '#FBFBFA', ink: d.ink, soft: d.t2, fill: d.dark ? '#2E2E2E' : '#DFDFDC', accent: d.ink, onAccent: d.bg, danger: d.red, dangerFill: d.red, radius: 40, btnR: 26, edge: null, frame: { boxShadow: '0px -6px 40px rgba(0,0,0,0.3)' } }}
+          onClose={() => setAskCreate(false)}
+          head={
+            <View>
+              <View style={{ paddingTop: 50, alignItems: 'center' }}>
+                <View style={{ width: 104, height: 104, borderRadius: 52, borderWidth: 2.5, borderStyle: 'dashed', borderColor: d.t2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="person-outline" size={44} color={d.t2} />
+                </View>
               </View>
+              <Text style={[dotText(20, true), { color: d.ink, textAlign: 'center', marginTop: 22, paddingHorizontal: 32 }]}>{t('popup.free', { name: username })}</Text>
+              <Text style={[dotText(15), { color: d.t2, textAlign: 'center', marginTop: 6, paddingHorizontal: 32 }]}>{t('popup.freeMsg')}</Text>
             </View>
-          </View>
-        </View>
-      </Modal>
+          }
+        >
+          {(close) => (
+            <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 }}>
+              <DotPill label={t('popup.goBack')} onPress={() => close()} style={{ flex: 1 }} />
+              <View style={{ flex: 1 }}><Cta label={t('popup.createAcc')} onPress={() => close(() => reset('signup'))} /></View>
+            </View>
+          )}
+        </PopupSheet>
+      )}
     </WelcomeFrame>
   );
 }

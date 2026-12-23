@@ -222,15 +222,17 @@ export function EditProfileScreen() {
       <CenterMenu
         visible={!!menu}
         title={t(menu === 'avatar' ? 'profile.addAvatar' : 'profile.addCover')}
-        sub={t('profile.addFrom')}
+        me={{ cover: profile.cover, wall: profile.wallColor, avatar: profile.avatar, name: profile.name, color: profile.avatarColor, big: true, noFace: menu === 'cover' }}
         onClose={() => setMenu(null)}
         items={[
-          { icon: 'images-outline', label: t('profile.fromPhotos'), run: () => menu && pick(menu, 'library') },
-          { icon: 'camera-outline', label: t('profile.takePhoto'), run: () => menu && pick(menu, 'camera') },
           // removing a picture lives in the same menu now that the trash tiles are gone
           ...((menu === 'cover' ? !!profile.cover : menu === 'avatar' ? !!profile.avatar : false)
-            ? [{ icon: 'trash-outline' as const, label: t('profile.remove'), destructive: true, run: () => { if (menu) removeProfileImage(menu); } }]
+            ? [{ label: t('profile.remove'), destructive: true, run: () => { if (menu) removeProfileImage(menu); } }]
             : []),
+        ]}
+        buttons={[
+          { label: t('profile.takePhoto'), run: () => menu && pick(menu, 'camera') },
+          { label: t('popup.choosePhoto'), run: () => menu && pick(menu, 'library') },
         ]}
       />
       {cropImg && (

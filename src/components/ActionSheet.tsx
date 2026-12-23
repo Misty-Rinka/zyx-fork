@@ -1,18 +1,14 @@
 import { EASE_SHEET } from '../theme/motion';
-import { isLightBg } from '../theme/accents';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated as RNAnimated, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
-import { Image } from './kit/Img';
 import { Modal } from './kit/Modal';
 import { afterWindow } from './touchWatch';
 import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';
-import { isMat, matChip } from '../theme/skin';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { popMode } from '../theme/pop';
 import { useTheme } from '../theme/ThemeProvider';
 import { StringKey, useT } from '../i18n';
 import { getToastImpl, setToastImpl } from './toastBridge';
@@ -20,13 +16,11 @@ import { log } from '../data/applog';
 import type { Track } from '../data/mock';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { useNav } from '../nav/Nav';
-import { addToPlaylist, createPlaylist, getPlaylists, playlistHas, useDbVersion } from '../data/db';
+import { addToPlaylist, createPlaylist, getPlaylists, getPlaylistTracks, playlistHas, removeFromPlaylist, useDbVersion } from '../data/db';
 import { download, removeDownload, useDownloads } from '../data/downloads';
 import { musicSupported, ytmusic } from '../music/lazy';
 import { useScreenSize } from './ScreenSize';
-import { GlassFill } from './Glass';
-import { FrostFill } from './kit/FrostFill';
-import { popupFill } from './kit/popupFill';
+import { Piece, PopButtons, PopCovers, PopFace, PopGrab, PopHero, PopRow, PopSwitch, PopTitle, PopWords, usePopLook, type PopLook } from './kit/Popup';
 import { playerProgress } from './PlayerTransition';
 const ORIENTATIONS = ['portrait', 'landscape-left', 'landscape-right'] as const;
 import { openComposer } from './PostComposer';
@@ -35,7 +29,8 @@ import { Tap } from './Tap';
 // Bảng thao tác của app (thay cho action sheet / hộp thoại của iOS):
 //  - nút ... của bài hát: chia sẻ, thêm vào Thư viện, thêm vào playlist, phát tiếp, thêm vào hàng chờ, tải về, xem nghệ sĩ
 //  - nút ... của album / playlist (trang danh sách bài)
-// Tấm kính bo góc nổi ở đáy màn hình (giống Spotify), vuốt xuống hoặc bấm ra ngoài để đóng.
+// 23/12: drawn in the shared popup frame (kit/Popup.tsx): the cover is the header, the four things done most are a row
+// of icons that stay open and show what they did, everything else is a plain row. Pull down or tap outside to close.
 // "Thêm vào playlist" và "Playlist mới" mở ngay trong tấm, không bật popup khác.
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -49,6 +44,8 @@ export type SheetAction = {
   keepOpen?: boolean; // bấm xong không đóng tấm
   // Hàng nút chọn nhanh (vd tốc độ Slowed / Sped up): label là tiêu đề nhỏ phía trên, bấm chọn không đóng tấm
   chips?: { label: string; on: boolean; run: () => void }[];
+  value?: string; // what the row stands at now, on its right
+  toggle?: boolean; // a switch: the row stays open
   closeOnPick?: boolean; // chips only: close the sheet after a chip is picked (so the toast is not hidden behind it)
 };
 // Giữ tương thích với chỗ cũ truyền thêm lựa chọn riêng (ví dụ "Xoá khỏi playlist")
@@ -58,20 +55,25 @@ type Header = { title: string; subtitle?: string; thumb?: string; icon?: IconNam
 // Free-form body for sheets that are not a list of rows (e.g. the sound sheet). Render a component that reads its own
 // state with hooks: the sheet does not redraw when that state changes. colors follow the sheet (dark glass inside the player)
 export type SheetColors = ReturnType<typeof useTheme>['theme']['colors'];
-export type CustomBody = (o: { close: () => void; colors: SheetColors; dark: boolean }) => React.ReactNode;
+// A question: what it is about (covers or body) in the middle, then at most two buttons
+type Confirm = { title: string; sub?: string; covers?: (string | undefined)[]; body?: (look: PopLook) => React.ReactNode; keep?: string; ok: string; danger?: boolean; onOk: () => void; onKeep?: () => void };
+type Input = { title: string; initial?: string; placeholder?: string; submit?: string; onSubmit: (v: string) => void; numeric?: boolean; about?: { thumb?: string; sub?: string } };
+export type CustomBody = (o: { close: () => void; colors: SheetColors; dark: boolean; look: PopLook }) => React.ReactNode;
 
 type Content =
   | { kind: 'song'; track: Track; extra: ExtraAction[] }
   | { kind: 'actions'; header: Header; actions: SheetAction[] }
   | { kind: 'custom'; header: Header; body: CustomBody }
   | { kind: 'playlists'; track: Track }
-  | { kind: 'input'; title: string; initial: string; placeholder: string; submit: string; onSubmit: (v: string) => void; numeric?: boolean };
+  | ({ kind: 'confirm' } & Confirm)
+  | ({ kind: 'input' } & Input);
 
 type Ctx = {
   openSong: (track: Track, extra?: ExtraAction[]) => void;
   openActions: (header: Header, actions: SheetAction[]) => void;
   openCustom: (header: Header, body: CustomBody) => void;
-  openInput: (o: { title: string; initial?: string; placeholder?: string; submit?: string; onSubmit: (v: string) => void; numeric?: boolean }) => void;
+  openConfirm: (o: Confirm) => void;
+  openInput: (o: Input) => void;
   toast: (msg: string) => void;
 };
 const SheetContext = createContext<Ctx | null>(null);
@@ -85,7 +87,6 @@ export const useActionSheet = () => {
 };
 
 const SPRING = { damping: 30, stiffness: 260, mass: 1, overshootClamping: true };
-const DANGER = '#FF453A';
 
 // Tách tên nghệ sĩ chính ("A, B", "A & B", "A feat. B", "A x B" → "A")
 const mainArtist = (s: string) => s.split(/,|&| feat\.? | ft\.? | x | và /i)[0].trim();
@@ -97,7 +98,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   const { width: winW, height: winH } = useScreenSize();
   // Màn hình ngang: bảng hẹp lại (nằm giữa, không phủ hết bề ngang) và phần nội dung cuộn được trong chiều cao còn lại
   const landscape = winW > winH;
-  const bodyMax = Math.max(150, Math.min(winH * 0.5, winH - insets.top - insets.bottom - 150)); // khoảng nửa màn hình, không che hết
+  const sheetMax = winH - insets.top - Math.max(8, insets.bottom - 26) - 12;
   const { liked, toggleLike, playNext, addToQueue } = usePlayerPick('liked', 'toggleLike', 'playNext', 'addToQueue');
   const { push } = useNav();
   const dlState = useDownloads();
@@ -111,10 +112,11 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         : theme.colors,
     [dark, theme.colors]
   );
-  const { text, textSecondary, accent, accentText, border } = colors;
+  const look = usePopLook(dark);
 
   const [content, setContent] = useState<Content | null>(null);
   const [shown, setShown] = useState(false); // đang mở (khác với content: content còn giữ trong lúc trượt xuống)
+  const [did, setDid] = useState<{ next?: boolean; queue?: boolean }>({}); // song menu: what was tapped while it is open
   const [busyArtist, setBusyArtist] = useState(false);
   const cardH = useSharedValue(600);
   const y = useSharedValue(2000);
@@ -126,6 +128,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
     (c: Content) => {
       if (!mountedRef.current) setDark(playerProgress.value > 0.5);
       setContent(c);
+      if (c.kind === 'song') setDid({});
       setShown(true);
       if (mountedRef.current) y.value = withSpring(0, SPRING); // đang đóng dở mà mở lại: kéo lên luôn
       else y.value = 2000; // chưa có: chờ đo chiều cao rồi trượt lên (onCardLayout)
@@ -210,9 +213,23 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   };
 
   const songActions = (track: Track, extra: ExtraAction[]): SheetAction[] => {
-    const isLiked = liked.has(track.id);
-    const dl = dlState(track.id);
+    const lists = getPlaylists().filter((p) => playlistHas(p.id, track.id));
     return [
+      {
+        label: t('sheet.addPlaylist'),
+        icon: 'albums-outline',
+        value: lists.map((p) => p.title).join(', ') || undefined,
+        keepOpen: true,
+        run: () => setContent({ kind: 'playlists', track }),
+      },
+      {
+        label: t('sheet.goArtist'),
+        icon: 'person-outline',
+        value: mainArtist(track.artist),
+        busy: busyArtist,
+        keepOpen: true,
+        run: () => goArtist(track),
+      },
       {
         label: t('sheet.share'),
         icon: 'share-outline',
@@ -229,62 +246,33 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
           setTimeout(() => openComposer({ kind: 'song', id: track.id, title: track.title, subtitle: track.artist, thumb: track.thumb, source: 'yt', track }), 250);
         },
       },
-      {
-        label: t(isLiked ? 'sheet.removeLibrary' : 'sheet.addLibrary'),
-        icon: isLiked ? 'checkmark-circle' : 'add-circle-outline',
-        on: isLiked,
-        run: () => {
-          toggleLike(track.id, track);
-          toast(t(isLiked ? 'toast.unliked' : 'toast.liked'));
-        },
-      },
-      {
-        label: t('sheet.addPlaylist'),
-        icon: 'albums-outline',
-        keepOpen: true,
-        run: () => setContent({ kind: 'playlists', track }),
-      },
-      {
-        label: t('menu.playNext'),
-        icon: 'play-forward-circle-outline',
-        run: () => {
-          playNext(track);
-          toast(t('toast.next'));
-        },
-      },
-      {
-        label: t('menu.addQueue'),
-        icon: 'list-outline',
-        run: () => {
-          addToQueue(track);
-          toast(t('toast.queued'));
-        },
-      },
-      {
-        label: t(dl === 'done' ? 'sheet.downloaded' : dl === 'downloading' ? 'sheet.downloading' : 'sheet.download'),
-        icon: dl === 'done' ? 'arrow-down-circle' : 'arrow-down-circle-outline',
-        on: dl === 'done',
-        busy: dl === 'downloading',
-        run: () => {
-          if (dl === 'downloading') return;
-          if (dl === 'done') {
-            removeDownload(track);
-            toast(t('toast.downloadRemoved'));
-            return;
-          }
-          // Tải chạy nền: đóng tấm luôn, xong thì báo
-          download(track).then((ok) => toast(ok ? t('toast.downloaded', { title: track.title }) : t('toast.downloadFailed')));
-        },
-      },
-      {
-        label: t('sheet.goArtist'),
-        icon: 'person-outline',
-        busy: busyArtist,
-        keepOpen: true,
-        run: () => goArtist(track),
-      },
       ...extra.map<SheetAction>((e) => ({ label: e.label, icon: e.icon ?? (e.destructive ? 'remove-circle-outline' : 'ellipsis-horizontal-circle-outline'), run: e.run, destructive: e.destructive, on: e.on })),
     ];
+  };
+
+  // The four things done most: they stay open and say what they did (no toast: the sheet would cover it in the player)
+  const quick = (track: Track) => {
+    const on = liked.has(track.id);
+    const dl = dlState(track.id);
+    return (
+      <View style={styles.quick}>
+        <Quick look={look} icon="play-forward-outline" label={t(did.next ? 'popup.upNext' : 'menu.playNext')} on={did.next} onPress={() => !did.next && (playNext(track), setDid((d) => ({ ...d, next: true })))} />
+        <Quick look={look} icon="list-outline" label={t(did.queue ? 'popup.inQueue' : 'menu.addQueue')} on={did.queue} onPress={() => !did.queue && (addToQueue(track), setDid((d) => ({ ...d, queue: true })))} />
+        <Quick look={look} icon={on ? 'heart' : 'heart-outline'} label={t(on ? 'popup.liked' : 'menu.like')} on={on} onPress={() => toggleLike(track.id, track)} />
+        <Quick
+          look={look}
+          icon={dl === 'done' ? 'arrow-down-circle' : 'arrow-down-circle-outline'}
+          label={t(dl === 'done' ? 'popup.downloaded' : dl === 'downloading' ? 'sheet.downloading' : 'sheet.download')}
+          on={dl === 'done'}
+          busy={dl === 'downloading'}
+          onPress={() => {
+            if (dl === 'downloading') return;
+            if (dl === 'done') return removeDownload(track);
+            download(track).then((ok) => toast(ok ? t('toast.downloaded', { title: track.title }) : t('toast.downloadFailed')));
+          }}
+        />
+      </View>
+    );
   };
 
   // ---- API cho các màn hình
@@ -293,19 +281,11 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
       openSong: (track, extra = []) => present({ kind: 'song', track, extra }),
       openActions: (header, actions) => present({ kind: 'actions', header, actions }),
       openCustom: (header, body) => present({ kind: 'custom', header, body }),
-      openInput: (o) =>
-        present({
-          kind: 'input',
-          title: o.title,
-          initial: o.initial ?? '',
-          placeholder: o.placeholder ?? '',
-          submit: o.submit ?? t('common.done'),
-          onSubmit: o.onSubmit,
-          numeric: o.numeric,
-        }),
+      openConfirm: (o) => present({ kind: 'confirm', ...o }),
+      openInput: (o) => present({ kind: 'input', ...o }),
       toast,
     }),
-    [present, toast, t]
+    [present, toast]
   );
 
   // ---- Vuốt xuống để đóng (chạy trên UI thread)
@@ -333,16 +313,40 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   };
 
   const renderBody = (c: Content) => {
-    if (c.kind === 'custom') return c.body({ close, colors, dark });
+    if (c.kind === 'custom') return c.body({ close, colors, dark, look });
     if (c.kind === 'song' || c.kind === 'actions') {
       const actions = c.kind === 'song' ? songActions(c.track, c.extra) : c.actions;
-      // Bento grid (Tyson 07/12): two tiles a row; a lone last tile, chip rows and destructive actions take the full width
       return (
-        <View style={styles.bento}>
-          {actions.map((a, i) => {
-            const wide = !!a.chips || !!a.destructive || (i === actions.length - 1 && i % 2 === 0 && !actions.slice(0, i).some((x) => x.chips || x.destructive));
-            return <BentoTile key={`${i}:${a.label}`} a={a} colors={colors} onClose={close} wide={wide} dark={dark} />;
-          })}
+        <View style={{ paddingTop: c.kind === 'song' ? 0 : 12, paddingBottom: 16 }}>
+          {c.kind === 'song' ? quick(c.track) : null}
+          {actions.map((a, i) => (a.chips ? <WordsRow key={`${i}:${a.label}`} a={a} look={look} onClose={close} /> : a.toggle ? <ToggleRow key={`${i}:${a.label}`} a={a} look={look} /> : (
+            <PopRow
+              key={`${i}:${a.label}`}
+              look={look}
+              label={a.label}
+              value={a.value}
+              on={a.on}
+              danger={a.destructive}
+              busy={a.busy}
+              onPress={() => {
+                if (a.busy) return;
+                if (!a.keepOpen) close();
+                a.run();
+              }}
+            />
+          )))}
+        </View>
+      );
+    }
+    if (c.kind === 'confirm') {
+      return (
+        <View style={{ paddingTop: 24 }}>
+          <PopButtons
+            look={look}
+            danger={c.danger}
+            quiet={c.keep === '' ? null : { label: c.keep ?? t('common.cancel'), onPress: () => { close(); c.onKeep?.(); } }}
+            main={{ label: c.ok, onPress: () => { close(); c.onOk(); } }}
+          />
         </View>
       );
     }
@@ -353,7 +357,6 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         setContent({
           kind: 'input',
           title: t('sheet.newPlaylist'),
-          initial: '',
           placeholder: t('menu.newPlaylistHint'),
           submit: t('sheet.create'),
           onSubmit: (name) => {
@@ -363,105 +366,103 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
             toast(t('toast.added', { name: title }));
           },
         });
+      const cols = landscape ? 4 : 3;
+      const cell = Math.floor(((landscape ? Math.min(winW - 32, 520) : winW - 16) - (look.edge ? 54 : 48) - 12 * (cols - 1)) / cols);
       return (
         <>
-          <Tap kind="row" radius={12} onPress={create} style={styles.listRow}>
-            <View style={[styles.listThumb, { backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }]}>
-              <Ionicons name="add" size={28} color={theme.colors.onAccent} />
-            </View>
-            <Text style={[styles.rowLabel, { color: text }]}>{t('sheet.newPlaylist')}</Text>
-          </Tap>
-          <ScrollView style={{ maxHeight: landscape ? bodyMax : winH * 0.45 }} bounces={false} showsVerticalScrollIndicator={false}>
-            {lists.map((p) => {
+          <View style={[styles.grid, { paddingTop: 22 }]}>
+            {lists.map((p, i) => {
               const has = playlistHas(p.id, track.id);
               return (
                 <Tap
-                  kind="row"
-                  radius={12}
+                  kind="card"
+                  radius={18}
                   key={p.id}
+                  haptic="select"
+                  accessibilityLabel={p.title}
+                  accessibilityState={{ selected: has }}
                   onPress={() => {
-                    close();
-                    if (has) return toast(t('toast.already', { name: p.title }));
-                    addToPlaylist(p.id, track);
-                    toast(t('toast.added', { name: p.title }));
+                    if (!has) return addToPlaylist(p.id, track);
+                    const at = getPlaylistTracks(p.id).find((x) => x.id === track.id);
+                    if (at) removeFromPlaylist(p.id, at.position);
                   }}
-                  style={styles.listRow}
+                  style={{ width: cell }}
                 >
-                  <Thumb uri={p.thumb} icon="musical-notes" size={48} colors={colors} />
-                  <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} style={{ color: text, fontSize: 16, fontWeight: '600' }}>{p.title}</Text>
-                    <Text style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>{t('sheet.songsCount', { n: p.count })}</Text>
+                  <View>
+                    <Piece uri={p.thumb} size={cell} i={i} look={look} r={18} />
+                    {has ? (
+                      <View style={[StyleSheet.absoluteFill, { borderRadius: 18, borderCurve: 'continuous', backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' }]}>
+                        <Ionicons name="checkmark" size={36} color="#FFFFFF" />
+                      </View>
+                    ) : null}
                   </View>
-                  {has && <Ionicons name="checkmark-circle" size={24} color={accentText} />}
+                  <Text numberOfLines={1} style={{ color: look.ink, fontSize: 14, fontWeight: '500', marginTop: 7 }}>{p.title}</Text>
                 </Tap>
               );
             })}
-          </ScrollView>
+          </View>
+          <PopButtons look={look} quiet={{ label: t('sheet.newPlaylist'), onPress: create }} main={{ label: t('common.done'), onPress: close }} />
         </>
       );
     }
-    return <InputBody key={c.title} c={c} onDone={close} colors={colors} cancel={t('common.cancel')} />;
+    return <InputBody key={c.title} c={c} onDone={close} look={look} cancel={t('common.cancel')} done={t('common.done')} />;
   };
 
-  const header = content && headerOf(content);
-  const titleBar = (title: string, back?: () => void) => (
-    <View style={styles.titleBar}>
-      {back ? (
-        <Tap kind="button" radius={16} onPress={back} hitSlop={12} style={{ width: 32 }}>
-          <Ionicons name="chevron-back" size={24} color={text} />
-        </Tap>
+  // The part above the rows, and the part that pulls the sheet down
+  const renderHead = (c: Content) => {
+    const head = headerOf(c);
+    if (head?.thumb) {
+      return head.round ? (
+        <View>
+          <PopHero look={look} uri={head.thumb} height={150} />
+          <View style={{ alignItems: 'center', marginTop: -76 }}><PopFace uri={head.thumb} name={head.title} size={96} /></View>
+          <PopTitle look={look} title={head.title} sub={head.subtitle} style={{ marginTop: 12 }} />
+        </View>
       ) : (
-        <View style={{ width: 32 }} />
-      )}
-      <Text numberOfLines={1} style={{ flex: 1, textAlign: 'center', color: text, fontSize: 17, fontWeight: '800' }}>{title}</Text>
-      <View style={{ width: 32 }} />
-    </View>
-  );
+        <View>
+          <PopHero look={look} uri={head.thumb} height={landscape ? 120 : 190} />
+          <PopTitle look={look} title={head.title} sub={head.subtitle} style={{ marginTop: -18 }} />
+        </View>
+      );
+    }
+    if (head && !head.title) return <View style={{ height: 40 }} />;
+    if (head) return <PopTitle look={look} title={head.title} sub={head.subtitle} style={{ paddingTop: 32 }} />;
+    if (c.kind === 'playlists') return <PopTitle look={look} title={t('sheet.addPlaylist')} sub={`${c.track.title}, ${c.track.artist}`} style={{ paddingTop: 34 }} />;
+    if (c.kind === 'confirm') {
+      const mid = c.body ? c.body(look) : c.covers?.some(Boolean) ? <PopCovers look={look} uris={c.covers} /> : null;
+      return (
+        <View>
+          {mid}
+          <PopTitle look={look} title={c.title} sub={c.sub} style={{ paddingTop: mid ? 22 : 36 }} />
+        </View>
+      );
+    }
+    return c.kind === 'input' && !c.about ? <PopTitle look={look} title={c.title} style={{ paddingTop: 32 }} /> : <View style={{ height: 36 }} />;
+  };
 
   const sheetView = content ? (
         <View style={[StyleSheet.absoluteFill, { zIndex: 300 }]} pointerEvents={shown ? 'auto' : 'none'}>
-          {/* dim behind the sheet: 45% black turned light themes a muddy grey (07/12) — light themes get a soft dim */}
-          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: !dark && isLightBg(theme.colors.bg) ? 'rgba(0,0,0,0.16)' : 'rgba(0,0,0,0.4)' }, backdropStyle]}>
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: look.dark ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.28)' }, backdropStyle]}>
             <Pressable style={{ flex: 1 }} onPress={close} />
           </Animated.View>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.kav} pointerEvents="box-none">
             <Animated.View
               onLayout={(e) => onCardLayout(e.nativeEvent.layout.height)}
-              style={[styles.card, { marginBottom: Math.max(8, insets.bottom - 26) }, landscape && { width: Math.min(winW - 32, 560), alignSelf: 'center', marginHorizontal: 0 }, cardStyle]}
+              accessibilityViewIsModal
+              style={[styles.card, { maxHeight: sheetMax, flexShrink: 1, marginBottom: Math.max(8, insets.bottom - 26), borderRadius: look.radius, backgroundColor: look.sheet }, look.frame, landscape && { width: Math.min(winW - 32, 520), alignSelf: 'center', marginHorizontal: 0 }, cardStyle]}
             >
-              {/* Tấm kính (Liquid Glass trên iOS 26+): mở trong player thì kính tối, chữ trắng; bảng chứa chữ nên giữ lớp màu đủ đọc */}
-              {/* 11/12 (Tyson): every menu is a frosted panel now (was glass) */}
-              <FrostFill radius={32} wash={0.72} dark={dark} />
-
-              {/* Phần đầu: thanh kéo + bài / album đang thao tác. Vuốt xuống ở đây để đóng */}
-              <GestureDetector gesture={drag}>
-                <View collapsable={false}>
-                  <View style={[styles.grab, { backgroundColor: textSecondary }]} />
-                  {header ? (
-                    <View style={[styles.header, { borderBottomColor: border }]}>
-                      <Thumb uri={header.thumb} icon={header.icon} round={header.round} colors={colors} />
-                      <View style={{ flex: 1 }}>
-                        <Text numberOfLines={1} style={{ color: text, fontSize: 16, fontWeight: '800' }}>{header.title}</Text>
-                        {!!header.subtitle && <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 14, marginTop: 2 }}>{header.subtitle}</Text>}
-                      </View>
-                    </View>
-                  ) : content.kind === 'playlists' ? (
-                    titleBar(t('sheet.addPlaylist'), () => setContent({ kind: 'song', track: content.track, extra: [] }))
-                  ) : content.kind === 'input' ? (
-                    titleBar(content.title)
-                  ) : null}
-                </View>
-              </GestureDetector>
-
-              <Animated.View key={content.kind} entering={FadeIn.duration(160)} style={{ paddingVertical: 6 }}>
-                {landscape && content.kind !== 'playlists' ? (
-                  <ScrollView style={{ maxHeight: bodyMax }} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View style={{ flexShrink: 1, overflow: 'hidden', borderRadius: look.radius - (look.edge ? 2 : 0), borderCurve: 'continuous' }}>
+                <ScrollView bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
+                  <Animated.View key={content.kind} entering={FadeIn.duration(160)}>
+                    {/* pull down here to close */}
+                    <GestureDetector gesture={drag}>
+                      <View collapsable={false}>{renderHead(content)}</View>
+                    </GestureDetector>
                     {renderBody(content)}
-                  </ScrollView>
-                ) : (
-                  renderBody(content)
-                )}
-              </Animated.View>
+                  </Animated.View>
+                </ScrollView>
+                <PopGrab look={look} over={!!headerOf(content)?.thumb} />
+              </View>
             </Animated.View>
           </KeyboardAvoidingView>
         </View>
@@ -500,22 +501,11 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
 
 const styles = StyleSheet.create({
   kav: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' },
-  card: { marginHorizontal: 8, borderRadius: 32, borderCurve: 'continuous', paddingBottom: 10, boxShadow: '0px 2px 4px rgba(0,0,0,0.35), 0px 14px 36px rgba(0,0,0,0.3)' },
-  edge: { borderRadius: 32, borderWidth: StyleSheet.hairlineWidth },
-  grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, opacity: 0.5, marginTop: 8, marginBottom: 10 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  titleBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, height: 56 },
-  bento: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
-  tile: { flexBasis: '46%', flexGrow: 1, height: 84, borderRadius: 20, borderCurve: 'continuous', padding: 14, justifyContent: 'space-between' },
-  tileWide: { flexBasis: '100%' },
-  tileLabel: { fontSize: 15, fontWeight: '700' },
-  rowIcon: { width: 28, alignItems: 'center' },
-  rowLabel: { flex: 1, fontSize: 17, fontWeight: '600' },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 8 },
-  listThumb: { width: 48, height: 48, borderRadius: 6 },
-  input: { height: 50, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, fontSize: 17, fontWeight: '600' },
-  btn: { flex: 1, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  card: { marginHorizontal: 8, borderCurve: 'continuous' },
+  quick: { flexDirection: 'row', paddingHorizontal: 14, paddingTop: 24, paddingBottom: 16 },
+  quickItem: { flex: 1, alignItems: 'center', gap: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 16, paddingHorizontal: 24, paddingBottom: 24 },
+  input: { height: 52, paddingHorizontal: 22, fontSize: 17, fontWeight: '600', borderCurve: 'continuous' },
   toast: {
     position: 'absolute', alignSelf: 'center', zIndex: 400, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 22,
     backgroundColor: 'rgba(30,30,30,0.92)',
@@ -525,158 +515,75 @@ const styles = StyleSheet.create({
 });
 
 
-type Colors = ReturnType<typeof useTheme>['theme']['colors'];
+function Quick({ look, icon, label, on, busy, onPress }: { look: PopLook; icon: IconName; label: string; on?: boolean; busy?: boolean; onPress: () => void }) {
+  return (
+    <Tap kind="button" radius={16} haptic="light" onPress={onPress} accessibilityLabel={label} accessibilityState={{ selected: on, busy }} style={styles.quickItem}>
+      <View style={{ height: 28, justifyContent: 'center' }}>{busy ? <ActivityIndicator color={look.ink} /> : <Ionicons name={icon} size={26} color={on && !look.edge ? look.accent : look.ink} />}</View>
+      <Text numberOfLines={2} style={{ color: on && !look.edge ? look.accent : look.ink, fontSize: 12, fontWeight: on ? '600' : '500', textAlign: 'center' }}>{label}</Text>
+    </Tap>
+  );
+}
 
-function ChipsRow({ a, colors, onClose }: { a: SheetAction; colors: Colors; onClose: () => void }) {
+function WordsRow({ a, look, onClose }: { a: SheetAction; look: PopLook; onClose: () => void }) {
   const chips = a.chips ?? [];
   const [sel, setSel] = useState(() => chips.findIndex((c) => c.on));
   return (
-    <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-        <Ionicons name={a.icon} size={18} color={a.on ? colors.accentText : colors.textSecondary} />
-        <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: '700' }}>{a.label}</Text>
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {chips.map((c, i) => {
-          const on = i === sel;
-          return (
-            <Tap
-              kind="button"
-              radius={16}
-              haptic="select"
-              key={c.label}
-              onPress={() => {
-                setSel(i);
-                c.run();
-                if (a.closeOnPick) onClose();
-              }}
-              style={[{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: on ? colors.accent : popupFill(isLightBg(colors.bg)) }, matChip(on), popMode.on && { borderWidth: 2, borderColor: popMode.ink, backgroundColor: on ? colors.accent : '#FFFFFF' }]}
-            >
-              {isMat() && on && <Ionicons name="checkmark" size={14} color={colors.text} />}
-              <Text style={{ color: popMode.on ? popMode.ink : on ? (isMat() ? colors.text : colors.onAccent) : colors.text, fontWeight: '700', fontSize: 13 }}>{c.label}</Text>
-            </Tap>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-// Pop (20/12, Tyson: the Filter sheet looked unfinished in Pop): a tile is an outlined card, like every Pop surface
-const popEdge = () => (popMode.on ? { borderWidth: 2, borderColor: popMode.ink, backgroundColor: '#FFFFFF' } : null);
-
-function BentoTile({ a, colors, onClose, wide, dark }: { a: SheetAction; colors: Colors; onClose: () => void; wide: boolean; dark: boolean }) {
-  const fill = popupFill(!dark && isLightBg(colors.bg)); // lighter than the frosted panel (11/12)
-  if (a.chips) {
-    return (
-      <View style={[styles.tile, styles.tileWide, { backgroundColor: fill, paddingHorizontal: 0, paddingVertical: 4, height: undefined }, popEdge()]}>
-        <ChipsRow a={a} colors={colors} onClose={onClose} />
-      </View>
-    );
-  }
-  const color = a.destructive ? DANGER : colors.text;
-  return (
-    <Tap
-      kind="card"
-      radius={20}
-      haptic={a.destructive ? 'medium' : false}
-      onPress={() => {
-        if (a.busy) return;
-        if (!a.keepOpen) onClose();
-        a.run();
+    <PopWords
+      look={look}
+      items={chips.map((c, i) => ({ id: String(i), label: c.label }))}
+      value={String(sel)}
+      onChange={(id) => {
+        setSel(Number(id));
+        chips[Number(id)].run();
+        if (a.closeOnPick) onClose();
       }}
-      accessibilityLabel={a.label}
-      accessibilityState={{ selected: !!a.on }}
-      style={[
-        styles.tile,
-        wide && styles.tileWide,
-        { backgroundColor: a.destructive ? 'rgba(229,72,77,0.14)' : fill },
-        a.on && { borderWidth: 1.5, borderColor: colors.accentText },
-        popEdge(),
-        popMode.on && a.on && { backgroundColor: colors.accent },
-        wide && { flexDirection: 'row', alignItems: 'center', height: 60, gap: 12 },
-      ]}
-    >
-      {a.busy ? (
-        <ActivityIndicator color={colors.textSecondary} />
-      ) : (
-        <Ionicons name={a.icon} size={24} color={popMode.on && !a.destructive ? popMode.ink : a.on ? colors.accentText : a.destructive ? DANGER : colors.text} />
-      )}
-      <Text numberOfLines={2} style={[styles.tileLabel, { color }, wide && { flex: 1 }]}>{a.label}</Text>
-    </Tap>
-  );
-}
-void ActionRow;
-
-function ActionRow({ a, colors, onClose }: { a: SheetAction; colors: Colors; onClose: () => void }) {
-  if (a.chips) return <ChipsRow a={a} colors={colors} onClose={onClose} />;
-  const color = a.destructive ? DANGER : colors.text;
-  return (
-    <Tap
-      kind="row"
-      radius={12}
-      haptic={a.destructive ? 'medium' : false}
-      onPress={() => {
-        if (a.busy) return;
-        if (!a.keepOpen) onClose();
-        a.run();
-      }}
-      style={styles.row}
-    >
-      <View style={styles.rowIcon}>
-        {a.busy ? (
-          <ActivityIndicator color={colors.textSecondary} />
-        ) : (
-          <Ionicons name={a.icon} size={26} color={a.on ? colors.accentText : a.destructive ? DANGER : colors.textSecondary} />
-        )}
-      </View>
-      <Text numberOfLines={1} style={[styles.rowLabel, { color }]}>{a.label}</Text>
-    </Tap>
+      style={{ paddingHorizontal: 14 }}
+    />
   );
 }
 
-function Thumb({ uri, icon, round, size = 52, colors }: { uri?: string; icon?: IconName; round?: boolean; size?: number; colors: Colors }) {
-  const box = { width: size, height: size, borderRadius: round ? size / 2 : 6, backgroundColor: colors.surface };
-  return uri ? (
-    <Image source={{ uri }} style={box} />
-  ) : (
-    <View style={[box, { alignItems: 'center', justifyContent: 'center' }]}>
-      <Ionicons name={icon ?? 'musical-notes'} size={size * 0.42} color={colors.textSecondary} />
-    </View>
-  );
+function ToggleRow({ a, look }: { a: SheetAction; look: PopLook }) {
+  const [v, setV] = useState(!!a.on);
+  return <PopSwitch look={look} label={a.label} value={v} onChange={(x) => (setV(x), a.run())} />;
 }
 
-// Ô nhập tên (playlist mới, đổi tên): nằm ngay trong tấm, bàn phím đẩy tấm lên
-function InputBody({ c, onDone, colors, cancel }: { c: Extract<Content, { kind: 'input' }>; onDone: () => void; colors: Colors; cancel: string }) {
-  const [v, setV] = useState(c.initial);
+// A text field in the sheet; the keyboard lifts the sheet. about: the playlist it is for, renamed as you type
+function InputBody({ c, onDone, look, cancel, done }: { c: Extract<Content, { kind: 'input' }>; onDone: () => void; look: PopLook; cancel: string; done: string }) {
+  const [v, setV] = useState(c.initial ?? '');
   const submit = () => {
     onDone();
     c.onSubmit(v);
   };
   return (
-    <View style={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 }}>
-      <TextInput
-        value={v}
-        onChangeText={setV}
-        autoFocus
-        placeholder={c.placeholder}
-        placeholderTextColor={colors.textSecondary}
-        onSubmitEditing={submit}
-        // a number pad with a return key type makes iOS add its own "Done" bar over the keyboard; the sheet
-        // already has a Done button, so the number pad gets none (10/12)
-        returnKeyType={c.numeric ? undefined : 'done'}
-        keyboardType={c.numeric ? 'number-pad' : 'default'}
-        selectionColor={colors.accent}
-        style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.border }]}
-      />
-      <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
-        <Tap kind="button" radius={24} onPress={onDone} style={[styles.btn, { backgroundColor: colors.border }]}>
-          <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{cancel}</Text>
-        </Tap>
-        <Tap kind="button" radius={24} onPress={submit} style={[styles.btn, { backgroundColor: colors.accent }]}>
-          <Text style={{ color: colors.onAccent, fontSize: 16, fontWeight: '800' }}>{c.submit}</Text>
-        </Tap>
+    <View style={{ gap: 14 }}>
+      {c.about ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 26, paddingBottom: 10, paddingTop: 6 }}>
+          <Piece uri={c.about.thumb} size={92} i={0} look={look} r={20} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={2} style={{ color: look.ink, fontSize: 22, lineHeight: 27, fontWeight: '600' }}>{v || c.title}</Text>
+            {c.about.sub ? <Text numberOfLines={1} style={{ color: look.soft, fontSize: 15, marginTop: 4 }}>{c.about.sub}</Text> : null}
+          </View>
+        </View>
+      ) : null}
+      <View style={{ paddingHorizontal: 20, paddingTop: c.about ? 0 : 20 }}>
+        <TextInput
+          value={v}
+          onChangeText={setV}
+          autoFocus
+          accessibilityLabel={c.title}
+          placeholder={c.placeholder}
+          placeholderTextColor={look.soft}
+          onSubmitEditing={submit}
+          // a number pad with a return key type makes iOS add its own "Done" bar over the keyboard; the sheet
+          // already has a Done button, so the number pad gets none (10/12)
+          returnKeyType={c.numeric ? undefined : 'done'}
+          keyboardType={c.numeric ? 'number-pad' : 'default'}
+          keyboardAppearance={look.dark ? 'dark' : 'light'}
+          selectionColor={look.accent}
+          style={[styles.input, { color: look.ink, backgroundColor: look.fill, borderRadius: look.btnR }, look.edge]}
+        />
       </View>
+      <PopButtons look={look} quiet={{ label: cancel, onPress: onDone }} main={{ label: c.submit ?? done, onPress: submit }} />
     </View>
   );
 }

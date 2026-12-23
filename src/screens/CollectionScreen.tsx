@@ -273,9 +273,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       return;
     }
     if (allDl) {
-      sheet.openActions({ title: t('col.dlRemoveTitle'), subtitle: t('col.dlRemoveMsg', { n: String(dlCount) }), thumb: info.thumb, icon: 'arrow-down-circle' }, [
-        { label: t('col.dlRemove'), icon: 'trash-outline', destructive: true, run: () => removeAll(allRows) },
-      ]);
+      sheet.openConfirm({ title: t('col.dlRemoveTitle'), sub: t('popup.dlMsg', { n: String(dlCount) }), covers: allRows.slice(0, 40).map((r) => r.thumb), keep: t('popup.keepThem'), ok: t('popup.remove'), danger: true, onOk: () => removeAll(allRows) });
       return;
     }
     if (offlineNow) return sheet.toast(t('col.dlOffline'));
@@ -283,11 +281,9 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     void downloadAll(dlKey, allRows, info.title);
   };
   const rename = () =>
-    sheet.openInput({ title: t('col.renameTitle'), initial: info.title, submit: t('sheet.save'), onSubmit: (v) => v.trim() && renamePlaylist(page.id, v.trim()) });
+    sheet.openInput({ title: t('col.renameTitle'), about: { thumb: info.thumb, sub: t('col.songs', { n: allRows.length }) }, initial: info.title, submit: t('sheet.save'), onSubmit: (v) => v.trim() && renamePlaylist(page.id, v.trim()) });
   const confirmDelete = () =>
-    sheet.openActions({ title: t('col.deleteTitle'), subtitle: t('col.deleteMsg', { title: info.title }), thumb: info.thumb, icon: 'trash-outline' }, [
-      { label: t('col.deleteAction'), icon: 'trash-outline', destructive: true, run: () => { deletePlaylist(page.id); pop(); } },
-    ]);
+    sheet.openConfirm({ title: t('popup.deleteQ', { title: info.title }), sub: t('popup.deleteMsg', { n: allRows.length }), covers: allRows.length ? allRows.slice(0, 40).map((r) => r.thumb) : [info.thumb], keep: t('popup.keepIt'), ok: t('common.delete'), danger: true, onOk: () => { deletePlaylist(page.id); pop(); } });
 
   // Playlist tự tạo: đổi ảnh bìa (chọn ảnh vuông từ thư viện ảnh), bỏ ảnh bìa, sửa mô tả
   const changeCover = async () => {
@@ -367,9 +363,11 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       if (info.cover) actions.push({ label: t('col.removeCover'), icon: 'close-circle-outline', run: removeCover });
       actions.push({ label: t(info.description ? 'col.editDesc' : 'col.addDesc'), icon: 'document-text-outline', keepOpen: true, run: editDescription });
       actions.push({
-        label: t(isPublic ? 'col.makePrivate' : 'col.makePublic'),
+        label: t('popup.public'),
+        toggle: true,
+        on: isPublic,
         icon: isPublic ? 'lock-closed-outline' : 'globe-outline',
-        run: () => setPlaylistPublic(page.id, !isPublic),
+        run: () => setPlaylistPublic(page.id, !getPlaylist(page.id)?.isPublic), // read now: the switch can be tapped twice
       });
       actions.push({ label: t('col.deleteAction'), icon: 'trash-outline', destructive: true, keepOpen: true, run: confirmDelete });
     }

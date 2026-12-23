@@ -11,6 +11,7 @@ import { setShowListening, useShowListening } from '../data/presence';
 import React from 'react';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Image } from '../components/kit/Img';
+import { useActionSheet } from '../components/ActionSheet';
 import { Text } from '../components/T';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useRotateEnter } from '../components/rotateEnter';
@@ -131,11 +132,9 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const pop = theme.style === 'pop';
   const { text, textSecondary } = theme.colors;
 
+  const sheet = useActionSheet();
   const confirmReset = () =>
-    Alert.alert(t('settings.reset'), t('settings.resetConfirm'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('settings.reset'), style: 'destructive', onPress: resetTheme },
-    ]);
+    sheet.openConfirm({ title: t('settings.reset'), sub: t('settings.resetConfirm'), ok: t('popup.resetOk'), danger: true, onOk: resetTheme });
 
   const avatar = profile.avatar ? (
     <Image source={{ uri: profile.avatar }} style={styles.avatar} />

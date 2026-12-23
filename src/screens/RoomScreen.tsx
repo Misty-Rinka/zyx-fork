@@ -9,8 +9,8 @@
 //   - landscape: cover and controls on the left, the panes on the right with the pane switch on the top row
 // The room's name is not shown in here (it is on the Live lobby cards). Colours come from the active theme.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Modal } from '../components/kit/Modal';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { PopButtons, PopFace, PopTitle, PopupSheet, usePopLook } from '../components/kit/Popup';
 import { Text, TextInput } from '../components/T';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -32,7 +32,7 @@ import { useActionSheet } from '../components/ActionSheet';
 import { popMode, POP_ACCENTS } from '../theme/pop';
 import { skinMode } from '../theme/skin';
 import { currentAccount } from '../data/auth';
-import { endLive, hostControl, leaveRoom, onReaction, roomPlaylistTracks, sendMessage, useRoom, type Room, type RoomPlaylist } from '../data/rooms';
+import { type RoomMember, endLive, hostControl, leaveRoom, onReaction, roomPlaylistTracks, sendMessage, useRoom, type Room, type RoomPlaylist } from '../data/rooms';
 import type { Track } from '../data/mock';
 import { playClock, usePlayerPick } from '../player/PlayerProvider';
 import { useLyrics } from '../music/lyrics';
@@ -494,23 +494,7 @@ export function RoomScreen({ id }: { id: string }) {
 
       {people && <PeoplePopup members={members} myId={myId} onOpenUser={(uid) => push({ type: 'user', id: uid })} onClose={() => setPeople(false)} />}
 
-      <Modal name="RoomScreen" visible={confirmEnd} transparent animationType="fade" statusBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setConfirmEnd(false)}>
-        <View style={styles.dim}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setConfirmEnd(false)} accessibilityLabel={t('common.close')} />
-          <View style={[styles.dialog, { backgroundColor: theme.colors.bg }, pop && { borderWidth: 2.5, borderColor: popMode.ink }]}>
-            <Text style={{ color: theme.colors.text, fontSize: 17, fontWeight: '600', textAlign: 'center' }}>{t('room.endTitle')}</Text>
-            <Text style={{ color: theme.colors.textSecondary, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 8 }}>{t('room.endLiveSub')}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
-              <Tap kind="button" radius={14} onPress={() => setConfirmEnd(false)} style={[styles.dialogBtn, { backgroundColor: theme.colors.surface }, pop && { borderWidth: 2, borderColor: popMode.ink }]}>
-                <Text style={{ color: theme.colors.text, fontSize: 14, fontWeight: '600' }}>{t('room.keep')}</Text>
-              </Tap>
-              <Tap kind="button" radius={14} onPress={doEnd} style={[styles.dialogBtn, { backgroundColor: LIVE_RED }, pop && { borderWidth: 2, borderColor: popMode.ink }]}>
-                <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '600' }}>{t('room.endBtn')}</Text>
-              </Tap>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      {confirmEnd ? <EndLivePopup members={members} count={room.listenerCount} onEnd={doEnd} onClose={() => setConfirmEnd(false)} /> : null}
     </KeyboardAvoidingView>
   );
 }
@@ -723,3 +707,30 @@ const styles = StyleSheet.create({
   dialog: { width: 280, borderRadius: 26, borderCurve: 'continuous', paddingTop: 20, paddingHorizontal: 16, paddingBottom: 14 },
   dialogBtn: { flex: 1, height: 44, borderRadius: 14, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
 });
+
+// Ending the live (23/12): the people still listening are what you see
+const SPOTS = [[0.5, 30, 84], [0.24, 64, 64], [0.76, 58, 66], [0.37, 132, 56], [0.63, 128, 60], [0.09, 138, 46], [0.91, 140, 44]];
+export function EndLivePopup({ members, count, onEnd, onClose }: { members: RoomMember[]; count: number; onEnd: () => void; onClose: () => void }) {
+  const t = useT();
+  const look = usePopLook();
+  const n = Math.max(count, members.length);
+  const few = members.length < 4;
+  const head = (
+    <View>
+      <View pointerEvents="none" style={{ height: few ? 140 : 204 }}>
+        {members.slice(0, 7).map((m, i) => (
+          <View key={m.userId} style={{ position: 'absolute', left: `${SPOTS[i][0] * 100}%`, top: SPOTS[i][1] + 6, marginLeft: -SPOTS[i][2] / 2 }}>
+            <PopFace uri={m.avatar} name={m.name} color={ENDS[i % ENDS.length]} size={SPOTS[i][2]} />
+          </View>
+        ))}
+      </View>
+      <PopTitle look={look} title={t('popup.endQ')} sub={n > 1 ? t('popup.endMsg', { n }) : t('room.endLiveSub')} style={{ paddingTop: 18 }} />
+    </View>
+  );
+  return (
+    <PopupSheet name="RoomScreen" head={head} onClose={onClose}>
+      {(close) => <View style={{ paddingTop: 24 }}><PopButtons look={look} danger quiet={{ label: t('popup.keepGoing'), onPress: () => close() }} main={{ label: t('room.endLive'), onPress: () => close(onEnd) }} /></View>}
+    </PopupSheet>
+  );
+}
+const ENDS = ['#54452F', '#274B5A', '#6A2E4B', '#3F5A55', '#7A5A2A', '#453A6B', '#2F5D4A'];

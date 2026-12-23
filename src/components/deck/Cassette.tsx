@@ -57,6 +57,18 @@ const Shell = memo(function Shell({ tape, hole }: { tape: DeckLook['tape']; hole
   );
 });
 
+// The tape between the reels: the line that touches both circles from below, so it leaves each reel along its rim
+// (23/12, Tyson: from bottom point to bottom point it looked like a stick laid next to them)
+const STRAND = 1.8;
+function strand(left: number, right: number) {
+  const d = HUBS[1] - HUBS[0];
+  const nx = (left - right) / d;
+  const ny = Math.sqrt(1 - nx * nx);
+  const a = left - STRAND / 2; // the outer side of the line is flush with the rim
+  const b = right - STRAND / 2;
+  return `M${HUBS[0] + a * nx} ${CY + a * ny}L${HUBS[1] + b * nx} ${CY + b * ny}`;
+}
+
 // The window with the two reels. A reel's area is what is left of the song on that side
 const Reels = memo(function Reels({ tape, hole, pct }: { tape: DeckLook['tape']; hole: string; pct: number }) {
   const r = (share: number) => Math.sqrt(EMPTY * EMPTY + (FULL * FULL - EMPTY * EMPTY) * share);
@@ -65,8 +77,7 @@ const Reels = memo(function Reels({ tape, hole, pct }: { tape: DeckLook['tape'];
   return (
     <Svg width={CASS_W} height={CASS_H} style={StyleSheet.absoluteFill}>
       <Rect x={56} y={58} width={162} height={64} rx={32} fill={hole} stroke={tape.edge ?? tape.shell} strokeWidth={tape.edge ? 2 : 4} />
-      {/* the tape runs from reel to reel along the bottom edge */}
-      <Path d={`M${HUBS[0]} ${CY + left}L${HUBS[1]} ${CY + right}`} stroke={tape.pack} strokeWidth={1.5} />
+      <Path d={strand(left, right)} stroke={tape.pack} strokeWidth={STRAND} />
       {[left, right].map((rad, i) => (
         <G key={i}>
           <Circle cx={HUBS[i]} cy={CY} r={rad} fill={tape.pack} />

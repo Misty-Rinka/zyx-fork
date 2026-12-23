@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { greyTile, mono } from '../theme/skin';
 import { PixelRatio, StyleSheet, View } from 'react-native';
 import { Image } from './kit/Img';
+import { Piece, PopFace } from './kit/Popup';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
@@ -133,17 +134,35 @@ export function PostCard({ post, inPopup = false }: { post: Post; showDivider?: 
   const openUser = (id?: string) => id && push({ type: 'user', id });
 
   const menu = () =>
-    sheet.openActions({ title: t('social.post'), subtitle: post.text.slice(0, 60) || undefined, icon: 'chatbubble-ellipses-outline' }, [
-      {
-        label: t('social.delete'),
-        icon: 'trash-outline',
-        destructive: true,
-        run: () => {
-          deletePost(post.id);
-          emitPostPatch({ id: post.id, deleted: true });
-        },
+    sheet.openConfirm({
+      title: t('popup.postQ'),
+      sub: post.likes || post.comments ? t('popup.postMsg', { l: post.likes ?? 0, c: post.comments ?? 0 }) : undefined,
+      keep: t('popup.keepIt'),
+      ok: t('common.delete'),
+      danger: true,
+      body: (look) => (
+        <View style={{ paddingTop: 44, paddingHorizontal: 26, flexDirection: 'row', gap: 14 }}>
+          <PopFace uri={author.avatar} name={author.name} color={author.color} size={44} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ color: look.ink, fontSize: 15, fontWeight: '600' }}>{author.name}</Text>
+            {post.text ? <Text numberOfLines={4} style={{ color: look.ink, fontSize: 18, lineHeight: 25, marginTop: 4 }}>{post.text}</Text> : null}
+            {post.attach ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 }}>
+                <Piece uri={post.attach.thumb} size={56} i={0} look={look} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={{ color: look.ink, fontSize: 15, fontWeight: '600' }}>{post.attach.title}</Text>
+                  {post.attach.subtitle ? <Text numberOfLines={1} style={{ color: look.soft, fontSize: 14 }}>{post.attach.subtitle}</Text> : null}
+                </View>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      ),
+      onOk: () => {
+        deletePost(post.id);
+        emitPostPatch({ id: post.id, deleted: true });
       },
-    ]);
+    });
 
   // Thích: bài trên server thì lưu trên server (ai cũng thấy số lượt thích), đổi ngay trên màn hình rồi mới gửi
   const like = () => {

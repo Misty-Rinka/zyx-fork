@@ -510,9 +510,9 @@ export function ThemeStudioScreen() {
         sub={t('profile.addFrom')}
         onClose={() => setMediaMenu(null)}
         items={[
-          { icon: 'camera-outline', label: t(mediaMenu === 'video' ? 'studio.recordVideo' : 'profile.takePhoto'), run: () => mediaMenu && pickBg(mediaMenu, 'camera') },
-          { icon: 'images-outline', label: t('profile.fromPhotos'), run: () => mediaMenu && pickBg(mediaMenu, 'library') },
-          ...(hasFiles ? [{ icon: 'folder-outline' as const, label: t('studio.fromFiles'), run: () => mediaMenu && pickBg(mediaMenu, 'files') }] : []),
+          { label: t(mediaMenu === 'video' ? 'studio.recordVideo' : 'profile.takePhoto'), run: () => mediaMenu && pickBg(mediaMenu, 'camera') },
+          { label: t('profile.fromPhotos'), run: () => mediaMenu && pickBg(mediaMenu, 'library') },
+          ...(hasFiles ? [{ label: t('studio.fromFiles'), run: () => mediaMenu && pickBg(mediaMenu, 'files') }] : []),
         ]}
       />
     </View>

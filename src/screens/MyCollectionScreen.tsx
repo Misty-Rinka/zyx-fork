@@ -8,8 +8,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../theme/ThemeProvider';
 import { landDockStrip } from '../components/layout';
 import { useScreenSize } from '../components/ScreenSize';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, useWindowDimensions, View, StatusBar } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View, StatusBar } from 'react-native';
 import { Modal } from '../components/kit/Modal';
+import { PopButtons, PopHero, PopRow, PopTitle, PopupSheet, usePopLook } from '../components/kit/Popup';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from '../components/kit/Blur';
@@ -119,6 +120,8 @@ export function MyCollectionScreen() {
   // The globe does not move: a free card right where the user is looking (the strip above the sheet) rises, fades to
   // a soft veil, turns into the picked song under it, then clears and sinks back. Tapping a tick takes the song out.
   const { height: screenH } = useScreenSize();
+  const [full, setFull] = useState(false);
+  const look = usePopLook(true); // the page is always dark
   const add = (it: CollectionItem) => {
     const cur = getCollection();
     const has = cur.findIndex((s) => s && itemKey(s) === itemKey(it));
@@ -133,10 +136,8 @@ export function MyCollectionScreen() {
     const at = addToCollection(it, near >= 0 ? near : undefined);
     setTarget(null);
     if (at === -1) {
-      Alert.alert(t('collection.fullTitle'), t('collection.fullMsg', { max: String(CAPACITY) }), [
-        { text: 'OK', style: 'cancel' },
-        { text: t('collection.edit'), onPress: () => { setLibOpen(false); setEditing(true); } },
-      ]);
+      setLibOpen(false);
+      setTimeout(() => setFull(true), 350); // the library sheet is a window: it has to be gone first
       return;
     }
     if (at < 0) return;
@@ -235,35 +236,56 @@ export function MyCollectionScreen() {
       <ListPopup item={listPop} onClose={() => setListPop(null)} />
 
       {/* a filled card, large */}
-      <Modal name="MyCollectionScreen" visible={!!shown} transparent animationType="fade" statusBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setDetail(null)}>
-        <View style={styles.center}>
-          <BlurView intensity={22} tint="dark" style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5,4,10,0.5)' }]} />
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setDetail(null)} accessibilityLabel={t('common.close')} />
-          {shown && (
-            <Animated.View entering={FadeIn.duration(180)} style={styles.card}>
-              <Thumb uri={shown.thumb} title={shown.title} size={216} radius={32} />
-              <Text numberOfLines={2} style={{ color: INK, fontSize: 22, fontWeight: '800', marginTop: 16, alignSelf: 'stretch' }}>{shown.title}</Text>
-              <Text numberOfLines={1} style={{ color: '#C2BFD0', fontSize: 15, marginTop: 4, alignSelf: 'stretch' }}>
-                {shown.kind === 'song'
-                  ? shown.artist
-                  : [t(shown.listKind === 'album' ? 'collection.tagAlbum' : 'collection.tagPlaylist'), shown.count && /^\d+$/.test(shown.count) ? t('sheet.songsCount', { n: shown.count }) : shown.count].filter(Boolean).join(' · ')}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 16, alignSelf: 'stretch' }}>
-                <Tap kind="button" radius={22} onPress={play} style={[styles.btn, { backgroundColor: INK }]}>
-                  <Text style={{ color: '#111111', fontSize: 14, fontWeight: '700' }}>{t(shown.kind === 'song' ? 'collection.play' : 'collection.open')}</Text>
-                </Tap>
-                <Tap kind="button" radius={22} onPress={() => { const at = detail; setDetail(null); setEditing(true); setPicked(at); }} style={[styles.btn, styles.ghost]}>
-                  <Text style={{ color: INK, fontSize: 14, fontWeight: '700' }}>{t('collection.move')}</Text>
-                </Tap>
-                <Tap kind="button" radius={22} onPress={() => { if (detail !== null) removeFromCollection(detail); hapticPress(); setDetail(null); }} style={[styles.btn, styles.ghost]}>
-                  <Text style={{ color: INK, fontSize: 14, fontWeight: '700' }}>{t('collection.remove')}</Text>
-                </Tap>
+      {shown && (
+        <PopupSheet
+          name="MyCollectionScreen"
+          dark
+          hero={!!shown.thumb}
+          onClose={() => setDetail(null)}
+          head={
+            <View>
+              {shown.thumb ? <PopHero look={look} uri={shown.thumb} height={Math.min(320, Math.round(screenH * 0.38))} /> : null}
+              <PopTitle
+                look={look}
+                title={shown.title}
+                sub={
+                  shown.kind === 'song'
+                    ? shown.artist
+                    : [t(shown.listKind === 'album' ? 'collection.tagAlbum' : 'collection.tagPlaylist'), shown.count && /^\d+$/.test(shown.count) ? t('sheet.songsCount', { n: shown.count }) : shown.count].filter(Boolean).join(', ')
+                }
+                style={shown.thumb ? { marginTop: -22 } : { paddingTop: 36 }}
+              />
+            </View>
+          }
+        >
+          {(close) => (
+            <View style={{ paddingTop: 12 }}>
+              <PopRow look={look} label={t('popup.move')} onPress={() => { const at = detail; close(() => { setEditing(true); setPicked(at); }); }} />
+              <PopRow look={look} danger label={t('popup.takeOut')} onPress={() => { const at = detail; close(() => { if (at !== null) removeFromCollection(at); hapticPress(); }); }} />
+              <View style={{ paddingTop: 12 }}>
+                <PopButtons look={look} main={{ label: t(shown.kind === 'song' ? 'collection.play' : 'collection.open'), onPress: play }} />
               </View>
-            </Animated.View>
+            </View>
           )}
-        </View>
-      </Modal>
+        </PopupSheet>
+      )}
+      {full && (
+        <PopupSheet
+          name="MyCollectionScreen"
+          dark
+          onClose={() => setFull(false)}
+          head={
+            <View>
+              <View style={{ paddingTop: 46, alignSelf: 'center', width: 280, flexDirection: 'row', flexWrap: 'wrap', gap: 7, justifyContent: 'center' }}>
+                {Array.from({ length: CAPACITY }, (_, i) => <View key={i} style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: look.accent }} />)}
+              </View>
+              <PopTitle look={look} title={t('collection.fullTitle')} sub={t('popup.fullMsg', { max: String(CAPACITY) })} style={{ paddingTop: 22 }} />
+            </View>
+          }
+        >
+          {(close) => <View style={{ paddingTop: 24 }}><PopButtons look={look} quiet={{ label: t('popup.notNow'), onPress: () => close() }} main={{ label: t('popup.makeRoom'), onPress: () => close(() => setEditing(true)) }} /></View>}
+        </PopupSheet>
+      )}
     </View>
   );
 }

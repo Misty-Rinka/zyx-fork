@@ -87,6 +87,13 @@ export const usePlayerTransition = () => useContext(TransitionContext);
 // not redrawn when the movement starts and ends
 const ActiveContext = createContext(true);
 export const usePlayerActive = () => useContext(ActiveContext);
+// The cards of the look picker: a player that is only looked at. It is told the player is moving, which is when every look
+// rests what it has running (fire, waves, the turning record)
+export function RestingPlayer({ rest, children }: { rest: boolean; children: React.ReactNode }) {
+  const own = useContext(TransitionContext);
+  const still = useMemo(() => ({ ...own, moving: true }), [own]);
+  return <TransitionContext.Provider value={rest ? still : own}>{children}</TransitionContext.Provider>;
+}
 
 // Vùng cho phép vuốt xuống để thu player (thanh nắm, ảnh bìa, khoảng trống...). Cử chỉ chạy trên luồng giao diện:
 // player bám ngón tay 1:1 kể cả khi JS đang bận

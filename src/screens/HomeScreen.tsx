@@ -30,7 +30,6 @@ import { CLUSTER_H } from '../components/TopCluster';
 import { HEADER_GAP, HEADER_H, HEADER_SIDE, ScrollEdge, TabHeader } from '../components/TabHeader';
 import { StreakAvatar } from '../components/StreakAvatar';
 import { AlexBubble, BUBBLE_MIN } from '../components/AlexBubble';
-import { IS_LAB } from '../data/variant';
 import { useAlexLook } from '../data/alex';
 import { useActionSheet as useHomeSheet } from '../components/ActionSheet';
 import { feedKey, useFeed } from '../components/FeedList';
@@ -878,8 +877,8 @@ export function HomeScreen() {
   // Both pages stay built and are only shown / hidden, so nothing "enters" any more and the old slide never ran.
   // Now the page that comes on screen slides in from its side (UI thread). Slide only, never a fade: iOS Liquid
   // Glass does not redraw after its parent has been see-through (see the note on `enter` below).
-  // ZYX Lab (20/12): Alex is hidden, his speech bubble with him
-  const bubbleOn = useAlexLook().bubble !== false && !IS_LAB; // 12/12: the bubble can be turned off in Alex's page
+  // Alex is hidden (20/12, in the stable app too since v1.5.0), his speech bubble with him
+  const bubbleOn = false as boolean;
   const [bubbleH, setBubbleH] = useState(BUBBLE_MIN); // Alex's bubble: the page keeps this much room under the header
   const swapX = useSharedValue(0); // sideways offset of the page under the bar while it comes in
   const reduceSwap = useReducedMotion();

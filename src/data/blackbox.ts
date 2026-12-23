@@ -22,7 +22,7 @@ const lastSent = new Map<string, number>();
 const DAILY = new Set(['memory', 'freeze', 'killed', 'playfail']);
 const DAILY_KEY = 'zyx.blackboxDay';
 // Share of phones that send each warning-level report (anything not listed here is always sent)
-const SAMPLE_RATE: Record<string, number> = { freeze: 0.05, killed: 0.2, memory: 0.2, playfail: 0.5 };
+const SAMPLE_RATE: Record<string, number> = { freeze: 0.01, killed: 0.05, memory: 0.04, playfail: 0.2 }; // 23/12: lower, the month's quota ran out on the 22nd and real crashes were lost
 
 // True when this report must not be sent: already decided today, or this phone is sampled out.
 // The first report of the day decides for the whole day, so a phone that is sampled out stays out until

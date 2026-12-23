@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { keepUpright, letTurn } from '../nav/upright';
 
 // Chọn một ảnh vuông từ thư viện ảnh (khung cắt vuông của hệ thống) rồi lưu vào thư mục riêng của app.
 // Trả về đường dẫn file đã lưu, 'canceled' (người dùng huỷ), 'denied' (không cho quyền) hoặc 'failed'.
@@ -6,14 +7,11 @@ import { Platform } from 'react-native';
 // Nên tạm khoá màn hình dọc trong lúc chọn ảnh, xong thì trả lại chế độ tự xoay
 export async function holdPortrait() {
   if (Platform.OS === 'web') return;
-  const SO = require('expo-screen-orientation') as typeof import('expo-screen-orientation');
-  await SO.lockAsync(SO.OrientationLock.PORTRAIT_UP).catch(() => {});
+  await keepUpright('photo');
   await new Promise((ok) => setTimeout(ok, 350)); // chờ xoay xong rồi mới mở màn chọn ảnh
 }
 export function releasePortrait() {
-  if (Platform.OS === 'web') return;
-  const SO = require('expo-screen-orientation') as typeof import('expo-screen-orientation');
-  SO.lockAsync(SO.OrientationLock.DEFAULT).catch(() => {});
+  letTurn('photo');
 }
 
 export async function pickSquareImage(folder: string): Promise<string | 'canceled' | 'denied' | 'failed'> {

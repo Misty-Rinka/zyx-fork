@@ -16,7 +16,7 @@ import { useT } from '../i18n';
 import { usePlayerPick, useProgress } from '../player/PlayerProvider';
 import { useContentInsets } from '../components/FloatingDock';
 import { Cover, SmartImage } from '../components/Cover';
-import { CloseZone, usePlayerTransition } from '../components/PlayerTransition';
+import { CloseZone, usePlayerTransition, RestingPlayer } from '../components/PlayerTransition';
 import { Slider } from '../components/Slider';
 import { LyricsView } from '../components/LyricsView';
 import { useLyrics } from '../music/lyrics';
@@ -37,14 +37,16 @@ import { Tap } from '../components/Tap';
 import { VectorIcon, type VectorOp } from '../components/VectorIcon';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useScreenSize } from '../components/ScreenSize';
-import { crumb } from '../data/applog';
+import { crumb, log } from '../data/applog';
 import { VinylPlayer } from './VinylPlayer';
 import { HaloNowPlaying } from './HaloPlayer';
 import { BeachNowPlaying } from './BeachPlayer';
 import { FrameNowPlaying } from './FramePlayer';
 import { MinimalNowPlaying } from './MinimalPlayer';
 import { FireplaceNowPlaying } from './FireplacePlayer';
-import { IS_LAB } from '../data/variant';
+import { LOOK_NAME, PLAYER_LOOKS, lookOf, turns } from '../player/looks';
+import { keepUpright, letTurn } from '../nav/upright';
+import type { PlayerLook } from '../theme/types';
 import { useVinylFlags } from '../debug/vinylFlags';
 
 // Kiểu khai báo của thư viện chưa khớp React 19, ép kiểu để dùng như component bình thường
@@ -274,15 +276,17 @@ const posMemo = { ax: 0, ay: 0, lx: 0, ly: 0, ok: false };
 // Holding the player for 0.45 s zooms it out to 64 % with the other looks beside it, like holding the iPhone lock
 // screen to change the wallpaper. Swipe to look, tap the card in the middle to use that look, tap a card at the side
 // to bring it to the middle. Works in every style.
-// While listening only the picked look exists. The others are built when the hold lands, during the zoom out (which
-// runs on the UI thread, so it stays smooth while they are being built), and are removed again when a look is chosen.
+// While listening only the picked look exists. In the picker (23/12) a card starts as the cover on black, and its player
+// is built one at a time, nearest to the middle first, and never while the cards move: building all six during
+// the zoom and the first swipe is what made the hold feel slow. They are removed again when a look is chosen.
+// All cards rest (RestingPlayer): no fire, waves or turning record while they are only looked at.
 // Every card is a real player on the song that is playing; touches inside the cards are off while the picker is open.
-type Look = 'classic' | 'vinyl' | 'halo' | 'beach' | 'fireplace' | 'frame' | 'minimal';
+type Look = PlayerLook;
+const NONE: readonly Look[] = [];
 const PICK_SHRINK = 0.36; // cards at 64 % of the screen
 const PICK_GAP = 22;
 const PICK_LIFT = 0.035; // the cards sit a little above the middle (room for the dots)
 const PICK_SPRING = { duration: 420, dampingRatio: 0.86 };
-const LOOK_NAME = { classic: 'settings.playerClassic', vinyl: 'settings.playerVinyl', halo: 'settings.playerHalo', beach: 'settings.playerBeach', fireplace: 'settings.playerFireplace', frame: 'settings.playerFrame', minimal: 'settings.playerMinimal' } as const;
 
 // The ink of the player's own glyphs lives in module variables (FG, SOFT, POP…) that the look reads while it renders.
 // Each card sets them for its own look right before that look renders (React renders a card's subtree before the
@@ -300,25 +304,14 @@ function setInk(theme: PlayerTheme & { colors: { glassTint: string } }, look: Lo
   SOFT = sk ? sk.soft : POP && !POP_DARK ? 'rgba(17,17,17,0.62)' : 'rgba(255,255,255,0.65)';
 }
 
-// memo: the host re-renders on every page of the picker (the name, the dots); a card only when its own props change
-const LookCard = React.memo(function LookCard({ look, i, picking, live, zoom, page, drag, w, h, onClose }: { look: Look; i: number; picking: boolean; live: boolean; zoom: { value: number }; page: { value: number }; drag: { value: number }; w: number; h: number; onClose: () => void }) {
+// The player of a card. memo: opening the picker or paging in it must not redraw the player inside
+const LookBody = React.memo(function LookBody({ look, onClose }: { look: Look; onClose: () => void }) {
   const { theme } = useTheme();
   const tint = useCoverTint();
   // re-render together with the look inside on everything that changes its glyphs, so the ink above is set again first
   usePlayerPick('track', 'isPlaying', 'shuffle', 'repeat', 'liked', 'loading', 'failed');
   setInk(theme, look, tint);
-  const st = useAnimatedStyle(() => {
-    const z = zoom.value;
-    const k = 1 - PICK_SHRINK * z;
-    const step = w * k + PICK_GAP * z;
-    const pos = page.value - drag.value / Math.max(step, 1);
-    return {
-      borderRadius: 44 * z,
-      transform: [{ translateX: z > 0.001 ? (i - pos) * step : 0 }, { translateY: -h * PICK_LIFT * z }, { scale: k }],
-    };
-  });
   return (
-    <RAnimated.View pointerEvents={live ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, picking && { overflow: 'hidden', backgroundColor: '#151515', borderCurve: 'continuous' }, st]}>
       <PlayerLookScope look={look}>
         {look === 'vinyl' ? (
           <VinylNowPlaying onClose={onClose} />
@@ -354,6 +347,31 @@ const LookCard = React.memo(function LookCard({ look, i, picking, live, zoom, pa
           <ClassicNowPlaying onClose={onClose} />
         )}
       </PlayerLookScope>
+  );
+});
+// What stands in a card until its player is built
+function CardWait({ size }: { size: number }) {
+  const { track } = usePlayerPick('track');
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#151515' }}>
+      {track.thumb ? <SmartImage url={track.thumb} size={Math.round(size)} style={{ width: size, height: size, borderRadius: size * 0.12, opacity: 0.35 }} /> : null}
+    </View>
+  );
+}
+const LookCard = React.memo(function LookCard({ look, i, picking, live, ready, zoom, page, drag, w, h, onClose }: { look: Look; i: number; picking: boolean; live: boolean; ready: boolean; zoom: { value: number }; page: { value: number }; drag: { value: number }; w: number; h: number; onClose: () => void }) {
+  const st = useAnimatedStyle(() => {
+    const z = zoom.value;
+    const k = 1 - PICK_SHRINK * z;
+    const step = w * k + PICK_GAP * z;
+    const pos = page.value - drag.value / Math.max(step, 1);
+    return {
+      borderRadius: 44 * z,
+      transform: [{ translateX: z > 0.001 ? (i - pos) * step : 0 }, { translateY: -h * PICK_LIFT * z }, { scale: k }],
+    };
+  });
+  return (
+    <RAnimated.View pointerEvents={live ? 'auto' : 'none'} renderToHardwareTextureAndroid={picking} style={[StyleSheet.absoluteFill, picking && { overflow: 'hidden', backgroundColor: '#151515', borderCurve: 'continuous' }, st]}>
+      <RestingPlayer rest={picking}>{ready ? <LookBody look={look} onClose={onClose} /> : <CardWait size={Math.min(w, h) * 0.7} />}</RestingPlayer>
     </RAnimated.View>
   );
 });
@@ -368,26 +386,57 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
   const queueOpen = useQueueOpen(); // holding a song in the queue reorders it: no picker then
   const sheetOpen = useSheetOpen();
   const upright = win.height > win.width;
-  // Halo (12/12) and Minimal (23/12) are upright layouts and Lab only: sideways they are not offered and the classic player takes its place.
-  // Frame has a sideways layout of its own (23/12). Đĩa than dùng cả khi xoay ngang (đĩa trái · lời phải, VinylPlayer tự đổi bố cục)
-  const looks = useMemo<Look[]>(() => (IS_LAB && upright ? ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame', 'minimal'] : IS_LAB ? ['classic', 'vinyl', 'frame'] : ['classic', 'vinyl']), [upright]);
-  const picked = (theme.player.look ?? 'classic') as Look;
+  const picked = lookOf(theme.player.look);
+  // A look with no sideways layout keeps the phone upright while the player is open (Tyson 23/12)
+  const stand = stage.active && !turns(picked);
+  useEffect(() => {
+    if (!stand) return;
+    keepUpright('player');
+    return () => letTurn('player');
+  }, [stand]);
+  // ... opened with the phone sideways: a black page for the moment the phone needs to turn. If it does not turn (an iPad
+  // window, say) the classic player takes over
+  const [stuck, setStuck] = useState(false);
+  const turning = !upright && stand;
+  useEffect(() => {
+    if (!turning) {
+      setStuck(false);
+      return;
+    }
+    const id = setTimeout(() => setStuck(true), 1200);
+    return () => clearTimeout(id);
+  }, [turning]);
+  const looks = useMemo<Look[]>(() => PLAYER_LOOKS.filter((l) => upright || turns(l)), [upright]);
   const sel = Math.max(0, looks.indexOf(picked));
   const [picking, setPicking] = useState(false);
   const [mid, setMid] = useState(sel); // the card in the middle (its name, the dots)
-  // the other looks are built one at a time after the hold lands (nearest to the picked one first): all of them in
-  // one go froze the app for ~200 ms right as the zoom started (log 20/12 21:57)
-  const [built, setBuilt] = useState(0);
-  const order = useMemo(() => looks.map((_, i) => i).filter((i) => i !== sel).sort((a, b) => Math.abs(a - sel) - Math.abs(b - sel)), [looks, sel]);
+  // Which players exist besides the picked one: built one at a time, nearest to the middle first, only while nothing moves
+  const [built, setBuilt] = useState<readonly Look[]>(NONE);
+  const [busy, setBusy] = useState(false); // the zoom, a finger or a page is moving
+  const calm = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const move = useCallback((ms: number) => {
+    setBusy(true);
+    if (calm.current) clearTimeout(calm.current);
+    calm.current = ms ? setTimeout(() => setBusy(false), ms) : null; // 0: until the finger lets go
+  }, []);
+  const took = useRef<string[]>([]);
   useEffect(() => {
     if (!picking) {
-      setBuilt(0);
+      setBuilt(NONE);
+      if (took.current.length) log('motion', `player picker: built ${took.current.join(', ')} · src/screens/NowPlayingScreen.tsx`);
+      took.current = [];
       return;
     }
-    if (built >= order.length) return;
-    const id = setTimeout(() => setBuilt((b) => b + 1), built === 0 ? 30 : 110);
+    if (busy) return;
+    const next = looks.filter((l) => l !== looks[sel] && !built.includes(l)).sort((a, b) => Math.abs(looks.indexOf(a) - mid) - Math.abs(looks.indexOf(b) - mid))[0];
+    if (!next) return;
+    const id = setTimeout(() => {
+      const t0 = Date.now();
+      setBuilt((b) => [...b, next]);
+      requestAnimationFrame(() => took.current.push(`${next} ${Date.now() - t0}ms`));
+    }, built.length < 2 ? 40 : 160);
     return () => clearTimeout(id);
-  }, [picking, built, order.length]);
+  }, [picking, busy, mid, built, looks, sel]);
   const zoom = useSharedValue(0);
   const page = useSharedValue(sel);
   const drag = useSharedValue(0);
@@ -410,18 +459,22 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
     drag.value = 0;
     setMid(sel);
     setPicking(true);
+    move(460);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     zoom.value = withSpring(1, PICK_SPRING);
     crumb('player: giữ lâu → mở bộ chọn kiểu player');
-  }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sel, move]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (i: number) => {
     const to = Math.max(0, Math.min(n - 1, i));
     if (to !== mid) Haptics.selectionAsync().catch(() => {});
     setMid(to);
+    move(380);
     page.value = withSpring(to, { duration: 350, dampingRatio: 0.86 });
   };
   const choose = (i: number) => {
     const look = looks[Math.max(0, Math.min(n - 1, i))];
+    move(0); // nothing more is built on the way out
+    setBuilt((b) => (b.includes(look) || look === looks[sel] ? b : [...b, look]));
     // the new look goes into the theme only once the zoom has ended: a theme change re-renders every screen
     // (~200 ms of JS, log 20/12 21:58), which used to land in the middle of the zoom
     zoom.value = withSpring(0, PICK_SPRING, () => {
@@ -444,10 +497,17 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
       scheduleOnRN(open);
     },
   });
-  const settle = (to: number) => setMid(to);
+  const settle = (to: number) => {
+    setMid(to);
+    move(380);
+  };
   const pan = usePanGesture({
     enabled: picking,
     activeOffsetX: [-8, 8],
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(move, 0);
+    },
     onUpdate: (e) => {
       'worklet';
       drag.value = e.translationX;
@@ -471,7 +531,11 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
   return (
     <GestureDetector gesture={hold}>
       <View collapsable={false} style={[{ flex: 1 }, picking && { backgroundColor: '#000000' }]}>
-        {looks.map((look, i) => (i === sel || (picking && order.indexOf(i) < built) ? <LookCard key={look} look={look} i={i} picking={picking} live={!picking && i === sel} zoom={zoom} page={page} drag={drag} w={W} h={H} onClose={onClose} /> : null))}
+        {turning && !stuck ? (
+          <View style={{ flex: 1, backgroundColor: '#000000' }} />
+        ) : (
+          looks.map((look, i) => (i === sel || (picking && (Math.abs(i - mid) <= 2 || built.includes(look))) ? <LookCard key={look} look={look} i={i} picking={picking} live={!picking && i === sel} ready={i === sel || built.includes(look)} zoom={zoom} page={page} drag={drag} w={W} h={H} onClose={onClose} /> : null))
+        )}
         {picking && (
           <RAnimated.View style={[StyleSheet.absoluteFill, chrome]}>
             <GestureDetector gesture={pan}>

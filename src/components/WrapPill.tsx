@@ -17,8 +17,10 @@ import { SnowLayer } from './kit/ToonSnow';
 
 const H = 54;
 const INK = '#16131F';
+const GREY_LIGHT = ['#D2D2D2', '#DEDEDE', '#C8C8C8', '#E4E4E4', '#D2D2D2', '#DEDEDE', '#C8C8C8'] as const;
+const GREY_DARK = ['#2A2A2A', '#3A3A3A', '#242424', '#404040', '#2A2A2A', '#3A3A3A', '#242424'] as const;
 
-function Star({ size, delay, style }: { size: number; delay: number; style?: any }) {
+function Star({ size, delay, style, ink = INK }: { size: number; delay: number; style?: any; ink?: string }) {
   const reduced = useReducedMotion();
   const v = useSharedValue(0);
   const still = useStill();
@@ -31,7 +33,7 @@ function Star({ size, delay, style }: { size: number; delay: number; style?: any
   const st = useAnimatedStyle(() => ({ opacity: 0.6 + 0.4 * v.value, transform: [{ scale: 0.7 + 0.4 * v.value }] }));
   return (
     <Animated.View style={[style, st]}>
-      <Ionicons name="sparkles" size={size} color={INK} />
+      <Ionicons name="sparkles" size={size} color={ink} />
     </Animated.View>
   );
 }
@@ -104,8 +106,12 @@ export function WrapPill({ compact }: { compact?: boolean }) {
       </Animated.View>
     );
   }
+  // Minimal (23/12): the foil in greys, no glow
+  const mono = skinMode.id === 'minimal';
+  const ink = mono && skinMode.dark ? '#FFFFFF' : INK;
+  const foilColors = mono ? (skinMode.dark ? GREY_DARK : GREY_LIGHT) : FOIL;
   return (
-    <Animated.View style={[styles.wrap, pressStyle]}>
+    <Animated.View style={[styles.wrap, !mono && styles.glow, pressStyle]}>
       <Pressable
         ref={ref}
         accessibilityRole="button"
@@ -114,39 +120,38 @@ export function WrapPill({ compact }: { compact?: boolean }) {
         onPressOut={() => (press.value = withTiming(0, { duration: 160 }))}
         onPress={open}
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
-        style={styles.bar}
+        style={[styles.bar, compact && { paddingHorizontal: 14, gap: 6 }, mono && { backgroundColor: foilColors[0] }]}
       >
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { width: w * 3 || '300%' }, foilStyle]}>
-          <LinearGradient colors={FOIL} start={{ x: 0, y: 0.35 }} end={{ x: 1, y: 0.65 }} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={foilColors} start={{ x: 0, y: 0.35 }} end={{ x: 1, y: 0.65 }} style={StyleSheet.absoluteFill} />
         </Animated.View>
         {!reduced && (
           <Animated.View pointerEvents="none" style={[styles.glint, { width: w * 0.26 }, glintStyle]}>
-            <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.85)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={['rgba(255,255,255,0)', mono && skinMode.dark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.85)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
           </Animated.View>
         )}
-        <View pointerEvents="none" style={styles.edge} />
+        {!mono && <View pointerEvents="none" style={styles.edge} />}
         <View pointerEvents="none" style={styles.stars}>
-          <Star size={17} delay={0} />
-          <Star size={9} delay={600} style={{ marginLeft: -5, marginTop: -14 }} />
+          <Star size={17} delay={0} ink={ink} />
+          <Star size={9} delay={600} ink={ink} style={{ marginLeft: -5, marginTop: -14 }} />
         </View>
-        <Text numberOfLines={1} style={styles.title}>
+        <Text numberOfLines={1} adjustsFontSizeToFit={compact} minimumFontScale={0.75} style={[styles.title, { color: ink }, compact && { flex: 1, minWidth: 0 }]}>
           Wrap {year}
         </Text>
-        {compact ? (
-          <View style={{ flex: 1 }} />
-        ) : (
-          <Text numberOfLines={1} style={styles.sub}>
+        {compact ? null : (
+          <Text numberOfLines={1} style={[styles.sub, { color: ink }]}>
             your year is ready
           </Text>
         )}
-        <Ionicons name="chevron-forward" size={18} color={INK} />
+        <Ionicons name="chevron-forward" size={18} color={ink} />
       </Pressable>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginBottom: 26, borderRadius: H / 2, boxShadow: '0px 0px 0px 3px rgba(185,199,255,0.35), 0px 8px 22px rgba(160,140,255,0.45)' },
+  wrap: { marginBottom: 26, borderRadius: H / 2 },
+  glow: { boxShadow: '0px 0px 0px 3px rgba(185,199,255,0.35), 0px 8px 22px rgba(160,140,255,0.45)' },
   bar: { height: H, borderRadius: H / 2, borderCurve: 'circular', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 8, backgroundColor: '#C9C4FF' },
   glint: { position: 'absolute', top: -12, bottom: -12, left: 0 },
   edge: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: H / 2, borderTopWidth: 1, borderColor: 'rgba(255,255,255,0.8)' },

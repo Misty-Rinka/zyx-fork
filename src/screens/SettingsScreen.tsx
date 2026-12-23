@@ -1,6 +1,7 @@
 import { skinMode, mono } from '../theme/skin';
 import { useEntered } from '../nav/SwipeBack';
 import { SplitPane } from '../components/SplitPane';
+import { PLAYER_LOOKS, lookOf } from '../player/looks';
 import { IS_LAB } from '../data/variant';
 import { useScreenSize } from '../components/ScreenSize';
 import { GlassScroll } from '../components/glass/scrollContext';
@@ -202,7 +203,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
       )}
       <LookTiles
         onTheme={() => push({ type: 'themeStudio' })}
-        onPlayer={() => setPlayerLook(theme.player.look === 'vinyl' ? (IS_LAB ? 'halo' : 'classic') : theme.player.look === 'halo' ? 'beach' : theme.player.look === 'beach' ? 'fireplace' : theme.player.look === 'fireplace' ? 'frame' : theme.player.look === 'frame' ? 'minimal' : theme.player.look === 'minimal' ? 'classic' : 'vinyl')}
+        onPlayer={() => setPlayerLook(PLAYER_LOOKS[(PLAYER_LOOKS.indexOf(lookOf(theme.player.look)) + 1) % PLAYER_LOOKS.length])}
         onDock={() => push({ type: 'dock' })}
         onIcon={() => push({ type: 'appIcon' })}
       />

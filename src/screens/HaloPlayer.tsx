@@ -73,7 +73,7 @@ function usePal(kind: HaloBg, trackColor: string | undefined): Pal {
   const { theme } = useTheme();
   const tint = useCoverTint();
   return useMemo(() => {
-    const darkBase = (bg: string): Pal => ({ bg, fg: '#FFFFFF', soft: 'rgba(255,255,255,0.66)', track: 'rgba(255,255,255,0.22)', ring: '#FFFFFF', tonal: 'rgba(255,255,255,0.14)', on: theme.colors.accent, light: false, pop: false, head: null, onBg: '#FFFFFF', onInk: '#111111' });
+    const darkBase = (bg: string): Pal => ({ bg, fg: '#FFFFFF', soft: 'rgba(255,255,255,0.66)', track: 'rgba(255,255,255,0.22)', ring: '#FFFFFF', tonal: 'rgba(255,255,255,0.14)', on: theme.style === 'minimal' ? '#FFFFFF' : theme.colors.accent, light: false, pop: false, head: null, onBg: '#FFFFFF', onInk: '#111111' });
     if (kind === 'black') return darkBase('#000000');
     if (kind === 'white') return { bg: '#FFFFFF', fg: '#111111', soft: 'rgba(17,17,17,0.6)', track: 'rgba(17,17,17,0.14)', ring: '#111111', tonal: 'rgba(17,17,17,0.07)', on: theme.colors.accentText, light: true, pop: false, head: null, onBg: '#111111', onInk: '#FFFFFF' };
     if (kind === 'dot') {

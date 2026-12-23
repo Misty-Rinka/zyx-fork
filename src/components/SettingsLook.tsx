@@ -2,7 +2,7 @@
 // (theme, player, dock, app icon), and the Support card as a plain card like the others. Every piece follows the
 // active theme: glass slab on Default, outlined card with a hard shadow on Pop.
 import { mono } from '../theme/skin';
-import { IS_LAB } from '../data/variant';
+import { LOOK_NAME, lookOf } from '../player/looks';
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Text } from './T';
@@ -169,7 +169,7 @@ export function LookTiles({ onTheme, onDock, onIcon, onPlayer }: { onTheme: () =
     {
       key: 'player',
       title: t('settings.tile.player'),
-      value: theme.player.look === 'vinyl' ? t('settings.playerVinyl') : IS_LAB && theme.player.look === 'halo' ? t('settings.playerHalo') : IS_LAB && theme.player.look === 'beach' ? t('settings.playerBeach') : IS_LAB && theme.player.look === 'fireplace' ? t('settings.playerFireplace') : IS_LAB && theme.player.look === 'frame' ? t('settings.playerFrame') : IS_LAB && theme.player.look === 'minimal' ? t('settings.playerMinimal') : t('settings.playerClassic'),
+      value: t(LOOK_NAME[lookOf(theme.player.look)]),
       preview: <PlayerPreview />,
       onPress: onPlayer,
       haptic: 'select',

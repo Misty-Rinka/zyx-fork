@@ -852,7 +852,7 @@ function context(): Ctx | null {
     feed = buildEq(ctx, input);
     applyEq();
     master = ctx.createGain();
-    master.gain.value = 0;
+    master.gain.value = mix * audio().getUserVolume() * audio().getSleepFade(); // already 1 when the first song waits for the effects
     duckNode = ctx.createGain();
     duckNode.gain.value = duck;
     master.connect(duckNode);
@@ -1935,6 +1935,13 @@ export function fxTick(id: string | null, playing: boolean, time: number, durati
   if (changed && id && source?.id !== id) hold(id);
   if (changed && id && source?.id !== id) dropSource(); // bỏ bài cũ trước khi mở bài mới
   // Chưa phát thì chưa mở file / dựng bộ hiệu ứng (vừa mở app mà đã mở stream → khựng ~1s lúc khởi động)
+  // The first song after opening the app with a mode on: nothing has gone through the effects yet, so it used to start with
+  // about a second of plain sound (Tyson's log 23/12 17:59:55). The main player is silenced before it starts, then as hold()
+  if (changed && id && !chain && wantMix === 0 && mix === 0 && failedId !== id && (mode !== 'off' || speed !== 1 || reverb)) {
+    wantMix = 1;
+    setMix(1, 0.01);
+    hold(id);
+  }
   if (!playing && !chain) {
     if (id && source?.id !== id) waitId = id;
     return;

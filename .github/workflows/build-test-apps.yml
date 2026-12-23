@@ -44,7 +44,7 @@ jobs:
           java-version: 17
       - run: npm ci
       - name: Kênh cập nhật
-        if: contains(github.event.head_commit.message, '[release]')
+        if: contains(github.event.head_commit.message, '[release]') || startsWith(github.ref_name, 'release-')
         run: node scripts/ci/set-channel.js production
       - name: ZYX Beta variant
         if: github.ref_name == 'beta'
@@ -103,7 +103,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Kênh cập nhật
-        if: contains(github.event.head_commit.message, '[release]')
+        if: contains(github.event.head_commit.message, '[release]') || startsWith(github.ref_name, 'release-')
         run: node scripts/ci/set-channel.js production
       - name: ZYX Beta variant
         if: github.ref_name == 'beta'
@@ -171,8 +171,19 @@ jobs:
           gh release create "v$VER" out/Zyx.apk out/Zyx-32bit.apk out/Zyx-unsigned.ipa \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
             --title "ZYX v$VER" --notes-file "$NOTES"
+      # A release candidate: [build] on a branch named release-<version>. The same files a stable release has (production
+      # channel), kept as a DRAFT that only the repo's owner sees. Publishing it later is turning the draft off.
+      - name: Draft release (release-* branch)
+        if: ${{ startsWith(github.ref_name, 'release-') && !contains(github.event.head_commit.message, '[release]') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(node -p "require('./src/app.json').expo.version")
+          gh release create "v$VER" out/Zyx.apk out/Zyx-32bit.apk out/Zyx-unsigned.ipa \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "ZYX v$VER" --notes-file src/RELEASE_NOTES.md
       - name: Tạo Release
-        if: ${{ !contains(github.event.head_commit.message, '[release]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[release]') && !startsWith(github.ref_name, 'release-') }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: test-build-${{ github.run_number }}

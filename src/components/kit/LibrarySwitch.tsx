@@ -6,14 +6,15 @@ import { SnowLayer } from './ToonSnow';
 //  - LibraryCornerPill: top right of Library in Playlists — a filter button (three lines) and the user's avatar in one
 //    glass capsule. Three lines open the filter menu, the avatar opens the account menu
 import React, { useEffect, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Image } from './Img';
 import { Text } from '../T';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Tap } from '../Tap';
 import { GlassFill, glassShadow } from '../Glass';
 import { FrostFill } from './FrostFill';
-import { skinMode } from '../../theme/skin';
+import { skinMode, mono } from '../../theme/skin';
 import { useTheme } from '../../theme/ThemeProvider';
 import { POP_ACCENTS, popMode } from '../../theme/pop';
 import { isLightBg } from '../../theme/accents';
@@ -147,7 +148,7 @@ export function LibraryCornerPill({
         <Ionicons name="filter" size={22} color={filtered ? theme.colors.accentText : text} />
       </Tap>
       <Tap kind="button" radius={AV / 2} onPress={onAvatar} hitSlop={6} accessibilityLabel={avatarLabel} style={styles.avWrap}>
-        <View style={[styles.av, { backgroundColor: avatarColor }]}>
+        <View style={[styles.av, { backgroundColor: mono(avatarColor) }]}>
           {avatar ? (
             <Image source={{ uri: avatar }} style={StyleSheet.absoluteFill} />
           ) : (

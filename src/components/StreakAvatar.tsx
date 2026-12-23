@@ -2,9 +2,10 @@
 // wear (streak rewards), a small 🔥 badge with the streak count, a red dot for unread notifications. Tap opens the
 // account drawer.
 import React from 'react';
-import { skinMode } from '../theme/skin';
+import { skinMode, mono } from '../theme/skin';
 import { DOT_RED } from './kit/DotMark';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Image } from './kit/Img';
 import { Text } from './T';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useT } from '../i18n';
@@ -35,7 +36,7 @@ export function RingAvatar({ size, ring, uri, color, initial, frame, animated }:
   if (frame) {
     return (
       <View style={{ width: size, height: size }}>
-        <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: mono(color), overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
           {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: size * 0.4 }}>{initial}</Text>}
         </View>
         <AvatarFrame id={frame} size={size} animated={animated} />
@@ -52,7 +53,7 @@ export function RingAvatar({ size, ring, uri, color, initial, frame, animated }:
         <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: 1.5, borderColor: theme.colors.text, opacity: 0.35 }]} />
       )}
       {ring && <View style={{ position: 'absolute', width: size - w * 2, height: size - w * 2, borderRadius: size / 2, backgroundColor: theme.colors.bg }} />}
-      <View style={{ width: inner, height: inner, borderRadius: inner / 2, backgroundColor: color, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: inner, height: inner, borderRadius: inner / 2, backgroundColor: mono(color), overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
         {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: inner * 0.42 }}>{initial}</Text>}
       </View>
     </View>

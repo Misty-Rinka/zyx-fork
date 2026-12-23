@@ -5,10 +5,11 @@
 //  - Reply puts "Replying to X" over the comment bar
 // Threads and comment likes need supabase/018_comment_threads.sql; without it the comments show flat, no likes.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Image } from '../kit/Img';
 import { Text, TextInput } from '../T';
 import { Ionicons } from '@expo/vector-icons';
-import { skinMode } from '../../theme/skin';
+import { skinMode, mono } from '../../theme/skin';
 import { useT } from '../../i18n';
 import { useTheme } from '../../theme/ThemeProvider';
 import { popMode } from '../../theme/pop';
@@ -93,7 +94,7 @@ export function InlineComments({ post, onOpenUser, handle }: { post: Post; onOpe
     return (
       <View key={c.id}>
         <View style={[styles.comment, { marginLeft: d === 0 ? 0 : 14 + (d - 1) * 22 }]}>
-          <Tap kind="button" radius={13} onPress={() => onOpenUser(c.author.id)} style={[styles.avatar, { backgroundColor: c.author.color }]}>
+          <Tap kind="button" radius={13} onPress={() => onOpenUser(c.author.id)} style={[styles.avatar, { backgroundColor: mono(c.author.color) }]}>
             {c.author.avatar ? <Image source={{ uri: c.author.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{c.author.name.slice(0, 1).toUpperCase()}</Text>}
           </Tap>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -110,7 +111,7 @@ export function InlineComments({ post, onOpenUser, handle }: { post: Post; onOpe
             <View style={styles.cActions}>
               {data?.threads && (
                 <Tap kind="button" radius={12} haptic="select" onPress={() => like(c)} hitSlop={8} style={styles.cAct}>
-                  <Ionicons name={c.liked ? 'heart' : 'heart-outline'} size={14} color={c.liked ? '#E5484D' : textSecondary} />
+                  <Ionicons name={c.liked ? 'heart' : 'heart-outline'} size={14} color={c.liked ? mono('#E5484D') : textSecondary} />
                   {c.likes > 0 && <Text style={{ color: textSecondary, fontSize: 12, fontWeight: '700' }}>{c.likes}</Text>}
                 </Tap>
               )}

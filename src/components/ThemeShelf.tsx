@@ -19,7 +19,8 @@ import type { Theme } from '../theme/types';
 
 type Style = Theme['style'];
 const SHELF: { id: Style; name: string; light: number; dark: number }[] = [
-  { id: 'haze', name: '', light: require('../../assets/themes/haze-light.webp'), dark: require('../../assets/themes/haze-dark.webp') }, // '' = Default, in the app's language
+  { id: 'haze', name: '', light: require('../../assets/themes/haze-light.webp'), dark: require('../../assets/themes/haze-dark.webp') }, // '' = a name in the app's language
+  { id: 'minimal', name: '', light: require('../../assets/themes/minimal-light.webp'), dark: require('../../assets/themes/minimal-dark.webp') },
   { id: 'cartoon', name: 'Cartoon', light: require('../../assets/themes/cartoon-light.webp'), dark: require('../../assets/themes/cartoon-dark.webp') },
   { id: 'pop', name: 'Pop', light: require('../../assets/themes/pop-light.webp'), dark: require('../../assets/themes/pop-dark.webp') },
   { id: 'dot', name: 'Dot', light: require('../../assets/themes/dot-light.webp'), dark: require('../../assets/themes/dot-dark.webp') },
@@ -108,7 +109,7 @@ export function ThemeShelf({ bleed, room, dark, children }: { bleed: number; roo
   }, [step, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const start = useMemo(() => ({ x: now * step, y: 0 }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const nameOf = (i: number) => SHELF[i].name || t('studio.kind.default');
+  const nameOf = (i: number) => SHELF[i].name || t(SHELF[i].id === 'minimal' ? 'settings.playerMinimal' : 'studio.kind.default');
   const inUse = mid === now;
   const paper = isLightBg(bg) ? '#FFFFFF' : '#111111';
   const btn = { height: 44, borderRadius: pop ? 12 : 22, borderCurve: 'continuous' as const, alignItems: 'center' as const, justifyContent: 'center' as const };

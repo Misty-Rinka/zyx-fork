@@ -83,7 +83,7 @@ export function TabHeader({ top, title, right, center, y }: { top: number; title
         )}
       </View>
       {/* ZYX Lab (20/12, Tyson): Alex is hidden; the ZX AL lettering, with no tile behind it, takes his corner */}
-      {IS_LAB ? <Image source={skinMode.id === 'cartoon' ? ZXAL_NOEL : ZXAL} accessibilityLabel="ZYX" resizeMode="contain" style={skinMode.id === 'cartoon' ? { width: 56, height: 56, marginLeft: -4, marginVertical: -6 } : { width: 44, height: 44 }} /> : <AlexButton size={44} />}
+      {IS_LAB ? <Image source={skinMode.id === 'cartoon' ? ZXAL_NOEL : ZXAL} accessibilityLabel="ZYX" resizeMode="contain" style={skinMode.id === 'cartoon' ? { width: 56, height: 56, marginLeft: -4, marginVertical: -6 } : [{ width: 44, height: 44 }, skinMode.id === 'minimal' && { tintColor: theme.colors.text }]} /> : <AlexButton size={44} />}
       <View style={{ flex: 1 }} />
       <View>{right}</View>
     </View>

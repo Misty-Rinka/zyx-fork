@@ -1,5 +1,7 @@
 import React, { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, StyleSheet, View } from 'react-native';
+import { mono } from '../theme/skin';
+import { Platform, StyleSheet, View } from 'react-native';
+import { Image } from './kit/Img';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { hapticSnap } from './haptics';
@@ -560,7 +562,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
               <SmartImage url={track.thumb} size={600} style={StyleSheet.absoluteFill} />
             </>
           ) : (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: track.color }]} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: mono(track.color) }]} />
           )}
           {/* Gần về tới bong bóng: mép kính (viền, mép vát, vành khúc xạ) hiện dần trên ảnh bay, đúng tỉ lệ với bong bóng,
               nên lúc đổi sang bong bóng thật không còn nhịp "ảnh trơn rồi mới có viền" */}

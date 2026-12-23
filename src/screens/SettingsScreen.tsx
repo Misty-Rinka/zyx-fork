@@ -1,4 +1,4 @@
-import { skinMode } from '../theme/skin';
+import { skinMode, mono } from '../theme/skin';
 import { useEntered } from '../nav/SwipeBack';
 import { SplitPane } from '../components/SplitPane';
 import { IS_LAB } from '../data/variant';
@@ -9,7 +9,8 @@ import { ProfileEditSheet } from '../components/ProfileEditSheet';
 import { fxLogText } from '../player/fxEngine';
 import { setShowListening, useShowListening } from '../data/presence';
 import React from 'react';
-import { Alert, Image, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Image } from '../components/kit/Img';
 import { Text } from '../components/T';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useRotateEnter } from '../components/rotateEnter';
@@ -139,7 +140,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const avatar = profile.avatar ? (
     <Image source={{ uri: profile.avatar }} style={styles.avatar} />
   ) : (
-    <View style={[styles.avatar, { backgroundColor: profile.avatarColor, alignItems: 'center', justifyContent: 'center' }]}>
+    <View style={[styles.avatar, { backgroundColor: mono(profile.avatarColor), alignItems: 'center', justifyContent: 'center' }]}>
       <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '700' }}>{(profile.name || '?').slice(0, 1).toUpperCase()}</Text>
     </View>
   );

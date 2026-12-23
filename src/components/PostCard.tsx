@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Image, PixelRatio, StyleSheet, View } from 'react-native';
+import { greyTile, mono } from '../theme/skin';
+import { PixelRatio, StyleSheet, View } from 'react-native';
+import { Image } from './kit/Img';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
@@ -47,8 +49,8 @@ export function AttachThumb({ a, size }: { a: Attachment; size: number }) {
   const liked = a.source === 'liked';
   const icon = liked ? 'heart' : a.kind === 'song' ? 'musical-note' : a.kind === 'album' ? 'disc' : a.kind === 'artist' ? 'person' : 'musical-notes';
   return (
-    <View style={{ width: size, height: size, borderRadius: r, backgroundColor: liked ? '#5B3CC4' : theme.colors.surface, alignItems: 'center', justifyContent: 'center' }}>
-      <Ionicons name={icon} size={size * 0.42} color={liked ? 'rgba(255,255,255,0.85)' : theme.colors.textSecondary} />
+    <View style={{ width: size, height: size, borderRadius: r, backgroundColor: liked ? greyTile('#5B3CC4')[0] : theme.colors.surface, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={icon} size={size * 0.42} color={liked ? greyTile('', 'rgba(255,255,255,0.85)')[1] : theme.colors.textSecondary} />
     </View>
   );
 }
@@ -211,7 +213,7 @@ export function PostCard({ post, inPopup = false }: { post: Post; showDivider?: 
       )}
       <TicketShell torn={torn} onBodyPress={openPost} stubColor={stubColor} stub={stub}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Tap kind="button" radius={AVATAR / 2} onPress={() => openUser(post.author?.id)} disabled={!post.author?.id} style={[styles.avatar, { backgroundColor: author.color }]}>
+          <Tap kind="button" radius={AVATAR / 2} onPress={() => openUser(post.author?.id)} disabled={!post.author?.id} style={[styles.avatar, { backgroundColor: mono(author.color) }]}>
             {author.avatar ? (
               <Image source={{ uri: author.avatar }} style={StyleSheet.absoluteFill} />
             ) : (
@@ -237,7 +239,7 @@ export function PostCard({ post, inPopup = false }: { post: Post; showDivider?: 
           </View>
         )}
         <View style={styles.actions}>
-          <ActionBox motion="heart" icon={post.liked ? 'heart' : 'heart-outline'} active={post.liked} activeFill={POP_ACCENTS.pink} activeColor={pop ? popMode.ink : '#E5484D'} count={post.likes} onPress={like}/>
+          <ActionBox motion="heart" icon={post.liked ? 'heart' : 'heart-outline'} active={post.liked} activeFill={POP_ACCENTS.pink} activeColor={pop ? popMode.ink : mono('#E5484D')} count={post.likes} onPress={like}/>
           <ActionBox motion="bubble" icon="chatbubble-outline" activeFill={POP_ACCENTS.lilac} count={post.comments} onPress={comment} label={t('community.comments')} />
           <ActionBox motion="spin" icon="repeat" active={post.reposted} activeFill={POP_ACCENTS.lime} count={post.reposts} onPress={repost} disabled={mine && !!post.remote} label={t('community.reposted')} />
         </View>

@@ -56,7 +56,7 @@ function derive(t: Theme): Theme {
   // palette from the button colour picked in Appearance (green when a cover theme has no fixed colour)
   if (isSkin(t.style)) {
     const seed = ACCENTS[isAccentId(t.material?.accent) ? t.material.accent : 'green'].dark.accent;
-    const skin = t.style === 'haze' ? skinPalette('haze', hazeDark(preset), hazeSeed(t, hazeDark(preset))) : t.style === 'cartoon' ? skinPalette('cartoon', toonDark(t.cartoon), toonSeed(t.cartoon)) : skinPalette(t.style, t.style === 'dot' ? t.dot?.dark === true : t.material?.dark === true, seed);
+    const skin = t.style === 'haze' ? skinPalette('haze', hazeDark(preset), hazeSeed(t, hazeDark(preset))) : t.style === 'cartoon' ? skinPalette('cartoon', toonDark(t.cartoon), toonSeed(t.cartoon)) : skinPalette(t.style, t.style === 'dot' ? t.dot?.dark === true : t.style === 'minimal' ? t.minimal?.dark === true : t.material?.dark === true, seed);
     // Cartoon on a colour band: the page colour is the band's (light or dark)
     const band = t.style === 'cartoon' && t.cartoon?.bg === 'palette' ? TOON_BANDS[t.cartoon.tone ?? 2]?.[toonDark(t.cartoon) ? 1 : 0] : undefined;
     // on the light ice the page's grey second line was lost in the blue: a deep navy instead
@@ -130,8 +130,11 @@ const isLook = (v: unknown): v is PlayerLook => LOOKS.includes(v as PlayerLook);
 // hand while Cartoon is on stays.
 function playerFor(t: Theme, style: Theme['style']): Theme['player'] {
   const p = t.player;
-  if (style === 'cartoon' && t.style !== 'cartoon') return { ...p, before: p.look ?? 'classic', look: 'fireplace' };
-  if (style !== 'cartoon' && t.style === 'cartoon' && p.look === 'fireplace') return { ...p, look: p.before ?? 'frame' };
+  if (style === 'cartoon' && t.style !== 'cartoon') return { ...p, before: p.look === 'minimal' && t.style === 'minimal' ? p.before ?? 'frame' : p.look ?? 'classic', look: 'fireplace' };
+  // Minimal comes with its own player the same way
+  const back = (p.look === 'fireplace' && t.style === 'cartoon') || (p.look === 'minimal' && t.style === 'minimal') ? (p.before && p.before !== p.look ? p.before : 'frame') : p.look;
+  if (style === 'minimal' && t.style !== 'minimal') return { ...p, before: back ?? 'classic', look: 'minimal' };
+  if (style !== t.style && back !== p.look) return { ...p, look: back };
   return p;
 }
 
@@ -194,6 +197,7 @@ function sanitize(t: Theme): Theme {
     style: t.style === 'pop' || isSkin(t.style) ? t.style : 'glass',
     pop: sanitizePop(t.pop),
     dot: { dark: t.dot?.dark === true },
+    minimal: { dark: t.minimal?.dark === true },
     cartoon: { bg: (['plain', 'ice', 'night', 'palette', 'image', 'video'] as const).includes(t.cartoon?.bg as never) ? t.cartoon!.bg : 'plain', dark: t.cartoon?.dark === true, tone: typeof t.cartoon?.tone === 'number' ? clampN(t.cartoon.tone, 0, 5, 2) : 2, accent: typeof t.cartoon?.accent === 'string' ? t.cartoon.accent : 'purple' },
     material: { dark: t.material?.dark === true, accent: isAccentId(t.material?.accent) ? t.material.accent : 'green' },
     glass: {
@@ -284,6 +288,7 @@ interface ThemeContextValue {
   setStyle: (s: Theme['style']) => void; // Glass or Pop
   setPop: (patch: Partial<PopSettings>) => void; // Pop theme / look options
   setDotDark: (dark: boolean) => void; // Dot: light or dark
+  setMinimalDark: (dark: boolean) => void;
   setCartoon: (patch: Partial<NonNullable<Theme['cartoon']>>) => void; // Cartoon: background, light / dark, band, accent
   setMaterial: (patch: Partial<Theme['material']>) => void; // Material: light / dark, seed colour
   setAmbient: (preset: AmbientPresetId, on: boolean) => void;
@@ -470,6 +475,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setCartoon: (patch) => {
         appLog('ui', `cartoon → ${JSON.stringify(patch)}`);
         setThemeState((t) => derive({ ...t, cartoon: { bg: 'plain', ...t.cartoon, ...patch } }));
+      },
+      setMinimalDark: (dark) => {
+        appLog('ui', `minimal → ${dark ? 'dark' : 'light'}`);
+        setThemeState((t) => derive({ ...t, minimal: { dark } }));
       },
       setDotDark: (dark) => {
         appLog('ui', `dot → ${dark ? 'dark' : 'light'}`);

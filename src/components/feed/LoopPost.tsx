@@ -2,11 +2,12 @@
 // (avatar, name, the song), the heart and "n liked" as plain text at the bottom right; at the bottom left a notch is cut out of the
 // image (page colour, with rounded inner corners drawn in SVG) holding like / comment / repost / share. Under the
 // image: the text, then the comments (InlineComments). A post without a cover is a glass card with the same parts.
-import { skinMode } from '../../theme/skin';
+import { skinMode, mono } from '../../theme/skin';
 import { EASE_IN_OUT as EASE_IO } from '../../theme/motion';
 import { EASE_OUT as EASE } from '../../theme/motion';
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, PixelRatio, Pressable, Share, StyleSheet, View } from 'react-native';
+import { PixelRatio, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Image } from '../kit/Img';
 import { AText, Text } from '../T';
 import Svg, { Path } from 'react-native-svg';
 import Animated, { Easing, FadeOut, Keyframe, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -186,7 +187,7 @@ export const LoopPost = React.memo(function LoopPost({ post }: { post: Post }) {
     <>
       <Tap kind="button" radius={16} haptic="light" onPress={like} hitSlop={6} accessibilityLabel={t('cm.like')} style={grp(0, !!post.liked)}>
         <Animated.View style={heartStyle}>
-          <BoldIcon d={HEART_D} size={mat ? 19 : 24} color={post.liked ? '#E5484D' : iconC} filled={post.liked} />
+          <BoldIcon d={HEART_D} size={mat ? 19 : 24} color={post.liked ? mono('#E5484D') : iconC} filled={post.liked} />
         </Animated.View>
       </Tap>
       <Tap kind="button" radius={16} onPress={() => { comments.current?.showAll(); comments.current?.focus(); }} hitSlop={6} accessibilityLabel={t('community.comments')} style={grp(1, false)}>
@@ -206,7 +207,7 @@ export const LoopPost = React.memo(function LoopPost({ post }: { post: Post }) {
   );
   const actions = mat ? <View style={{ flexDirection: 'row', gap: 3 }}>{actionsBare}</View> : actionsBare;
   const face = (size: number) => (
-    <View style={[styles.face, { width: size, height: size, borderRadius: size / 2, backgroundColor: author?.color ?? theme.colors.surface }]}>
+    <View style={[styles.face, { width: size, height: size, borderRadius: size / 2, backgroundColor: mono(author?.color ?? theme.colors.surface) }]}>
       {author?.avatar ? <Image source={{ uri: author.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#fff', fontWeight: '800', fontSize: size * 0.4 }}>{(author?.name ?? '?').slice(0, 1).toUpperCase()}</Text>}
     </View>
   );

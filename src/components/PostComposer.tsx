@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { mono } from '../theme/skin';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Image } from './kit/Img';
 import { Modal } from './kit/Modal';
 import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';
@@ -113,7 +115,7 @@ export function PostComposer({ visible, onClose, initial }: { visible: boolean; 
         ) : (
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16 }}>
             <View style={{ flexDirection: 'row', gap: 12 }}>
-              <View style={[styles.avatar, { backgroundColor: profile.avatarColor }]}>
+              <View style={[styles.avatar, { backgroundColor: mono(profile.avatarColor) }]}>
                 {profile.avatar ? (
                   <Image source={{ uri: profile.avatar }} style={StyleSheet.absoluteFill} />
                 ) : (

@@ -23,10 +23,10 @@ import { TabId } from '../theme/types';
 import { requestSearchFocus } from '../screens/searchFocus';
 import { DockGlyph } from './DockIcons';
 import { LABELS } from './FloatingDock';
-import { skinMode, toonEdge, toonSky, solidChrome } from '../theme/skin';
+import { skinMode, toonEdge, toonSky, solidChrome, isMinimal, mono } from '../theme/skin';
 import { GlassFill, glassShadow, hasLiquidGlass } from './Glass';
 import { SmartImage } from './Cover';
-import { usePlayerPick, ViewRef } from '../player/PlayerProvider';
+import { usePlayerPick, useProgress, ViewRef } from '../player/PlayerProvider';
 import { PlayPauseGlyph, SkipGlyph } from './PlayerIcons';
 import { playerOrigin, playerProgress, prewarmPlayer } from './PlayerTransition';
 import { dockCollapse, setDockCollapsed } from './dockCollapse';
@@ -69,6 +69,18 @@ export function Cell({ id, on, labels, width, height = AM.H, icon }: { id: Tab; 
   );
 }
 
+// Minimal: how far the song is, a thin line at the bottom of the mini player. A component of its own, so the tick
+// redraws these two boxes and not the dock
+function MiniLine({ track, ink }: { track: string; ink: string }) {
+  const { duration } = usePlayerPick('duration');
+  const at = useProgress();
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 18, right: 18, bottom: 3, height: 2, borderRadius: 1, backgroundColor: track, overflow: 'hidden' }}>
+      <View style={{ width: `${duration > 0 ? Math.min(100, (at / duration) * 100) : 0}%`, height: 2, backgroundColor: ink }} />
+    </View>
+  );
+}
+
 export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: TabId; onChange: (t: TabId) => void; onOpenPlayer: () => void; hidden: boolean }) {
   const { theme } = useTheme();
   const t = useT();
@@ -80,6 +92,10 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const reduced = useReducedMotion(); // iPhone bật "Giảm chuyển động": không giãn, không phồng, chỉ đổi vị trí / mờ
   const { M, H, GAP, MH } = AM;
   const MGAP = skinMode.id === 'cartoon' ? AM.MGAP + 6 : AM.MGAP; // the mini player's thick edge needs air above the bar
+  const flat = isMinimal(); // Minimal: rounded blocks instead of pills, bare icons on them
+  const RB = flat ? 24 : H / 2;
+  const RM = flat ? 20 : MH / 2;
+  const filled = solidChrome() && !flat; // the play button stands on a disc of its own
   const bottom = amBottom(insets.bottom);
   const labels = theme.dock.labels;
 
@@ -298,7 +314,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const dropY = H + MGAP - (H - MH) / 2; // đầy đủ: nằm trên thanh; thu: hạ xuống ngang hàng thanh
   const pp = playerProgress;
   const cart = skinMode.id === 'cartoon' ? theme.cartoon : undefined;
-  const fadeTo = cart ? toonSky(cart, theme.colors.bg) : null;
+  const fadeTo = cart ? toonSky(cart, theme.colors.bg) : isMinimal() ? theme.colors.bg : null;
   const scrim = useAnimatedStyle(() => ({ transform: [{ translateY: c.value * (track ? MH + MGAP : 0) }] }));
   // two pills laid out once (11/12): the full-width one above the bar and the short one beside the round button.
   // The full one sinks and fades out, the short one settles in from above — no width changes, no text re-flow per frame
@@ -363,14 +379,14 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
               style={[
                 styles.abs,
                 short ? { left: M + H + GAP, bottom: (H - MH) / 2, width: colW } : { left: M, bottom: H + MGAP, width: fullMW },
-                { height: MH, borderRadius: MH / 2, borderCurve: 'continuous' },
+                { height: MH, borderRadius: RM, borderCurve: 'continuous' },
                 glassShadow(1, light),
                 short ? miniShort : miniFull,
               ]}
             >
-              <GlassFill radius={MH / 2} solid={0.5} slab dock chrome noRim={noRim} />
+              <GlassFill radius={RM} solid={0.5} slab dock chrome noRim={noRim} />
               <Pressable testID={short ? 'mini-pill-short' : 'mini-pill'} onPress={() => openFromMini(short)} {...squish(miniPress, 1.03, prewarmPlayer)} style={styles.miniRow}>
-                <View ref={short ? artRefS : artRef} collapsable={false} style={[styles.miniArt, { backgroundColor: track.color }]}>
+                <View ref={short ? artRefS : artRef} collapsable={false} style={[styles.miniArt, flat && { borderTopLeftRadius: 13, borderBottomLeftRadius: 13, borderTopRightRadius: 13, borderBottomRightRadius: 13 }, { backgroundColor: mono(track.color) }]}>
                 {track.thumb ? <SmartImage url={track.thumb} size={96} style={StyleSheet.absoluteFill} /> : null}
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -381,8 +397,8 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
                   {track.artist}
                 </Text>
               </View>
-              <Tap kind="button" radius={19} haptic="light" onPress={togglePlay} hitSlop={8} accessibilityLabel={t(isPlaying ? 'player.pause' : 'home.play')} style={[styles.miniBtn, solidChrome() ? { backgroundColor: theme.colors.accent, borderRadius: skinMode.id === 'material' || skinMode.id === 'cartoon' ? 13 : 19 } : null, skinMode.id === 'cartoon' ? { height: 34, boxShadow: `0px 3px 0px ${toonEdge(theme.colors.accent)}` } : null]}>
-                <PlayPauseGlyph playing={isPlaying} size={solidChrome() ? 18 : 22} color={solidChrome() ? theme.colors.onAccent : theme.colors.text} />
+              <Tap kind="button" radius={19} haptic="light" onPress={togglePlay} hitSlop={8} accessibilityLabel={t(isPlaying ? 'player.pause' : 'home.play')} style={[styles.miniBtn, filled ? { backgroundColor: theme.colors.accent, borderRadius: skinMode.id === 'material' || skinMode.id === 'cartoon' ? 13 : 19 } : null, skinMode.id === 'cartoon' ? { height: 34, boxShadow: `0px 3px 0px ${toonEdge(theme.colors.accent)}` } : null]}>
+                <PlayPauseGlyph playing={isPlaying} size={filled ? 18 : 22} color={filled ? theme.colors.onAccent : theme.colors.text} />
               </Tap>
               {/* Cartoon, shrunk dock: no Next, as in the mock; with it only one letter of the title was left on a 375 pt phone */}
               {short && skinMode.id === 'cartoon' ? null : (
@@ -391,6 +407,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
               </Tap>
               )}
               </Pressable>
+              {flat && short === collapsed ? <MiniLine track={theme.colors.border} ink={theme.colors.text} /> : null}
               {/* Cartoon: snow lies on the pill, over its buttons */}
               <SnowLayer depth={0.55} />
             </Animated.View>
@@ -400,13 +417,13 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
         <Animated.View pointerEvents="box-none" style={[styles.abs, { left: M, bottom: 0, width: fullW, height: H }, barsOut]}>
           {/* the full bar's glass: fades out and narrows towards the left; never resized */}
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, barPressStyle]}>
-            <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, borderCurve: 'continuous', transformOrigin: 'left center' }, glassShadow(1, light), barFull]}>
-              <GlassFill radius={H / 2} solid={0.5} slab dock chrome noRim={noRim} />
+            <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: RB, borderCurve: 'continuous', transformOrigin: 'left center' }, glassShadow(1, light), barFull]}>
+              <GlassFill radius={RB} solid={0.5} slab dock chrome noRim={noRim} />
             </Animated.View>
           </Animated.View>
           {/* the round button it becomes: its own glass, laid out once, fades in */}
-          <Animated.View pointerEvents="none" style={[styles.abs, styles.center, { left: 0, top: 0, width: H, height: H, borderRadius: H / 2, borderCurve: 'continuous' }, glassShadow(1, light), barRound]}>
-            <GlassFill radius={H / 2} solid={0.5} slab dock chrome noRim={noRim} />
+          <Animated.View pointerEvents="none" style={[styles.abs, styles.center, { left: 0, top: 0, width: H, height: H, borderRadius: RB, borderCurve: 'continuous' }, glassShadow(1, light), barRound]}>
+            <GlassFill radius={RB} solid={0.5} slab dock chrome noRim={noRim} />
             {shown >= 0 && <DockGlyph id={tabs[shown]} size={28} color={theme.colors.accentText} />}
           </Animated.View>
           {/* touches: a plain view the size of whichever shape is showing */}
@@ -414,7 +431,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
             <View testID="dock-bar" collapsable={false} style={[styles.abs, { left: 0, top: 0, height: H, width: collapsed ? H : fullW }]} />
           </GestureDetector>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, rowFade]}>
-            <Animated.View style={[styles.pill, skinMode.id === 'cartoon' && { bottom: 9 }, { width: tw, backgroundColor: skinMode.id ? skinMode.look.well : light ? 'rgba(0,0,0,0.065)' : 'rgba(255,255,255,0.12)' }, skinMode.id ? { boxShadow: skinMode.look.wellShadow } : null, pillStyle]} />
+            <Animated.View style={[styles.pill, flat && { borderRadius: 20, borderCurve: 'continuous' }, skinMode.id === 'cartoon' && { bottom: 9 }, { width: tw, backgroundColor: skinMode.id ? skinMode.look.well : light ? 'rgba(0,0,0,0.065)' : 'rgba(255,255,255,0.12)' }, skinMode.id ? { boxShadow: skinMode.look.wellShadow } : null, pillStyle]} />
             <View style={styles.row}>
               {tabs.map((id, i) => (
                 <BaseCell key={id} i={i} tw={tw} lensX={lensX} lensOn={lensOn}>
@@ -450,15 +467,15 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
         {/* nút tìm kiếm tròn tách riêng */}
         {hasSearch && (
           <Animated.View pointerEvents="box-none" style={[styles.abs, { right: M, bottom: 0, width: H, height: H }, barsOut]}>
-          <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: H / 2 }, glassShadow(1, light), searchStyle]}>
+          <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: RB }, glassShadow(1, light), searchStyle]}>
             {skinMode.id === 'material' ? (
               <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 22, borderCurve: 'continuous', backgroundColor: skinMode.look.tint, boxShadow: skinMode.look.floatShadow }]} />
             ) : (
-              <GlassFill radius={H / 2} solid={0.5} slab dock chrome noRim={noRim} />
+              <GlassFill radius={RB} solid={0.5} slab dock chrome noRim={noRim} />
             )}
             {/* Dot / Material: on the Search page the button is pressed in like a chosen tab (the dock's well) */}
             {!!skinMode.id && active === 'search' && (
-              <View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, right: 6, bottom: 6, borderRadius: skinMode.id === 'material' ? 16 : H / 2, borderCurve: 'continuous', backgroundColor: skinMode.look.well, boxShadow: skinMode.look.wellShadow }} />
+              <View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, right: 6, bottom: 6, borderRadius: skinMode.id === 'material' ? 16 : flat ? 18 : H / 2, borderCurve: 'continuous', backgroundColor: skinMode.look.well, boxShadow: skinMode.look.wellShadow }} />
             )}
             <Pressable
               testID="dock-search"

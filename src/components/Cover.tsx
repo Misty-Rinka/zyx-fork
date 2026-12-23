@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { StyleProp, View, ViewStyle } from 'react-native';
+import { mono } from '../theme/skin';
+import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import type { Track } from '../data/mock';
+import { GreyBox, greyOn } from './kit/Img';
 import { localCover } from '../data/downloads';
 
 // Ảnh video YouTube: i.ytimg.com/vi/<id>/<tên>.jpg (default, mqdefault, hqdefault, sddefault...)
@@ -44,7 +46,8 @@ export function SmartImage({ url, size, style, blurRadius, fit = 'cover' }: { ur
   const list = !local ? net : size >= 300 ? [local, ...net] : [...net, local];
   const [state, setState] = useState({ url, i: 0 });
   const i = state.url === url ? state.i : 0; // đổi bài thì bắt đầu lại từ link tốt nhất
-  return (
+  const grey = greyOn(); // Minimal: the picture loses its colour (kit/Img.tsx)
+  const pic = (
     <Image
       source={{ uri: list[Math.min(i, list.length - 1)] }}
       contentFit={fit}
@@ -52,16 +55,17 @@ export function SmartImage({ url, size, style, blurRadius, fit = 'cover' }: { ur
       transition={160}
       recyclingKey={url}
       blurRadius={blurRadius}
-      style={style}
+      style={grey ? StyleSheet.absoluteFill : style}
       onError={() => i < list.length - 1 && setState({ url, i: i + 1 })}
     />
   );
+  return grey ? <GreyBox style={style}>{pic}</GreyBox> : pic;
 }
 
 // Ảnh bìa của bài đang phát: có ảnh thì hiện ảnh, chưa có thì hiện màu nền + children (icon).
 export function Cover({ track, size, style, children }: { track: Track; size?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
   return (
-    <View style={[{ backgroundColor: track.color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, style]}>
+    <View style={[{ backgroundColor: mono(track.color), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, style]}>
       {track.thumb ? (
         size ? (
           <SmartImage url={track.thumb} size={size} style={{ width: '100%', height: '100%' }} />

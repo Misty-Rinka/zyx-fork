@@ -3,9 +3,10 @@
 // screen with their last-24-hours posts in the Loop layout (header fades to blur, bottom fades out), with Profile and
 // close buttons. The first tile writes a new post.
 import { FrostFill } from '../kit/FrostFill';
-import { skinMode } from '../../theme/skin';
+import { skinMode, mono } from '../../theme/skin';
 import React, { useEffect, useState } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Image } from '../kit/Img';
 import { Modal } from '../kit/Modal';
 import { Text } from '../T';
 import { BlurView } from '../kit/Blur';
@@ -61,7 +62,7 @@ export const FollowRow = React.memo(function FollowRow() {
         <Tap kind="card" radius={24} onPress={() => openComposer()} accessibilityLabel={t('social.publish')} style={[styles.compose, toon && { height: 62, paddingTop: 13, marginTop: 8, marginBottom: 30 }]}>
           {/* light frost like the posts (11/12, Tyson) */}
           <FrostFill radius={24} sunk={skinMode.id !== 'cartoon'} />
-          <View style={[styles.me, { backgroundColor: me.avatarColor }]}>
+          <View style={[styles.me, { backgroundColor: mono(me.avatarColor) }]}>
             {me.avatar ? <Image source={{ uri: me.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>{me.name.slice(0, 1).toUpperCase()}</Text>}
           </View>
           <Text numberOfLines={1} style={{ flex: 1, color: textSecondary, fontSize: 14, fontWeight: '600' }}>{t('feed.whatsNew')}</Text>
@@ -95,7 +96,7 @@ export const FollowRow = React.memo(function FollowRow() {
               style={{ width: W, alignItems: 'center', gap: 6 }}
             >
               <View style={[styles.tile, { padding: 3, backgroundColor: fresh ? (pop ? accent : '#E5484D') : 'transparent' }, !fresh && { borderWidth: 1, borderColor: theme.colors.border }]}>
-                <View style={[styles.inner, { backgroundColor: p.user.color }]}>
+                <View style={[styles.inner, { backgroundColor: mono(p.user.color) }]}>
                   {p.user.avatar ? <Image source={{ uri: p.user.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{p.user.name.slice(0, 1).toUpperCase()}</Text>}
                 </View>
               </View>

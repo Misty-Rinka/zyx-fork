@@ -1,6 +1,7 @@
 // Settings, design B (approved 10/12): the profile at the top, the Appearance group as four small live previews
 // (theme, player, dock, app icon), and the Support card as a plain card like the others. Every piece follows the
 // active theme: glass slab on Default, outlined card with a hard shadow on Pop.
+import { mono } from '../theme/skin';
 import { IS_LAB } from '../data/variant';
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
@@ -162,7 +163,7 @@ export function LookTiles({ onTheme, onDock, onIcon, onPlayer }: { onTheme: () =
   const pop = theme.style === 'pop';
   const dark = theme.colors.glassTint === 'dark';
   const icon = useIconNow(dark);
-  const themeName = pop ? POP_THEME_NAMES[theme.pop.theme] : t(`preset.${theme.preset}` as never);
+  const themeName = pop ? POP_THEME_NAMES[theme.pop.theme] : theme.style === 'minimal' ? t('settings.playerMinimal') : t(`preset.${theme.preset}` as never);
   const tiles: { key: string; title: string; value: string; preview: React.ReactNode; onPress: () => void; haptic?: 'select' }[] = [
     { key: 'theme', title: t('settings.theme'), value: themeName, preview: <ThemePreview />, onPress: onTheme },
     {
@@ -214,7 +215,7 @@ export function SupportCard({ hint, pct, amount, onPress }: { hint: string; pct:
     <Tap kind="button" radius={pop ? 14 : 20} onPress={onPress} style={[styles.support, { borderRadius: pop ? 14 : 20 }, theme.style === 'cartoon' && { marginTop: 28, paddingTop: 22 }, lookSkin(theme)]}>
       {!pop && <FrostFill radius={20} />}
       <View style={styles.supportTop}>
-        {theme.style === 'cartoon' ? <ToonBadge color="#FF6B8A"><Ionicons name="heart" size={18} color="#FFFFFF" /></ToonBadge> : <Ionicons name="heart" size={20} color="#FF6B8B" />}
+        {theme.style === 'cartoon' ? <ToonBadge color="#FF6B8A"><Ionicons name="heart" size={18} color="#FFFFFF" /></ToonBadge> : <Ionicons name="heart" size={20} color={mono('#FF6B8B')} />}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ color: text, fontSize: 15.5, fontWeight: '600' }}>{t('settings.support')}</Text>
           <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>

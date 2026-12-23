@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { FrostFill } from '../components/kit/FrostFill';
-import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Image } from '../components/kit/Img';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
-import { isMat } from '../theme/skin';
+import { isMat, mono } from '../theme/skin';
 import { LinearGradient } from 'expo-linear-gradient';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { useTheme } from '../theme/ThemeProvider';
@@ -160,7 +161,7 @@ export function UserScreen({ page }: { page: UserPage }) {
 
   const identity = c && (
     <>
-      <View style={[styles.avatar, { backgroundColor: c.color }]}>
+      <View style={[styles.avatar, { backgroundColor: mono(c.color) }]}>
         {c.avatar ? <Image source={{ uri: c.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#fff', fontSize: 34, fontWeight: '800' }}>{c.name.slice(0, 1).toUpperCase()}</Text>}
       </View>
       <Text numberOfLines={1} style={{ color: text, fontSize: 26, fontWeight: '800', marginTop: 10 }}>

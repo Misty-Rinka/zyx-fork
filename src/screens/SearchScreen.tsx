@@ -1,5 +1,5 @@
 import { CookieAvatar } from '../components/kit/Cookie';
-import { skinMode, isMat, matChip } from '../theme/skin';
+import { skinMode, isMat, matChip, greyTile, mono } from '../theme/skin';
 import { EASE_IN_OUT } from '../theme/motion';
 import { FrostFill } from '../components/kit/FrostFill';
 import { EASE_OUT } from '../theme/motion';
@@ -15,7 +15,8 @@ import RNMaskedView from '@react-native-masked-view/masked-view';
 import { SearchFocus } from '../components/search/SearchFocus';
 import { SearchRail } from '../components/search/SearchRail';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image } from '../components/kit/Img';
 import { Text, TextInput } from '../components/T';
 import RAnimated, { cancelAnimation, Easing as REasing, FadeInDown, FadeInUp, FadeOutDown, FadeOutUp, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue as useRShared, withRepeat, withTiming } from 'react-native-reanimated';
 import { useStill } from '../nav/motion';
@@ -456,7 +457,7 @@ export function SearchScreen() {
         <View style={styles.searchBox}>
           {/* tấm kính + viền màu nhấn của theme */}
           <FrostFill radius={16} sunk />
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 16, borderCurve: 'continuous', borderWidth: 1.4, borderColor: focused ? accent : accent.slice(0, 7) + '88' }]} />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 16, borderCurve: 'continuous', borderWidth: skinMode.id === 'minimal' ? 0 : 1.4, borderColor: focused ? accent : accent.slice(0, 7) + '88' }]} />
           <Ionicons name="search" size={20} color={text} />
           <TextInput
             ref={inputRef}
@@ -622,7 +623,7 @@ export function SearchScreen() {
       ) : (
         users.map((u) => (
           <Tap kind="row" radius={12} key={u.id} onPress={() => push({ type: 'user', id: u.id })} style={[styles.row, matRow()]}>
-            <View style={[styles.cover, { borderRadius: 28, backgroundColor: u.color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }]}>
+            <View style={[styles.cover, { borderRadius: 28, backgroundColor: mono(u.color), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }]}>
               {u.avatar ? <Image source={{ uri: u.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#fff', fontWeight: '800', fontSize: 20 }}>{u.name.slice(0, 1).toUpperCase()}</Text>}
             </View>
             <View style={{ flex: 1 }}>
@@ -780,7 +781,7 @@ export function SearchScreen() {
                       {r.thumb ? (
                         <Image source={{ uri: r.thumb }} style={[styles.cover, { borderRadius: r.kind === 'artist' ? 28 : 4, backgroundColor: theme.colors.surface }]} />
                       ) : (
-                        <View style={[styles.cover, { borderRadius: r.kind === 'artist' ? 28 : 4, backgroundColor: r.kind === 'liked' ? '#5B3CC4' : theme.colors.surface }]}>
+                        <View style={[styles.cover, { borderRadius: r.kind === 'artist' ? 28 : 4, backgroundColor: r.kind === 'liked' ? greyTile('#5B3CC4')[0] : theme.colors.surface }]}>
                           <Ionicons name={r.kind === 'liked' ? 'heart' : r.kind === 'album' ? 'disc' : r.kind === 'artist' ? 'person' : 'musical-notes'} size={22} color={r.kind === 'liked' ? 'rgba(255,255,255,0.85)' : textSecondary} />
                         </View>
                       )}

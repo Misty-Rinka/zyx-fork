@@ -8,7 +8,8 @@
 //   FloatPopup  Modal with blur + dim, fade + lift in 200 ms, tap outside closes
 //   copyText    clipboard + light haptic
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInputProps, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInputProps, View } from 'react-native';
+import { Image } from './kit/Img';
 import { Modal } from './kit/Modal';
 import { AText, Text, TextInput } from './T';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

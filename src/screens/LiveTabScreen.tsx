@@ -7,7 +7,8 @@
 // Pull down to refresh. Colours come from the active theme; red is only the "live" mark.
 import { skinMode } from '../theme/skin';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image } from '../components/kit/Img';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from '../components/vibrate';

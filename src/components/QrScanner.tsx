@@ -3,8 +3,10 @@
 // "Go to profile" or "Cancel".
 // expo-camera is native: on a build made before it was added, the module is missing, so this file only loads the
 // camera when the native part exists and otherwise never registers the Scan button (QrSheet hides it).
+import { mono } from '../theme/skin';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Image, Linking, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
+import { Image } from './kit/Img';
 import { Modal } from './kit/Modal';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
@@ -135,7 +137,7 @@ function Scanner() {
             )}
             {(state === 'ask' || state === 'added') && found && (
               <>
-                <View style={[styles.avatar, { backgroundColor: found.color }]}>
+                <View style={[styles.avatar, { backgroundColor: mono(found.color) }]}>
                   {found.avatar ? <Image source={{ uri: found.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800' }}>{found.name.slice(0, 1).toUpperCase()}</Text>}
                 </View>
                 <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '800', marginTop: 10 }}>

@@ -11,7 +11,7 @@ import { popMode } from '../../theme/pop';
 import { skinMode } from '../../theme/skin';
 
 export interface DeckLook {
-  id: 'default' | 'dot' | 'material' | 'pop' | 'cartoon';
+  id: 'default' | 'dot' | 'material' | 'pop' | 'cartoon' | 'minimal';
   sheet: ViewStyle;
   ink: string; // text on the sheet
   screen: ViewStyle;
@@ -101,6 +101,26 @@ export function deckLook(C: Palette, style: Theme['style']): DeckLook {
       sea: dark
         ? { swells: ['#5B5B58', '#40403E', '#2B2B2A', '#1C1C1B'], deep: '#000000', foam: '#F2F2EE', phones: '#F2F2EE' }
         : { swells: ['#8F8F8B', '#6B6B67', '#4A4A47', '#333331'], deep: '#0A0A0A', foam: '#FFFFFF', phones: '#FFFFFF' },
+    };
+  }
+  // Minimal: one grey sheet, darker grey keys, ink for what is on; no colour and no shadow
+  if (style === 'minimal') {
+    const T = C.text;
+    return {
+      id: 'minimal', ink: T, on: T, soft: C.textSecondary, bold: '600',
+      sheet: { backgroundColor: L.up, borderRadius: 34 },
+      screen: { borderRadius: 18 }, screenBg: dark ? '#0D0D0D' : '#DEDEDE',
+      line: T, lineW: 4, dotted: false, dot: { r: 7, fill: T },
+      grid: dark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.09)', rail: L.tonal, railW: 4, knob: T, knobInk: C.bg,
+      tick: dark ? '#5C5C5C' : '#A8A8A8', tickBig: T, needle: T,
+      tray: { gap: 6 },
+      key: (on) => ({ height: 88, borderRadius: 18, backgroundColor: on ? T : L.tonal }),
+      keyInk: (on) => (on ? C.bg : T),
+      lamp: (on, lit) => ({ ...bar(), backgroundColor: on ? C.bg : T, opacity: lit ? 1 : 0.25 }),
+      tape: { shell: dark ? '#1D1D1D' : '#2B2B2B', raised: dark ? '#333333' : '#414141', metal: '#6A6A6A', label: '#F2F2F2', stripes: ['#C9C9C9', '#8C8C8C', '#5A5A5A'], ink: '#0A0A0A', pack: '#575757' },
+      sea: dark
+        ? { swells: ['#5B5B5B', '#404040', '#2B2B2B', '#1C1C1C'], deep: '#000000', foam: '#F2F2F2', phones: '#F2F2F2' }
+        : { swells: ['#8F8F8F', '#6B6B6B', '#4A4A4A', '#333333'], deep: '#0A0A0A', foam: '#FFFFFF', phones: '#FFFFFF' },
     };
   }
   if (style === 'material') {

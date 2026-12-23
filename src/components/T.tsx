@@ -14,7 +14,8 @@ const DOT_SCALE = 1.18;
 
 function face(style: TextProps['style'], children?: unknown): TextStyle | null {
   const id = skinMode.id;
-  if (!id || id === 'haze' || !fontsLoaded()) return null; // Haze: the phone's own font
+  if (id === 'minimal') return Number((StyleSheet.flatten(style) as TextStyle | undefined)?.fontWeight) >= 700 ? { fontWeight: '600' } : null; // nothing heavier than semibold
+  if (!id || id === 'haze' || !fontsLoaded()) return null; // Haze and Minimal: the phone's own font
   const f = (StyleSheet.flatten(style) ?? {}) as TextStyle;
   if (f.fontFamily) return null;
   // a lone symbol (▶ ••• ✓): the custom faces have no such glyph and iOS would swap in the colour emoji

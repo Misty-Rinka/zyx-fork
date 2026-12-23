@@ -8,11 +8,22 @@ import type { Palette } from './presets';
 // Like Pop, the look is kept in a plain object for the fills and shadow helpers that are not components.
 // Cartoon (22/12): chunky white cards with a thick bottom edge, snow lying on their tops, Nunito, snow falling behind
 // Haze (23/12): the app's default. Flat cards on a plain page; only what floats is blurred (kit/HazeFill.tsx)
-export type SkinId = 'dot' | 'material' | 'cartoon' | 'haze';
-export const isSkin = (s: string | undefined): s is SkinId => s === 'dot' || s === 'material' || s === 'cartoon' || s === 'haze';
+// Minimal (23/12): white or black, one grey for whatever is chosen, no cards, no shadows, no blur; pictures lose their
+// colour (kit/Img.tsx). Made to go with the Minimal player
+export type SkinId = 'dot' | 'material' | 'cartoon' | 'haze' | 'minimal';
+export const isSkin = (s: string | undefined): s is SkinId => s === 'dot' || s === 'material' || s === 'cartoon' || s === 'haze' || s === 'minimal';
 export const isHaze = () => skinMode.id === 'haze';
 // the styles whose chrome is a solid block (their buttons on it are filled); Haze keeps bare icons on its blur
 export const solidChrome = () => !!skinMode.id && skinMode.id !== 'haze';
+export const isMinimal = () => skinMode.id === 'minimal';
+// Coloured boxes in Minimal. likedBox: Liked Songs and Downloaded, everywhere else their own colour with a white icon.
+// mono: a person's or a cover's own colour as the grey of the same lightness
+export const greyTile = (bg: string, fg = '#FFFFFF'): [string, string] => (isMinimal() ? [skinMode.look.tonal, skinMode.dark ? '#FFFFFF' : '#111111'] : [bg, fg]);
+export const mono = <T extends string | undefined>(c: T): T | string => {
+  if (!c || !isMinimal() || !/^#[0-9a-f]{6}/i.test(c)) return c;
+  const l = Math.round(parseInt(c.slice(1, 3), 16) * 0.299 + parseInt(c.slice(3, 5), 16) * 0.587 + parseInt(c.slice(5, 7), 16) * 0.114).toString(16).padStart(2, '0');
+  return `#${l}${l}${l}`;
+};
 export const isToon = () => skinMode.id === 'cartoon';
 
 export interface SkinLook {
@@ -207,11 +218,23 @@ function haze(dark: boolean, accent: string): { colors: Palette; look: SkinLook 
   return { colors, look };
 }
 
+// Minimal: only the main button of a page is solid ink (accent). Everything else that is a surface is grey, the dock too
+// (Tyson 23/12: a white dock on the black page was too much contrast)
+const MINIMAL_LIGHT: { colors: Palette; look: SkinLook } = {
+  colors: { bg: '#FFFFFF', surface: '#EFEFEF', card: '#EFEFEF', text: '#111111', textSecondary: '#6B6B6B', accent: '#111111', accentText: '#111111', onAccent: '#FFFFFF', border: '#DEDEDE', skeleton: 'rgba(17,17,17,0.07)', glass: '#E6E6E6', glassRgb: '230,230,230', glassTint: 'light', statusBar: 'dark-content', switchOff: '#D2D2D2' },
+  look: { up: '#EFEFEF', dn: '#EDEDED', float: '#E6E6E6', floatShadow: '', onImage: 'rgba(0,0,0,0.45)', panelDark: '#1C1C1C', tint: '#EFEFEF', tonal: '#D2D2D2', knob: '#D2D2D2', well: '#CDCDCD' },
+};
+const MINIMAL_DARK: { colors: Palette; look: SkinLook } = {
+  colors: { bg: '#000000', surface: '#1C1C1C', card: '#1C1C1C', text: '#FFFFFF', textSecondary: '#A6A6A6', accent: '#FFFFFF', accentText: '#FFFFFF', onAccent: '#111111', border: '#333333', skeleton: 'rgba(255,255,255,0.09)', glass: '#232323', glassRgb: '35,35,35', glassTint: 'dark', statusBar: 'light-content', switchOff: '#3A3A3A' },
+  look: { up: '#1C1C1C', dn: '#1C1C1C', float: '#232323', floatShadow: '', onImage: 'rgba(0,0,0,0.5)', panelDark: '#1C1C1C', tint: '#1C1C1C', tonal: '#3A3A3A', knob: '#3A3A3A', well: '#3E3E3E' },
+};
+
 // The palette of a flat style. dark: taken from the Glass theme the user has (a light theme gives the light version).
 // seed: the button colour picked in Appearance (Material only)
 export function skinPalette(id: SkinId, dark: boolean, seed: string): { colors: Palette; look: SkinLook } {
   if (id === 'cartoon') return cartoon(dark, seed);
   if (id === 'haze') return haze(dark, seed);
+  if (id === 'minimal') return dark ? MINIMAL_DARK : MINIMAL_LIGHT;
   if (id === 'dot') return dark ? { colors: DOT_DARK, look: DOT_LOOK_DARK } : { colors: DOT_LIGHT, look: DOT_LOOK_LIGHT };
   return material(seed, dark);
 }

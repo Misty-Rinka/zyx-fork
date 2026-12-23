@@ -7,14 +7,15 @@ import { useOffline } from '../data/net';
 import { downloadedCount, isDownloaded, setOnlyDownloaded, useDownloads, useOnlyDownloaded } from '../data/downloads';
 import { keptHasDownloads } from '../data/keptCollections';
 import { getLikedTracks, getPlaylistTracks } from '../data/db';
-import { Alert, Image, PixelRatio, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, PixelRatio, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Image } from '../components/kit/Img';
 import { Text, TextInput } from '../components/T';
 import { holdPortrait, releasePortrait } from '../data/images';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 const TILE_R = 16; // Home's playlist box corner (HomeScreen CHIP_R)
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 import { Ionicons, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
-import { skinMode } from '../theme/skin';
+import { skinMode, isMinimal, greyTile, mono } from '../theme/skin';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
@@ -121,8 +122,8 @@ function CoverBox({ item, size, radius }: { item: Entry; size: number; radius: n
   const onPhone = item.kind === 'downloads';
   const icon: keyof typeof Ionicons.glyphMap = liked ? 'heart' : onPhone ? 'arrow-down' : item.kind === 'album' ? 'disc' : item.kind === 'artist' ? 'person' : 'musical-notes';
   return (
-    <View style={[{ width: size, height: size, borderRadius: r, backgroundColor: liked ? '#5B3CC4' : onPhone ? DOWNLOADS_BG : theme.colors.surface, alignItems: 'center', justifyContent: 'center' }, popThumb(r)]}>
-      <Ionicons name={icon} size={Math.max(16, size * 0.38)} color={liked || onPhone ? 'rgba(255,255,255,0.85)' : theme.colors.textSecondary} />
+    <View style={[{ width: size, height: size, borderRadius: r, backgroundColor: liked || onPhone ? greyTile(liked ? '#5B3CC4' : DOWNLOADS_BG)[0] : theme.colors.surface, alignItems: 'center', justifyContent: 'center' }, popThumb(r)]}>
+      <Ionicons name={icon} size={Math.max(16, size * 0.38)} color={liked || onPhone ? greyTile('', 'rgba(255,255,255,0.85)')[1] : theme.colors.textSecondary} />
     </View>
   );
 }
@@ -494,7 +495,7 @@ export function LibraryScreen() {
               />
             ) : (p) => (
               <>
-                <GlassFill radius={TILE_R} solid={0.5} slab press={p} sunk={dotSunk()} />
+                {isMinimal() ? null : <GlassFill radius={TILE_R} solid={0.5} slab press={p} sunk={dotSunk()} />}
                 <View style={[styles.tileCover, { backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }]}>
                   <Ionicons name="add" size={22} color={theme.colors.onAccent} />
                 </View>
@@ -508,7 +509,7 @@ export function LibraryScreen() {
               <ToonTile thumb={it.thumb} liked={it.kind === 'liked'} title={titleOf(it)} sub={shortSubOf(it)} cover={<CoverBox item={it} size={50} radius={TILE_R - 6} />} />
             ) : (p) => (
               <>
-                <GlassFill radius={TILE_R} solid={0.5} slab press={p} sunk={dotSunk()} />
+                {isMinimal() ? null : <GlassFill radius={TILE_R} solid={0.5} slab press={p} sunk={dotSunk()} />}
                 <CoverBox item={it} size={50} radius={TILE_R - 6} />
                 <View style={{ flex: 1, marginHorizontal: 10 }}>
                   <Text numberOfLines={1} style={[styles.tileName, { color: text }]}>{titleOf(it)}</Text>
@@ -729,10 +730,11 @@ export function LibraryScreen() {
   // and always on show. The one that is picked is filled with the accent
   const chip2 = (f: 'playlist' | 'album' | 'artist', label: string) => {
     const on = filter === f;
-    const r = popMode.on ? squareRadius(40) : 20; // Pop: Theme Studio → Button shape decides square or round
+    const flat = isMinimal(); // no button around the icon; the picked one stands on a grey block
+    const r = popMode.on ? squareRadius(40) : flat ? 13 : 20; // Pop: Theme Studio → Button shape decides square or round
     // the picked one: Pop = accent with its ink outline, Dot = black / white (no accent colour there), else the accent
-    const onFill = popMode.on ? { backgroundColor: theme.colors.accent, borderWidth: popMode.line, borderColor: popMode.ink } : skinMode.id === 'dot' ? { backgroundColor: text } : { backgroundColor: theme.colors.accent };
-    const fg = !on ? text : popMode.on ? popMode.ink : skinMode.id === 'dot' ? theme.colors.bg : theme.colors.onAccent;
+    const onFill = popMode.on ? { backgroundColor: theme.colors.accent, borderWidth: popMode.line, borderColor: popMode.ink } : skinMode.id === 'dot' ? { backgroundColor: text } : { backgroundColor: flat ? skinMode.look.tonal : theme.colors.accent };
+    const fg = !on || flat ? text : popMode.on ? popMode.ink : skinMode.id === 'dot' ? theme.colors.bg : theme.colors.onAccent;
     return (
       <Tap
         key={f}
@@ -747,7 +749,7 @@ export function LibraryScreen() {
         accessibilityState={{ selected: on }}
         style={[styles.round2, { borderRadius: r }]}
       >
-        <GlassFill radius={r} solid={0.5} slab />
+        {flat ? null : <GlassFill radius={r} solid={0.5} slab />}
         {on && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: r }, onFill]} />}
         {f === 'artist' ? <MaterialCommunityIcons name="account-music" size={21} color={fg} /> : <MaterialIcons name={f === 'playlist' ? 'queue-music' : 'library-music'} size={21} color={fg} />}
       </Tap>
@@ -762,7 +764,7 @@ export function LibraryScreen() {
           {/* Cartoon: the cover, the avatar and the two numbers are one chunky card with snow on it (over the ice the
               numbers used to lie bare on the picture) */}
           {skinMode.id === 'cartoon' ? <ToonFill radius={26} snow={1.2} /> : null}
-          <View style={[{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: profile.wallColor }, skinMode.id === 'cartoon' && { margin: 7, marginBottom: 0, height: COVER2_H - 7, borderRadius: 20, borderCurve: 'circular' }, popMode.on && { borderWidth: popMode.line, borderColor: popMode.ink, borderCurve: 'circular' }]}>
+          <View style={[{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: isMinimal() ? skinMode.look.tonal : profile.wallColor }, skinMode.id === 'cartoon' && { margin: 7, marginBottom: 0, height: COVER2_H - 7, borderRadius: 20, borderCurve: 'circular' }, popMode.on && { borderWidth: popMode.line, borderColor: popMode.ink, borderCurve: 'circular' }]}>
             {hasCover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
             {hasCover && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />}
             <Text numberOfLines={1} style={[{ position: 'absolute', left: 24 + 96 + 12, right: 14, bottom: 12, color: hasCover || skinMode.id === 'cartoon' ? '#FFFFFF' : text, fontSize: 14, fontWeight: '600' }, heroShadow]}>
@@ -770,7 +772,7 @@ export function LibraryScreen() {
             </Text>
           </View>
           <Tap kind="button" radius={48} onPress={() => setMeOpen(true)} accessibilityLabel={profile.name} style={{ position: 'absolute', left: 24, top: COVER2_H - 62, width: 96, height: 96 }}>
-            <View style={[styles.avatar2, { backgroundColor: profile.avatarColor }, skinMode.id === 'cartoon' && { borderWidth: 4, borderColor: skinMode.look.up, boxShadow: '0px 5px 0px rgba(20,28,60,0.28)' }, popMode.on && { borderColor: popMode.ink }, avatarFrame ? { borderWidth: 0 } : null]}>
+            <View style={[styles.avatar2, { backgroundColor: mono(profile.avatarColor) }, skinMode.id === 'cartoon' && { borderWidth: 4, borderColor: skinMode.look.up, boxShadow: '0px 5px 0px rgba(20,28,60,0.28)' }, popMode.on && { borderColor: popMode.ink }, avatarFrame ? { borderWidth: 0 } : null]}>
               <View style={[StyleSheet.absoluteFill, { borderRadius: 48, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }]}>
                 {profile.avatar ? (
                   <Image source={{ uri: profile.avatar }} resizeMode="cover" style={StyleSheet.absoluteFill} />
@@ -799,9 +801,9 @@ export function LibraryScreen() {
         </View>
       </View>
       <View style={{ paddingHorizontal: H_PAD, marginTop: skinMode.id === 'cartoon' ? 22 : 14, flexDirection: 'row', alignItems: 'center', gap: popMode.on ? 14 : 8, marginBottom: popMode.on ? 6 : 0 }}>
-        <View style={[styles.field2, { flex: 1, minWidth: 0, height: 40, borderRadius: 20, paddingRight: 4 }]}>
+        <View style={[styles.field2, { flex: 1, minWidth: 0, height: 40, borderRadius: isMinimal() ? 13 : 20, paddingRight: 4 }]}>
           {/* Dot: a field is pressed in, the round buttons beside it are raised */}
-          <GlassFill radius={20} solid={0.5} slab sunk={skinMode.id === 'dot'} />
+          <GlassFill radius={isMinimal() ? 13 : 20} solid={0.5} slab sunk={skinMode.id === 'dot' || isMinimal()} />
           <Ionicons name="search" size={17} color={textSecondary} />
           <TextInput
             value={query}
@@ -876,7 +878,7 @@ export function LibraryScreen() {
   const popBtn = [styles.popBtn, { borderRadius: squareRadius(36), backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: Math.min(popMode.line, 2.5) }, solidShadow(0.6)];
   const popHero = (
     <View style={{ paddingTop: pad.top + 10, paddingHorizontal: H_PAD }}>
-      <View style={[styles.popCover, solidShadow(1), { backgroundColor: profile.wallColor, borderColor: theme.colors.border, borderWidth: popMode.line }]}>
+      <View style={[styles.popCover, solidShadow(1), { backgroundColor: mono(profile.wallColor), borderColor: theme.colors.border, borderWidth: popMode.line }]}>
         <View style={[StyleSheet.absoluteFill, { borderRadius: 18, overflow: 'hidden' }]}>
           {!!profile.cover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
         </View>
@@ -890,7 +892,7 @@ export function LibraryScreen() {
           radius={14}
           shadow="self"
           onPress={() => editImage('avatar')}
-          style={[styles.avatar, solidShadow(1), { width: 96, height: 96, overflow: 'visible', backgroundColor: profile.avatarColor, borderColor: theme.colors.border, borderWidth: popMode.line }]}
+          style={[styles.avatar, solidShadow(1), { width: 96, height: 96, overflow: 'visible', backgroundColor: mono(profile.avatarColor), borderColor: theme.colors.border, borderWidth: popMode.line }]}
         >
           <View style={[StyleSheet.absoluteFill, { borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }]}>
             {profile.avatar ? (

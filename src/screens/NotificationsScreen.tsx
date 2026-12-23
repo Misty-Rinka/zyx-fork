@@ -1,4 +1,4 @@
-import { skinMode } from '../theme/skin';
+import { skinMode, mono } from '../theme/skin';
 // Notifications (08/12, Tyson's approved mockup; redesigned the same night: glass circle buttons, the Library switch
 // for the filters, Today / This week / Earlier in glass cards, a type badge and an unread dot on each avatar,
 // an empty state with Share profile and Find friends): opened from the avatar menu. Filters All / Live / Following /
@@ -7,7 +7,8 @@ import { skinMode } from '../theme/skin';
 // new follower you don't follow yet. Tapping a row opens the person, the room, or Support ZYX for a milestone.
 import { RowBones } from '../components/Skeleton';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Image } from '../components/kit/Img';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from '../components/vibrate';
@@ -188,13 +189,13 @@ export function NotificationsScreen() {
             ) : n.actor?.avatar ? (
               <Image source={{ uri: n.actor.avatar }} style={[styles.av, live && { borderWidth: 2, borderColor: LIVE_RED }]} />
             ) : (
-              <View style={[styles.av, { backgroundColor: n.actor?.color ?? '#8E6CF0', alignItems: 'center', justifyContent: 'center' }, live && { borderWidth: 2, borderColor: LIVE_RED }]}>
+              <View style={[styles.av, { backgroundColor: mono(n.actor?.color ?? '#8E6CF0'), alignItems: 'center', justifyContent: 'center' }, live && { borderWidth: 2, borderColor: LIVE_RED }]}>
                 <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{(n.actor?.name ?? '?').slice(0, 1).toUpperCase()}</Text>
               </View>
             )}
             {/* what kind of notification: a small coloured badge on the bottom right */}
             {n.kind !== 'milestone' && (
-              <View style={[styles.badge, { backgroundColor: b.color, borderColor: ringBg }]}>
+              <View style={[styles.badge, { backgroundColor: mono(b.color), borderColor: ringBg }]}>
                 <Ionicons name={b.icon} size={10} color="#FFFFFF" />
               </View>
             )}

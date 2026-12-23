@@ -1,10 +1,12 @@
 // Home › Live (redesign 07/12, from Tyson's reference): friends who are live now (round-cornered faces with a green dot,
 // a + tile to start your own), the live rooms as tall cards (now-playing cover, host + Follow, room name, LIVE · time ·
 // listeners), then the most-listened rooms as small tilted cards. Joining with a 4-digit code stays at the bottom.
+import { mono } from '../theme/skin';
 import { FrostFill } from './kit/FrostFill';
 import { GlassFill } from './Glass';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { Image } from './kit/Img';
 import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -34,7 +36,7 @@ const POP_W = 112;
 // video frame, a square cover on a tall card) a heavily blurred copy of the same picture spreads its colours to the edges.
 export function LiveArt({ uri, color, blurOnly }: { uri?: string; color?: string; blurOnly?: boolean /* the room page: colours only, the cover sits in its glass card */ }) {
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: color ?? '#2A2A33' }]}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: mono(color ?? '#2A2A33') }]}>
       {!!uri && (
         <>
           <SmartImage url={uri} size={120} blurRadius={40} style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.25 }] }]} />
@@ -95,7 +97,7 @@ function RoomCard({ room, following, onFollowed, onOpen }: { room: Room; followi
   const cover = roomCover(room);
   const np = room.nowPlaying;
   return (
-    <Tap kind="card" radius={26} onPress={onOpen} accessibilityLabel={room.name} style={[styles.card, { backgroundColor: np?.track.color ?? '#2A2A33' }]}>
+    <Tap kind="card" radius={26} onPress={onOpen} accessibilityLabel={room.name} style={[styles.card, { backgroundColor: mono(np?.track.color ?? '#2A2A33') }]}>
       <LiveArt uri={cover} color={np?.track.color} />
       <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.78)']} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
       {/* who is live, first thing you see (Tyson's reference 07/12): host, how long, Follow; a lock for private rooms */}
@@ -267,7 +269,7 @@ export function RoomsPanel() {
               const cover = roomCover(r);
               return (
                 <Tap key={r.id} kind="card" radius={20} onPress={() => openRoom(r)} accessibilityLabel={r.name} style={{ transform: [{ rotate: `${i % 3 === 0 ? -4 : i % 3 === 2 ? 4 : 0}deg` }] }}>
-                  <View style={[styles.popCard, { backgroundColor: r.nowPlaying?.track.color ?? '#2A2A33' }]}>
+                  <View style={[styles.popCard, { backgroundColor: mono(r.nowPlaying?.track.color ?? '#2A2A33') }]}>
                     <LiveArt uri={cover} color={r.nowPlaying?.track.color} />
                     <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.7)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
                     <Text numberOfLines={2} style={{ position: 'absolute', left: 8, right: 8, bottom: 8, color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>{r.name}</Text>

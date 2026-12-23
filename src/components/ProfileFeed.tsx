@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { mono } from '../theme/skin';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Image } from './kit/Img';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
@@ -119,7 +121,7 @@ export function ProfileFeed({ tab: tabProp, hideTabs }: { tab?: Tab; hideTabs?: 
         <View>
           {/* Ô "Có gì mới?": bấm để mở khung soạn bài */}
           <Tap kind="row" radius={16} onPress={() => setComposing(true)} style={[styles.compose, { borderBottomColor: border }, pop && [styles.popCompose, popInner()]]}>
-            <View style={[styles.avatar, { backgroundColor: profile.avatarColor }]}>
+            <View style={[styles.avatar, { backgroundColor: mono(profile.avatarColor) }]}>
               {profile.avatar ? (
                 <Image source={{ uri: profile.avatar }} style={StyleSheet.absoluteFill} />
               ) : (

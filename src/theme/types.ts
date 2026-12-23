@@ -30,7 +30,7 @@ export type PlayerLook = 'classic' | 'vinyl' | 'halo' | 'beach' | 'fireplace' | 
 // What the Halo player lies on: the cover's colours, the Dot / Material / Pop looks, or plain black / white
 export type HaloBg = 'album' | 'dot' | 'material' | 'pop' | 'black' | 'white';
 // Look of the whole app: glass (blur, the original ZYX look) or pop (neo-brutalism: flat colours, thick outlines, no blur)
-export type UiStyle = 'glass' | 'pop' | 'dot' | 'material' | 'cartoon' | 'haze'; // haze: the default, flat cards under blurred chrome (kit/HazeFill.tsx, 23/12); cartoon: chubby cards with snow on them (theme/skin.ts, 22/12)
+export type UiStyle = 'glass' | 'pop' | 'dot' | 'material' | 'cartoon' | 'haze' | 'minimal'; // minimal: black, white and one grey, pictures too (23/12); haze: the default, flat cards under blurred chrome (kit/HazeFill.tsx, 23/12); cartoon: chubby cards with snow on them (theme/skin.ts, 22/12)
 // What the Cartoon style lies on: a flat light or dark colour, the drawn scenes, or the user's own photo / video
 export type CartoonBg = 'plain' | 'ice' | 'night' | 'palette' | 'image' | 'video'; // dot, material: flat styles (theme/skin.ts)
 
@@ -59,6 +59,7 @@ export interface Theme {
   pop: PopSettings; // Pop's own theme + look options (glass keeps preset / glass / effects)
   material: { dark: boolean; accent: AccentId }; // Material's own light / dark and seed colour
   dot: { dark: boolean }; // Dot's own light / dark, not tied to the Default themes (11/12)
+  minimal?: { dark: boolean }; // Minimal keeps its own light / dark
   // dark: light or dark version of every background; tone: the colour band of 'palette' (0..5); accent: a TOON_ACCENTS id
   cartoon?: { bg: CartoonBg; dark?: boolean; tone?: number; accent?: string }; // Cartoon's background (Appearance); tone: the colour band picked for 'palette'
   glass: { blur: number; material?: GlassMaterial; neon?: string; lens?: boolean; rim?: boolean; cardsIos?: boolean; cardLook?: LensMaterial };

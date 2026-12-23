@@ -7,7 +7,8 @@
 // (the list below has no panel behind it since 08/12)
 // Hot = this week's chart of your region (Home's trending source); Recent = what you played lately.
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image } from '../kit/Img';
 import { Text } from '../T';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';

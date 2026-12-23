@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { mono } from '../theme/skin';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { Image } from './kit/Img';
 import { Modal } from './kit/Modal';
 import { Text, TextInput } from './T';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -173,7 +175,7 @@ export function CommentsPopup({ post, postMine, card, onClose, onOpenUser }: {
                     const canDelete = !!me && (c.userId === me.id || postMine);
                     return (
                       <View key={c.id} style={styles.row}>
-                        <Tap kind="button" radius={16} onPress={() => c.userId !== me?.id && onOpenUser?.(c.userId)} style={[styles.avatar, { backgroundColor: c.author.color }, pop && { borderWidth: 2, borderColor: popMode.ink }]}>
+                        <Tap kind="button" radius={16} onPress={() => c.userId !== me?.id && onOpenUser?.(c.userId)} style={[styles.avatar, { backgroundColor: mono(c.author.color) }, pop && { borderWidth: 2, borderColor: popMode.ink }]}>
                           {c.author.avatar ? (
                             <Image source={{ uri: c.author.avatar }} style={StyleSheet.absoluteFill} />
                           ) : (

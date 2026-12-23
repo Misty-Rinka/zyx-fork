@@ -1,5 +1,6 @@
 // Small recently-played card: the cover alone, title and subtitle under it (no tag on the cover since 10/12; the kind
 // is the second line when there is no subtitle).
+import { greyTile, isMinimal } from '../../theme/skin';
 import React from 'react';
 import { PixelRatio, StyleSheet, View } from 'react-native';
 import { Text } from '../T';
@@ -26,7 +27,7 @@ export function RecentCard({ title, subtitle, pill, thumb, icon, iconBg, onPress
   onLongPress?: () => void;
 }) {
   const { theme, landscape } = useTheme();
-  const edge = coverEdgeSunk(R);
+  const edge = isMinimal() ? {} as ReturnType<typeof coverEdgeSunk> : coverEdgeSunk(R);
   const tray = coverTray(R);
   // sideways the screen is short: a smaller card (10/12, the upright size took a third of the height)
   const w = landscape ? LAND_W : W;
@@ -34,8 +35,8 @@ export function RecentCard({ title, subtitle, pill, thumb, icon, iconBg, onPress
   return (
     <Tap kind="card" radius={tray ? R + TRAY_PAD : R} onPress={onPress} onLongPress={onLongPress} style={[{ width: tray ? w + TRAY_PAD * 2 : w }, tray]}>
       <View style={[styles.art, { width: w, height: h }, edge]}>
-        <View style={[StyleSheet.absoluteFill, { borderRadius: R - (edge.borderWidth ?? 0), overflow: 'hidden', backgroundColor: iconBg ?? theme.colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
-          {thumb ? <SmartImage url={thumb} size={Math.round(H * PixelRatio.get())} style={StyleSheet.absoluteFill} /> : <Ionicons name={icon ?? 'musical-notes'} size={40} color={iconBg ? '#FFFFFF' : theme.colors.textSecondary} />}
+        <View style={[StyleSheet.absoluteFill, { borderRadius: R - (edge.borderWidth ?? 0), overflow: 'hidden', backgroundColor: iconBg ? greyTile(iconBg)[0] : theme.colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
+          {thumb ? <SmartImage url={thumb} size={Math.round(H * PixelRatio.get())} style={StyleSheet.absoluteFill} /> : <Ionicons name={icon ?? 'musical-notes'} size={40} color={iconBg ? greyTile(iconBg)[1] : theme.colors.textSecondary} />}
         </View>
       </View>
       <Text numberOfLines={1} style={[styles.title, { color: theme.colors.text }]}>{title}</Text>

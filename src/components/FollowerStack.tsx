@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { mono } from '../theme/skin';
+import { StyleSheet, View } from 'react-native';
+import { Image } from './kit/Img';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { getMyFollowers, type FollowerPeek } from '../data/community';
@@ -48,7 +50,7 @@ export function FollowerStack({ size = 30, ring, textColor = '#FFFFFF' }: { size
           key={f.id}
           onPress={() => push({ type: 'user', id: f.id })}
           hitSlop={4}
-          style={[styles.face, face, { backgroundColor: f.color, marginLeft: i === 0 ? 0 : -size * 0.28, zIndex: 10 - i }]}
+          style={[styles.face, face, { backgroundColor: mono(f.color), marginLeft: i === 0 ? 0 : -size * 0.28, zIndex: 10 - i }]}
         >
           {f.avatar ? (
             <Image source={{ uri: f.avatar }} style={StyleSheet.absoluteFill} />

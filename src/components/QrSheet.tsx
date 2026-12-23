@@ -7,9 +7,11 @@
 // to enter a friend's code: it shows who that is with Add friend, as the scanner does. The QR code itself still
 // holds zyx://u/<id> so older builds keep scanning it.
 // Drawn with react-native-qrcode-svg (MIT, on top of react-native-svg which the app already has); no native code.
+import { mono } from '../theme/skin';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import * as Clipboard from 'expo-clipboard';
-import { ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Image } from './kit/Img';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Text, TextInput } from './T';
 import QRCode from 'react-native-qrcode-svg';
@@ -143,7 +145,7 @@ function QrCard() {
           {found ? (
             // the person behind the code just entered
             <>
-              <View style={[styles.avatar, { width: 84, height: 84, borderRadius: 42, backgroundColor: found.color }, edge]}>
+              <View style={[styles.avatar, { width: 84, height: 84, borderRadius: 42, backgroundColor: mono(found.color) }, edge]}>
                 {found.avatar ? <Image source={{ uri: found.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#fff', fontSize: 30, fontWeight: '800' }}>{found.name.slice(0, 1).toUpperCase()}</Text>}
               </View>
               <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '800', marginTop: 12 }}>
@@ -170,7 +172,7 @@ function QrCard() {
             </>
           ) : (
             <>
-              <View style={[styles.avatar, { backgroundColor: profile.avatarColor }, edge]}>
+              <View style={[styles.avatar, { backgroundColor: mono(profile.avatarColor) }, edge]}>
                 {profile.avatar ? <Image source={{ uri: profile.avatar }} style={StyleSheet.absoluteFill} /> : <Ionicons name="person" size={30} color="rgba(255,255,255,0.85)" />}
               </View>
               <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '800', marginTop: 10 }}>

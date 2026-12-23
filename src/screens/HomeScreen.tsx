@@ -1,4 +1,4 @@
-import { skinMode } from '../theme/skin';
+import { skinMode, isMinimal, greyTile } from '../theme/skin';
 import { TOON_GAP, ToonTile } from '../components/kit/ToonTile';
 import { useRenderProbe } from '../components/JankMonitor';
 import { registerBenchScroll } from '../debug/bench';
@@ -272,13 +272,15 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
     push({ type: 'collection', source: 'local', kind: 'playlist', id, title: name });
   };
   const toon = skinMode.id === 'cartoon';
+  const bare = isMinimal(); // Minimal: no card, a bigger cover and the words lie on the page
+  const chipPic = bare ? styles.chipBare : null;
   const tile = (key: string, title: string, sub: string | undefined, onPress: () => void, cover: React.ReactNode, wide?: boolean, thumb?: string) => (
-    <Tap key={key} kind="card" radius={CHIP_R} shadow="fill" onPress={onPress} accessibilityLabel={title} style={[styles.chip, toon && !wide && { width: '47%' }, wide && styles.chipWide, glassShadow(0.8, theme.colors.glassTint !== 'dark')]}>
+    <Tap key={key} kind="card" radius={CHIP_R} shadow="fill" onPress={onPress} accessibilityLabel={title} style={[styles.chip, toon && !wide && { width: '47%' }, wide && styles.chipWide, bare ? { padding: 0 } : glassShadow(0.8, theme.colors.glassTint !== 'dark')]}>
       {toon ? (
         <ToonTile thumb={thumb} liked={key === 'liked'} title={title} sub={sub} cover={cover} />
       ) : (p) => (
         <>
-          <GlassFill radius={CHIP_R} solid={0.5} slab press={p} sunk={dotSunk()} />
+          {bare ? null : <GlassFill radius={CHIP_R} solid={0.5} slab press={p} sunk={dotSunk()} />}
           {cover}
           <View style={{ flex: 1, marginHorizontal: 10 }}>
             <Text numberOfLines={1} style={[styles.chipName, { color: theme.colors.text }]}>{title}</Text>
@@ -289,18 +291,18 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
     </Tap>
   );
   const iconCover = (name: keyof typeof Ionicons.glyphMap, bg: string, fg = '#FFFFFF') => (
-    <View style={[styles.chipCover, { backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }, popThumb(CHIP_R - 6)]}>
+    <View style={[styles.chipCover, { backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }, popThumb(CHIP_R - 6), chipPic]}>
       <Ionicons name={name} size={22} color={fg} />
     </View>
   );
   const cover = (e: PlEntry) =>
-    e.thumb ? <SmartImage url={e.thumb} size={150} style={[styles.chipCover, popThumb(CHIP_R - 6)]} /> : iconCover(e.icon, e.iconBg ?? theme.colors.skeleton, e.iconBg ? '#FFFFFF' : theme.colors.textSecondary);
+    e.thumb ? <SmartImage url={e.thumb} size={150} style={[styles.chipCover, popThumb(CHIP_R - 6), chipPic]} /> : e.iconBg ? iconCover(e.icon, ...greyTile(e.iconBg)) : iconCover(e.icon, theme.colors.skeleton, theme.colors.textSecondary);
   // Portrait (Home redesign 07/12): 2 columns × 3 rows. Liked Songs is a box too. More than 5 → the 6th box is "···"
   // (goes to Library, its playlists; the deck it used to open is gone, Tyson 23/12); otherwise the 6th box makes a new playlist
   // Landscape keeps the older two-column list of up to 8
   const many = row && all.length > 5;
   const shown = row ? all.slice(0, 5) : all.slice(0, 8);
-  const plainBg = popMode.on ? '#FFFFFF' : theme.colors.surface;
+  const plainBg = popMode.on ? '#FFFFFF' : bare ? skinMode.look.tonal : theme.colors.surface;
   // Sideways (Home C, 10/12): the left column lists every playlist as a glass card the column's width (the same card
   // as upright, one per row), then "Create playlist"
   if (side) {
@@ -435,8 +437,8 @@ function Recent({ list }: { list?: boolean }) {
               // Ảnh nét theo cỡ ô to (ảnh nhỏ của hàng trượt ngang phóng lên bị mờ)
               <SmartImage url={r.thumb} size={600} style={[styles.bigCover, popThumb(10), r.kind === 'artist' && { borderRadius: 999 }]} />
             ) : (
-              <View style={[styles.bigCover, { backgroundColor: r.kind === 'liked' ? '#5B3CC4' : theme.colors.skeleton, alignItems: 'center', justifyContent: 'center' }, popThumb(10)]}>
-                <Ionicons name={r.kind === 'liked' ? 'heart' : 'musical-notes'} size={44} color={r.kind === 'liked' ? '#FFFFFF' : theme.colors.textSecondary} />
+              <View style={[styles.bigCover, { backgroundColor: r.kind === 'liked' ? greyTile('#5B3CC4')[0] : theme.colors.skeleton, alignItems: 'center', justifyContent: 'center' }, popThumb(10)]}>
+                <Ionicons name={r.kind === 'liked' ? 'heart' : 'musical-notes'} size={44} color={r.kind === 'liked' ? greyTile('')[1] : theme.colors.textSecondary} />
               </View>
             )}
             <Text numberOfLines={1} style={{ color: theme.colors.text, fontSize: 15, fontWeight: '700', marginTop: 8 }}>{r.kind === 'liked' ? t('home.liked') : r.title}</Text>
@@ -1167,6 +1169,7 @@ const styles = StyleSheet.create({
   // Ô playlist = tấm kính nhỏ (giống dock): ảnh bìa nằm lọt bên trong, cách mép kính 6px
   chipRow: { width: 160, marginVertical: 2 },
   chip: { width: '48.8%', height: 62, borderRadius: CHIP_R, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', padding: 6 },
+  chipBare: { width: 62, height: 62, borderRadius: 17 },
   chipWide: { width: '100%', height: 58 },
   chipCover: { width: 50, height: 50, borderRadius: CHIP_R - 6, borderCurve: 'continuous', overflow: 'hidden' },
   chipTitle: { flex: 1, marginHorizontal: 10, fontSize: 13, fontWeight: '700' },

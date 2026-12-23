@@ -13,7 +13,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { POP_DARK, popMode, shapeMode } from '../theme/pop';
 import { Ionicons } from '@expo/vector-icons';
 import { SmartImage } from './Cover';
-import { skinMode } from '../theme/skin';
+import { skinMode, mono } from '../theme/skin';
 import { SkinFill } from './kit/SkinFill';
 import { isLens, LENS, rimShadow, type GlassMaterial } from './glass/materials';
 import { useGlassBackdrop } from './glass/backdropContext';
@@ -444,7 +444,7 @@ export function ArtSlab({ track, size, radius }: { track: Track; size: number; r
   // Dot / Material: the cover as it is — no gloss, no refracting rim (flat styles draw no glass)
   if (skinMode.id) {
     return (
-      <View style={{ width: size, height: size, borderRadius: radius, overflow: 'hidden', backgroundColor: track.color }}>
+      <View style={{ width: size, height: size, borderRadius: radius, overflow: 'hidden', backgroundColor: mono(track.color) }}>
         {track.thumb ? (
           <SmartImage url={track.thumb} size={180} style={StyleSheet.absoluteFill} />
         ) : (
@@ -456,7 +456,7 @@ export function ArtSlab({ track, size, radius }: { track: Track; size: number; r
     );
   }
   return (
-    <View style={[{ width: size, height: size, borderRadius: radius, overflow: 'hidden', backgroundColor: track.color }, SQUIRCLE]}>
+    <View style={[{ width: size, height: size, borderRadius: radius, overflow: 'hidden', backgroundColor: mono(track.color) }, SQUIRCLE]}>
       {track.thumb ? (
         <SmartImage url={track.thumb} size={180} style={StyleSheet.absoluteFill} />
       ) : (

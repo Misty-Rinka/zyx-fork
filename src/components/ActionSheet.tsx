@@ -1,7 +1,8 @@
 import { EASE_SHEET } from '../theme/motion';
 import { isLightBg } from '../theme/accents';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated as RNAnimated, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated as RNAnimated, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Image } from './kit/Img';
 import { Modal } from './kit/Modal';
 import { afterWindow } from './touchWatch';
 import { Text, TextInput } from './T';

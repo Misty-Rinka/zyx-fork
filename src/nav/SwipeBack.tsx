@@ -9,6 +9,7 @@ import Animated, { Easing, SharedValue, useAnimatedStyle, useSharedValue, withDe
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { MotionCache, setSliding, usePageSliding } from './motion';
 import { wakeTimers } from '../components/jsTimers';
+import { whenHandsOff } from '../components/touchWatch';
 import { beginMotion, endMotion } from '../components/JankMonitor';
 import { useScreenSize } from '../components/ScreenSize';
 import { PageBackdrop } from '../components/AppBackground';
@@ -66,7 +67,7 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     setSliding('page', false);
     setEntered(true);
   }, []);
-  const back = useCallback(() => onBack(), [onBack]);
+  const back = useCallback(() => whenHandsOff('closing a page', onBack), [onBack]);
 
   useLayoutEffect(() => {
     setSliding('page', true);

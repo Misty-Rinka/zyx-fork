@@ -13,7 +13,7 @@ import { BlurView } from './kit/Blur';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { EASE_OUT } from '../theme/motion';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from './vibrate';
 import { useT, type StringKey } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { Alex } from './Alex';

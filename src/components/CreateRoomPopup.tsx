@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, View } from 'react-native';
 import { AText, Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from './vibrate';
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { popIn } from '../theme/motion';
 import { useTheme } from '../theme/ThemeProvider';

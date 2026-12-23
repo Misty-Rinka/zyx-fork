@@ -15,7 +15,7 @@ import { Text, TextInput } from '../components/T';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../components/vibrate';
 import Animated, { cancelAnimation, Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { HostChip, LIVE_RED, LiveArt } from '../components/RoomsPanel';
 import { SmartImage } from '../components/Cover';

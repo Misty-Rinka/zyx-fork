@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { PlayerLookScope, useTheme } from '../theme/ThemeProvider';
 import { GestureDetector, useLongPressGesture, usePanGesture } from 'react-native-gesture-handler';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../components/vibrate';
 import { useCoverTint } from '../theme/coverTint';
 import { useT } from '../i18n';
 import { usePlayerPick, useProgress } from '../player/PlayerProvider';

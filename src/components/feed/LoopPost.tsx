@@ -10,7 +10,7 @@ import { Image, PixelRatio, Pressable, Share, StyleSheet, View } from 'react-nat
 import { AText, Text } from '../T';
 import Svg, { Path } from 'react-native-svg';
 import Animated, { Easing, FadeOut, Keyframe, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../vibrate';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';

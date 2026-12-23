@@ -9,7 +9,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../../components/vibrate';
 import Animated, { Easing, FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { AlexPixel } from '../../components/AlexFlat';
 import { Text, TextInput } from '../../components/T';

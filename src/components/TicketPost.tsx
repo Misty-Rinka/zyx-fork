@@ -4,7 +4,7 @@ import { Text } from './T';
 import { Tap } from './Tap';
 import Svg, { Line, Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from './vibrate';
 import Animated, { Easing, SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { popMode, POP_ACCENTS } from '../theme/pop';
 import { useTheme } from '../theme/ThemeProvider';

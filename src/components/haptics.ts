@@ -3,12 +3,12 @@
 // Nạp lười + bọc try: bản app cũ chưa có thư viện rung (cài trước bản [build] này) nhận bản cập nhật JS vẫn chạy bình thường.
 import { Platform } from 'react-native';
 
-type H = typeof import('expo-haptics');
+type H = typeof import('./vibrate'); // the one door every vibration goes through (it holds the on / off switch)
 let mod: H | null | undefined;
 function h(): H | null {
   if (mod !== undefined) return mod;
   try {
-    mod = Platform.OS === 'web' ? null : (require('expo-haptics') as H);
+    mod = Platform.OS === 'web' ? null : (require('./vibrate') as H);
   } catch {
     mod = null;
   }

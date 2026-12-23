@@ -17,7 +17,7 @@ import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } f
 import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../components/vibrate';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '../components/T';

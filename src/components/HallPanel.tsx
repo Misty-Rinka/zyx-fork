@@ -8,7 +8,7 @@ import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from './vibrate';
 import { Text } from './T';
 import { useT } from '../i18n';
 import { HALL_KEYS, setHallLevel, useHall, type HallKey } from '../player/fxEngine';

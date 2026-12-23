@@ -30,6 +30,7 @@ import { POP_THEME_NAMES } from '../theme/pop';
 import { useIsAdmin } from './AdminScreen';
 import { deviceInfo } from '../data/logShare';
 import { appIconsAvailable } from '../data/appIcons';
+import { setHaptics, useHaptics } from '../components/vibrate';
 import { Tap } from '../components/Tap';
 import { Ionicons } from '@expo/vector-icons';
 import { LookTiles, ProfileHero, SupportCard } from '../components/SettingsLook';
@@ -219,11 +220,13 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     </View>
   );
 
+  const haptics = useHaptics();
   // Listening: crossfade, listening history (museum), Spotify import
   const playback = (
     <Group label={t('settings.group.playback')} color={GROUP_COLORS.sky}>
       {/* Crossfade: the old song fades out while the next one fades in over 6 seconds */}
       <Row first left={<IconTile name="shuffle" />} title={t('settings.crossfade')} hint={t('settings.crossfadeHint')} right={<Toggle value={crossfade} onChange={setCrossfade} />} />
+      <Row left={<IconTile name="phone-portrait" />} title={t('settings.haptics')} hint={t('settings.hapticsHint')} right={<Toggle value={haptics} onChange={setHaptics} />} />
       <Row left={<IconTile name="eye-off" />} title={t('settings.historyPause')} hint={t('settings.historyPauseHint')} right={<Toggle value={historyOff} onChange={setHistoryPaused} />} />
       <Row left={<IconTile name="time" />} title={t('museum.rowTitle')} right={<Chevron />} onPress={() => push({ type: 'stats' })} />
       {/* Import playlists from other apps (28/11): Spotify first */}

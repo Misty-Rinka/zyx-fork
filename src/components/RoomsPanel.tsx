@@ -8,7 +8,7 @@ import { ActivityIndicator, Image, ScrollView, StyleSheet, View } from 'react-na
 import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from './vibrate';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT, type StringKey } from '../i18n';

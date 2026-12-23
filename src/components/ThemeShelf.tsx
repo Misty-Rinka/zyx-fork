@@ -12,6 +12,7 @@ import { Text } from './T';
 import { Tap } from './Tap';
 import { useScreenSize } from './ScreenSize';
 import { hapticTick } from './haptics';
+import { beforeGlass } from './GlassWarning';
 import { useTheme } from '../theme/ThemeProvider';
 import { isLightBg } from '../theme/accents';
 import { useT } from '../i18n';
@@ -147,7 +148,7 @@ export function ThemeShelf({ bleed, room, dark, children }: { bleed: number; roo
           radius={btn.borderRadius}
           haptic="light"
           disabled={inUse}
-          onPress={() => setStyle(SHELF[mid].id)}
+          onPress={() => (SHELF[mid].id === 'glass' ? beforeGlass(() => setStyle('glass')) : setStyle(SHELF[mid].id))}
           accessibilityState={{ selected: inUse, disabled: inUse }}
           style={[btn, { minWidth: 112, maxWidth: 160, paddingHorizontal: 16 }, inUse ? { borderWidth: 1.5, borderColor: textSecondary } : { backgroundColor: text }]}
         >

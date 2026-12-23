@@ -85,6 +85,7 @@ import { ThemeTransition } from './src/theme/ThemeTransition';
 import { AppUpdater } from './src/components/AppUpdater';
 import { AppGateLock } from './src/components/AppGateLock';
 import { UpdateNotice } from './src/components/UpdateNotice';
+import { GlassWarningHost } from './src/components/GlassWarning';
 import { StatusVeil } from './src/components/TabHeader';
 import { AuthGate } from './src/screens/AuthGate';
 import { AdminDeviceScreen, AdminScreen } from './src/screens/AdminScreen';
@@ -558,6 +559,7 @@ const StillHosts = React.memo(function StillHosts() {
       <PerfInfo />
       <RoomSync />
       <UpdateNotice />
+      <GlassWarningHost />
       <AudioModeHost />
       <AccountDrawer />
       <AlexMessageHost />

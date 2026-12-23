@@ -68,7 +68,10 @@ let speed = 1;
 // their picks and come back when it is turned off (Tyson 20/12)
 // 23/12: Underwater (mode 'water') is heard alone too
 const alone = (m: FxMode) => m === 'hall' || m === 'water';
-const rate = () => (alone(mode) ? 1 : speed);
+// The library (1.0.0) makes sound in blocks of 128 frames and rounds the speed up to a whole number of them: a picked 1.1x
+// really ran at 1.1016x. The effects crept ahead of the main player by 0.1 s a minute or so, and were pulled back 0.36 s,
+// a jump in the song (Tyson's log 23/12 18:06:25). Both now run at the speed the library can really play
+const rate = () => (alone(mode) ? 1 : Math.round(speed * 128) / 128);
 let reverb = false; // Reverb is on (its own switch since 23/12, at any speed); silent while Hall or Underwater is on
 const reverbOn = () => reverb && !alone(mode);
 // Bộ hiệu ứng chạy khi có chế độ âm thanh HOẶC đang đổi tốc độ
@@ -146,7 +149,7 @@ function engineSetSpeed(s: number) {
   if (s === speed) return;
   const wasLive = heard();
   speed = s;
-  flog(`speed set to ${s}x${rate() === s ? '' : ` (plays at ${rate()}x in this mode)`} · src/player/fxEngine.ts (engineSetSpeed)`);
+  flog(`speed set to ${s}x${alone(mode) && s !== 1 ? ' (plays at 1x in this mode)' : ''} · src/player/fxEngine.ts (engineSetSpeed)`);
   if (!wasLive) {
     stopGlide();
     cancelDip();
@@ -265,7 +268,7 @@ function glideTo(target: number, done?: () => void) {
       stopGlide();
       liveRate = target;
       src.rate = target;
-      flog(`trượt tốc độ xong → ${target}x`);
+      flog(`speed glide done, now ${target.toFixed(4)}x · src/player/fxEngine.ts (glideTo)`);
       done?.();
     }
   }, STEP);
@@ -1860,6 +1863,7 @@ function sync(force = false) {
   // Nguồn không nhích suốt 2,5 giây trong khi nhạc vẫn chạy (kể cả sau khi đã bảo nó phát / tua) → hỏng: mở lại nguồn.
   // (Bản trước mỗi lần tua lại là đặt lại mốc, nên nguồn kẹt cứng mà không bao giờ bị phát hiện)
   const p = src.pos();
+  lookForHole(src, p, c.currentTime);
   if (prog.src !== src) prog = { src, p, ok: false };
   else {
     const dp = p - prog.p;
@@ -1913,6 +1917,20 @@ function sync(force = false) {
       catchUp();
     }
   }
+}
+
+// The decoder did not keep up: the clock ran on but the song did not, so silence came out. Heard as a stutter, and until
+// 23/12 nothing in the log said so. Measured over 2 s or more, as the position moves in steps
+let holeAt = { src: null as FxSource | null, p: 0, t: 0, rate: 1, seek: 0 };
+function lookForHole(src: FxSource, p: number, t: number) {
+  if (holeAt.src !== src || holeAt.rate !== liveRate || holeAt.seek !== lastSeekAt || Date.now() - lastSeekAt < 1500) {
+    holeAt = { src, p, t, rate: liveRate, seek: lastSeekAt };
+    return;
+  }
+  if (t - holeAt.t < 2) return;
+  const missing = t - holeAt.t - (p - holeAt.p) / liveRate;
+  if (missing > 0.06) flog(`stutter: ${Math.round(missing * 1000)} ms of the song did not come out in the last ${(t - holeAt.t).toFixed(1)} s (decoder late) · src/player/fxEngine.ts (lookForHole)`);
+  holeAt = { src, p, t, rate: liveRate, seek: lastSeekAt };
 }
 
 // The sound has just moved to the effects at the old speed (waitForSource): now the speed glides to the pick

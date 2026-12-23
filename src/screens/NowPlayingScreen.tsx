@@ -526,7 +526,7 @@ function playerSkin(theme: PlayerTheme) {
 function useFxPicker() {
   const fxMode = useFxMode();
   const fxSpeed = useFxSpeed();
-  const fxOn = fxMode !== 'off' || fxSpeed !== 'normal';
+  const fxOn = fxMode !== 'off' || fxSpeed !== 1;
   const pickFx = useSoundSheet();
   const ref = useRef(pickFx);
   ref.current = pickFx;

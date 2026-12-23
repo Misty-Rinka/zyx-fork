@@ -18,9 +18,13 @@ import { showToast } from '../components/toastBridge';
 export type FxMode = 'off' | '8d' | 'hall' | 'water';
 export const FX_MODES: FxMode[] = ['off', '8d', 'hall', 'water'];
 // Tốc độ: chậm / nhanh đổi luôn cao độ (giống bản slowed / sped up trên mạng). Slowed + reverb thêm tiếng vang dài
-export type FxSpeed = 'slowedReverb' | 'slowed' | 'normal' | 'spedUp' | 'nightcore';
-export const FX_SPEEDS: FxSpeed[] = ['slowedReverb', 'slowed', 'normal', 'spedUp', 'nightcore'];
-const SPEED_RATE: Record<FxSpeed, number> = { slowedReverb: 0.85, slowed: 0.85, normal: 1, spedUp: 1.15, nightcore: 1.25 };
+// 23/12 (Tyson): any speed from 0.5x to 2x in steps of 0.05, no longer four fixed ones. The four keep their names on the
+// scale (DeckSheet.tsx). The long reverb of "slowed + reverb" is still in buildChain; nothing turns it on for now
+export const SPEED_MIN = 0.5;
+export const SPEED_MAX = 2;
+export const SPEED_STEP = 0.05;
+export const SPEED_NAMES = [[0.85, 'slowed'], [1, 'normal'], [1.15, 'spedUp'], [1.25, 'nightcore']] as const;
+export const roundSpeed = (v: number) => Math.round(Math.max(SPEED_MIN, Math.min(SPEED_MAX, v)) * 100) / 100;
 
 type Api = typeof import('react-native-audio-api');
 type Ctx = InstanceType<Api['AudioContext']>;
@@ -57,21 +61,24 @@ AsyncStorage.getItem(MODE_KEY)
   .catch(() => {});
 
 // ---------- Tốc độ (Slowed / Sped up), áp cho mọi bài tới khi tắt ----------
-const SPEED_KEY = 'zyx:fxSpeed';
-let speed: FxSpeed = 'normal';
+const SPEED_KEY = 'zyx:fxRate';
+const OLD_SPEED_KEY = 'zyx:fxSpeed'; // until 23/12: the name of one of the four
+let speed = 1;
 // Concert hall (mode 'hall') is heard alone: while it is on, speed plays at 1× and the equalizer is flat. Both keep
 // their picks and come back when it is turned off (Tyson 20/12)
 // 23/12: Underwater (mode 'water') is heard alone too
 const alone = (m: FxMode) => m === 'hall' || m === 'water';
-const rate = () => (alone(mode) ? 1 : SPEED_RATE[speed]);
-const reverbOn = () => !alone(mode) && speed === 'slowedReverb';
+const rate = () => (alone(mode) ? 1 : speed);
+const reverb = false;
+const reverbOn = () => reverb && !alone(mode);
 // Bộ hiệu ứng chạy khi có chế độ âm thanh HOẶC đang đổi tốc độ
 // (20/12) ... or the equalizer changes the sound (eqLive, further down)
-export const engineOn = () => mode !== 'off' || speed !== 'normal' || eqLive;
-AsyncStorage.getItem(SPEED_KEY)
-  .then((v) => {
-    if (v && v !== 'normal' && (FX_SPEEDS as string[]).includes(v) && fxSupported()) {
-      speed = v as FxSpeed;
+export const engineOn = () => mode !== 'off' || speed !== 1 || eqLive;
+AsyncStorage.multiGet([SPEED_KEY, OLD_SPEED_KEY])
+  .then(([[, now], [, old]]) => {
+    const v = now != null ? roundSpeed(Number(now)) : old === 'slowedReverb' ? 0.85 : (SPEED_NAMES.find(([, n]) => n === old)?.[0] ?? 1);
+    if (v !== 1 && Number.isFinite(v) && fxSupported()) {
+      speed = v;
       uiSpeed = speed;
       liveRate = rate();
       audio().setRate(rate());
@@ -84,7 +91,7 @@ AsyncStorage.getItem(SPEED_KEY)
 // (reverb impulses computed on the JS thread, a few hundred ms each) and started a morph on top of the one still running.
 // Now the sheet shows the pick at once (uiMode / uiSpeed), and the engine follows only once the taps settle (latest wins)
 let uiMode: FxMode = 'off';
-let uiSpeed: FxSpeed = 'normal';
+let uiSpeed = 1;
 // 08/12 (Tyson: "spam the 4 speeds, then with 8D on"): wait a little longer for the taps to stop, and never start a
 // change while a speed glide is still running; wait for it (at most ~1 s) and then apply only the latest pick
 const SETTLE_MS = 300;
@@ -109,14 +116,15 @@ function scheduleCommit() {
 export function getFxSpeed() {
   return uiSpeed;
 }
-export function setFxSpeed(s: FxSpeed) {
-  if (s !== 'normal' && !fxSupported()) {
+export function setFxSpeed(to: number) {
+  const s = roundSpeed(to);
+  if (s !== 1 && !fxSupported()) {
     showToast('fx.needBuild');
     return;
   }
   if (s === uiSpeed) return;
   uiSpeed = s;
-  AsyncStorage.setItem(SPEED_KEY, s).catch(() => {});
+  AsyncStorage.setItem(SPEED_KEY, String(s)).catch(() => {});
   modeListeners.forEach((l) => l());
   scheduleCommit();
 }
@@ -132,11 +140,11 @@ function cancelDip() {
   // stay silent while everything says they are on
   if (wantMix === 1 && mix < 0.5) wantMix = 0;
 }
-function engineSetSpeed(s: FxSpeed) {
+function engineSetSpeed(s: number) {
   if (s === speed) return;
   const wasLive = heard();
   speed = s;
-  flog(`đổi tốc độ → ${s} (${rate()}x)`);
+  flog(`speed set to ${s}x${rate() === s ? '' : ` (plays at ${rate()}x in this mode)`} · src/player/fxEngine.ts (engineSetSpeed)`);
   if (!wasLive) {
     stopGlide();
     cancelDip();
@@ -224,6 +232,7 @@ function glideTo(target: number, done?: () => void) {
   const MS = 800;
   const STEP = 32;
   const steps = Math.max(1, Math.round(MS / STEP));
+  const mid = Math.ceil(steps / 2);
   let k = 0;
   gliding = true;
   glideTimer = setInterval(() => {
@@ -244,14 +253,16 @@ function glideTo(target: number, done?: () => void) {
       crossfadeSource().finally(() => done?.());
       return;
     }
+    if (k === mid) {
+      // The main player takes the new speed half way: the glide is even on both sides of its middle, so the two end up at
+      // the same place in the song. Taking it at the end left them up to 0.4 s apart (1x to 2x), and catching up is a cut
+      last = { ...last, time: last.playing ? last.time + ((Date.now() - last.at) / 1000) * from : last.time, at: Date.now() };
+      audio().setRate(target);
+    }
     if (k >= steps) {
       stopGlide();
-      // The main player ran at the old speed until now: count that stretch at the old speed, or the next look sees a
-      // drift that is not there and seeks (a small cut right after a speed change)
-      last = { ...last, time: last.playing ? last.time + ((Date.now() - last.at) / 1000) * from : last.time, at: Date.now() };
       liveRate = target;
       src.rate = target;
-      audio().setRate(target);
       flog(`trượt tốc độ xong → ${target}x`);
       done?.();
     }
@@ -294,7 +305,7 @@ async function crossfadeSource() {
     reopen();
   }
 }
-export function useFxSpeed(): FxSpeed {
+export function useFxSpeed(): number {
   return useSyncExternalStore(
     (l) => {
       modeListeners.add(l);
@@ -1382,7 +1393,7 @@ let holdId: string | null = null;
 let holdTill = 0; // 0 = the song has not started to play yet
 let holdTimer: ReturnType<typeof setInterval> | null = null;
 function hold(id: string | null) {
-  if (!id || wantMix !== 1 || (mode === 'off' && speed === 'normal')) return;
+  if (!id || wantMix !== 1 || (mode === 'off' && speed === 1)) return;
   holdId = id;
   holdTill = 0;
   if (holdTimer) clearInterval(holdTimer);

@@ -204,13 +204,6 @@ export function TapePage({ look, w }: { look: DeckLook; w: number }) {
     </View>
   );
 }
-export function TapeTime({ look }: { look: DeckLook }) {
-  const { duration } = usePlayerPick('duration');
-  const at = useProgress();
-  if (!(duration > 0)) return null;
-  return <Text style={{ color: look.soft, fontSize: 14, fontWeight: look.bold, fontVariant: ['tabular-nums'] }}>{`${clock(at)} / ${clock(duration)}`}</Text>;
-}
-
 // ---- crossfade
 const APath = Animated.createAnimatedComponent(Path);
 const FADE_H = 78;

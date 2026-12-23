@@ -215,7 +215,7 @@ export function FrameNowPlaying({
   const pickFx = useSoundSheet();
   const fxMode = useFxMode();
   const fxSpeed = useFxSpeed();
-  const fxOn = fxMode !== 'off' || fxSpeed !== 'normal';
+  const fxOn = fxMode !== 'off' || fxSpeed !== 1;
   const { track, isPlaying, duration, loading, togglePlay, next, prev, seekTo, shuffle, repeat, toggleShuffle, cycleRepeat, liked, toggleLike, queue, index, jumpTo } = usePlayerPick(
     'track', 'isPlaying', 'duration', 'loading', 'togglePlay', 'next', 'prev', 'seekTo', 'shuffle', 'repeat', 'toggleShuffle', 'cycleRepeat', 'liked', 'toggleLike', 'queue', 'index', 'jumpTo'
   );

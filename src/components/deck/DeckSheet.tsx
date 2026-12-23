@@ -5,12 +5,11 @@
 //   - Concert hall and Underwater are heard alone: 8D, the other one, EQ and Speed are locked while one is on, and come
 //     back as they were when it is turned off.
 //   - Crossfade and Sleep show and hide their page and always say where they stand. Their scale takes the place of the
-//     speed ruler, so there is one ruler at a time. With such a page up, pressing a key that is already on only goes
+//     speed scale (0.5x to 2x), so there is one scale at a time. With such a page up, pressing a key that is already on only goes
 //     back to its page; the next press turns it off.
 // Motion runs on the UI thread and only while its page is up; closing the sheet unmounts everything.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
@@ -24,19 +23,19 @@ import { liveSleepTimer, sleepLeftMinutes } from '../sleepTimerSheet';
 import { useT } from '../../i18n';
 import { useTheme } from '../../theme/ThemeProvider';
 import { EASE_OUT as EASE } from '../../theme/motion';
-import { WATER_DEFAULT, resetHall, setDepth, setEqKind, setEqOn, setFxMode, setFxSpeed, useDepth, useEq, useFxMode, useFxSpeed, type EqKind, type FxSpeed } from '../../player/fxEngine';
+import { WATER_DEFAULT, resetHall, setDepth, setEqKind, setEqOn, setFxMode, setFxSpeed, useDepth, useEq, useFxMode, useFxSpeed, SPEED_MAX, SPEED_MIN, SPEED_NAMES, SPEED_STEP, type EqKind } from '../../player/fxEngine';
 import { cancelSleepTimer, sleepMinutes, useSleepTimer } from '../../player/sleepTimer';
 import { FADE_MAX, FADE_STEP, setCrossfade, useCrossfade } from '../../player/crossfade';
 import { OutputChip } from './OutputChip';
 import { Scale, type ScaleSpec } from './Scale';
 import { Sea } from './Sea';
-import { EightPage, EqPage, FadePage, FOOT_H, HallPage, PAGE_H, SleepValue, SleepOff, SleepPage, TapePage, TapeTime, Word } from './pages';
+import { EightPage, EqPage, FadePage, FOOT_H, HallPage, PAGE_H, SleepValue, SleepOff, SleepPage, TapePage, Word } from './pages';
 import { deckLook, type DeckLook } from './look';
 
-const STOPS: FxSpeed[] = ['slowed', 'normal', 'spedUp', 'nightcore'];
 const TOP_H = 44;
 const SCREEN_H = TOP_H + PAGE_H + FOOT_H;
 const FADE: Omit<ScaleSpec, 'zero'> = { max: FADE_MAX, step: FADE_STEP, unit: 48, tick: 0.25, mid: 0.5, big: 1, glide: 0.05 };
+const SPEED: Omit<ScaleSpec, 'zero' | 'marks'> = { min: SPEED_MIN, max: SPEED_MAX, step: SPEED_STEP, unit: 700, tick: 0.01, mid: 0.05, big: 0.25, glide: 0.06, say: (v) => `${v}x` };
 const SLEEP: Omit<ScaleSpec, 'zero'> = { max: 600, step: 1, unit: 8, tick: 1, mid: 5, big: 15, glide: 0.25 };
 let eightBefore = false; // 8D was on when Hall / Underwater took over: it comes back after
 
@@ -64,6 +63,8 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
   }, [counting]);
   const fadePos = useSharedValue(fade);
   const sleepPos = useSharedValue(sleepMin);
+  const speedPos = useSharedValue(speed);
+  const speedSpec = useMemo<ScaleSpec>(() => ({ ...SPEED, zero: '', marks: [...[0.5, 0.75, 1.5, 1.75, 2].map((at) => ({ at, text: `${at}x` })), ...SPEED_NAMES.map(([at, n]) => ({ at, text: t(`fx.speed.${n}`) }))] }), [t]);
   const look = useMemo(() => deckLook(theme.colors, theme.style), [theme]);
 
   // ---- open, drag down, close
@@ -142,7 +143,7 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
       {wet && <Sea look={look} w={w} h={SCREEN_H} label={t('deck.water')} />}
       <View pointerEvents="box-none" style={styles.top}>
         <Text numberOfLines={1} accessibilityLiveRegion="polite" style={{ color: look.on, fontSize: 15, fontWeight: look.bold, flexShrink: 1 }}>{title}</Text>
-        {page === 'tape' && <TapeTime look={look} />}
+        {(page === 'tape' || page === '8d') && <Text style={{ color: look.soft, fontSize: 14, fontWeight: look.bold, fontVariant: ['tabular-nums'] }}>{`${live ?? speed}x`}</Text>}
         {page === 'sleep' && sleep.kind !== 'off' && <SleepOff look={look} />}
         {page === 'eq' && (
           <View style={{ flexDirection: 'row', gap: 18 }}>
@@ -158,7 +159,7 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
       {page === 'hall' && <HallPage look={look} w={w} />}
       {page === '8d' && <EightPage look={look} w={w} />}
       {page === 'sleep' && <SleepPage look={look} sleep={sleep} live={live} />}
-      {page === 'fade' && <FadePage look={look} w={w} sec={live ?? fade} pos={fadePos} waits={mode !== 'off' || eq.on || speed !== 'normal'} />}
+      {page === 'fade' && <FadePage look={look} w={w} sec={live ?? fade} pos={fadePos} waits={mode !== 'off' || eq.on || speed !== 1} />}
       {(wet || page === 'hall') && (
         <View pointerEvents="box-none" style={styles.bottom}>
           <Text style={{ color: wet ? wetInk : look.soft, fontSize: 12, flexShrink: 1 }}>{t('deck.alone')}</Text>
@@ -175,7 +176,7 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
       // stops at the end of the song: the minutes are not in use, pulling the scale brings them back
       <Scale key="sleep" look={look} w={rulerW} spec={{ ...SLEEP, zero: t('am.off') }} value={sleepMin} pos={sleepPos} faded={sleep.kind === 'endOfTrack' && live == null} label={t('sleep.title')} text={sleepMin ? t('sleep.chipMin', { n: sleepMin }) : t('am.off')} onLive={setLive} onPick={(n) => (n ? sleepMinutes(n) : cancelSleepTimer())} />
     ) : (
-      <Ruler look={look} w={rulerW} speed={speed} locked={alone} />
+      <Scale key="speed" look={look} w={rulerW} spec={speedSpec} value={speed} pos={speedPos} locked={alone} label={t('am.speed')} text={`${speed}x`} onLive={setLive} onPick={setFxSpeed} />
     );
   const tray = (
     <View>
@@ -256,69 +257,6 @@ function Depth({ look }: { look: DeckLook }) {
   const t = useT();
   const depth = useDepth();
   return <Text style={{ color: look.on, fontSize: 14, fontWeight: look.bold, fontVariant: ['tabular-nums'] }}>{t('deck.deep', { n: Math.round(depth * 100) })}</Text>;
-}
-
-// The speed ruler: tap a name, or drag the needle; the speed changes when the finger lets go
-function Ruler({ look, w, speed, locked }: { look: DeckLook; w: number; speed: FxSpeed; locked: boolean }) {
-  const t = useT();
-  const reduced = useReducedMotion();
-  const index = Math.max(0, STOPS.indexOf(speed));
-  const col = w / STOPS.length;
-  const x = useSharedValue((index + 0.5) * col);
-  const near = useSharedValue(index);
-  useEffect(() => {
-    near.value = index;
-    x.value = withTiming((index + 0.5) * col, { duration: reduced ? 0 : 240, easing: EASE });
-  }, [index, col]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pick = (i: number) => {
-    if (STOPS[i] !== speed) setFxSpeed(STOPS[i]);
-  };
-  const pan = usePanGesture({
-    enabled: !locked,
-    activeOffsetX: [-6, 6],
-    failOffsetY: [-14, 14],
-    onUpdate: (e) => {
-      'worklet';
-      x.value = Math.max(col / 2, Math.min(w - col / 2, e.x));
-      const i = Math.round(x.value / col - 0.5);
-      if (i !== near.value) scheduleOnRN(hapticTick);
-      near.value = i;
-    },
-    onDeactivate: () => {
-      'worklet';
-      x.value = withTiming((near.value + 0.5) * col, { duration: 180, easing: EASE });
-      scheduleOnRN(pick, near.value);
-    },
-  });
-  const needle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value - 1.5 }] }));
-  const [small, big] = useMemo(() => {
-    let a = '';
-    let b = '';
-    for (let i = 1; i < 40; i++) {
-      const at = ((w * i) / 40).toFixed(1);
-      if ((i - 5) % 10) a += `M${at} 0V8`;
-      else b += `M${at} 0V16`;
-    }
-    return [a, b];
-  }, [w]);
-  return (
-    <GestureDetector gesture={pan}>
-      <View collapsable={false} style={{ paddingTop: 10, opacity: locked ? 0.38 : 1 }} accessibilityLabel={t('am.speed')}>
-        <Svg width={w} height={16}>
-          <Path d={small} stroke={look.tick} strokeWidth={1.5} />
-          <Path d={big} stroke={look.tickBig} strokeWidth={1.5} />
-        </Svg>
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: 3, height: 30, borderRadius: 2, backgroundColor: look.needle }, needle]} />
-        <View style={{ flexDirection: 'row' }}>
-          {STOPS.map((s, i) => (
-            <Tap key={s} kind="row" radius={10} haptic="select" disabled={locked} onPress={() => pick(i)} accessibilityLabel={t(`fx.speed.${s}` as 'fx.speed.normal')} accessibilityState={{ selected: i === index, disabled: locked }} style={{ width: col, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-              <Text numberOfLines={1} style={{ color: i === index ? look.on : look.soft, fontSize: 13, fontWeight: look.bold }}>{t(`fx.speed.${s}` as 'fx.speed.normal')}</Text>
-            </Tap>
-          ))}
-        </View>
-      </View>
-    </GestureDetector>
-  );
 }
 
 type LabelStyle = React.ComponentProps<typeof Text>['style'];

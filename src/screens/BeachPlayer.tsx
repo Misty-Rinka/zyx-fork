@@ -150,7 +150,7 @@ export function BeachNowPlaying({
   const pickFx = useSoundSheet();
   const fxMode = useFxMode();
   const fxSpeed = useFxSpeed();
-  const fxOn = fxMode !== 'off' || fxSpeed !== 'normal';
+  const fxOn = fxMode !== 'off' || fxSpeed !== 1;
   const tint = useCoverTint();
   const hand = useFontsReady();
   const { track, isPlaying, duration, loading, togglePlay, next, prev, shuffle, repeat, toggleShuffle, cycleRepeat, liked, toggleLike } = usePlayerPick(

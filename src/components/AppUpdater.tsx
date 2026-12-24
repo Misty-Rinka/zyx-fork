@@ -24,7 +24,13 @@ export function AppUpdater() {
   useEffect(() => {
     if (Platform.OS === 'web' || __DEV__) return;
     // Nạp lúc chạy để môi trường không có expo-updates (web) không lỗi
-    const Updates = require('expo-updates') as typeof import('expo-updates');
+    let Updates: typeof import('expo-updates');
+    try {
+      Updates = require('expo-updates') as typeof import('expo-updates');
+    } catch {
+      return;
+    }
+    // Fork builds disable Expo OTA (`updates.enabled: false`); stay on the embedded bundle.
     if (!Updates.isEnabled) return;
 
     // ZYX Lab (Tyson's test app, runtime "lab-…"): check every time the app comes back, and run a new update at once

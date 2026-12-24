@@ -887,7 +887,7 @@ function Root() {
 
 // Vùng nội dung (tab + các trang mở chồng). Màn hình ngang: chừa tai thỏ bên trái và chỗ của dock dọc bên phải,
 
-// zyx:// links (shared playlists, 05/12): open the page they point to, when the app starts from a link and while it runs
+// zyxfork:// links (shared playlists, 05/12): open the page they point to, when the app starts from a link and while it runs
 function DeepLinks() {
   const { push } = useNav();
   const pushRef = React.useRef(push);

@@ -7,14 +7,14 @@ const RUNTIME = 'lab-1';
 const SUPABASE = 'https://ykekybcmliysyvqfyytx.supabase.co';
 const j = JSON.parse(fs.readFileSync('app.json', 'utf8'));
 const e = j.expo;
-e.name = 'ZYX Lab';
+e.name = 'Zyx Fork Lab';
 e.runtimeVersion = RUNTIME;
-e.scheme = 'zyx-lab';
+e.scheme = 'zyxfork-lab';
 e.icon = './assets/beta/icon.png';
 // iOS takes its three looks from ios.icon, so the test app's badge has to be set there too
 e.ios.icon = { light: './assets/beta/icon.png', dark: './assets/beta/icon-dark.png', tinted: './assets/app-icons/zxal-tinted.png' };
-e.ios.bundleIdentifier = 'com.henrywizzrd.zyx.lab';
-e.android.package = 'com.henrywizzrd.zyx.lab';
+e.ios.bundleIdentifier = 'com.mistyrinka.zyxfork.lab';
+e.android.package = 'com.mistyrinka.zyxfork.lab';
 e.android.adaptiveIcon.foregroundImage = './assets/beta/android-icon-foreground.png';
 e.updates = {
   url: `${SUPABASE}/functions/v1/lab-updates`,
@@ -23,4 +23,4 @@ e.updates = {
   fallbackToCacheTimeout: 0,
 };
 fs.writeFileSync('app.json', JSON.stringify(j, null, 2) + '\n');
-console.log(`ZYX Lab · runtime ${RUNTIME} · ${e.ios.bundleIdentifier} · updates from ${e.updates.url}`);
+console.log(`Zyx Fork Lab · runtime ${RUNTIME} · ${e.ios.bundleIdentifier} · updates from ${e.updates.url}`);

@@ -157,13 +157,45 @@ export function sampleReposts(): Post[] {
 }
 
 // "5 phút", "3 giờ", "2 ngày", rồi tới ngày/tháng
-export function timeAgo(at: number, lang: 'vi' | 'en'): string {
+export function timeAgo(at: number, lang: string): string {
   const s = Math.max(0, (Date.now() - at) / 1000);
-  const vi = lang === 'vi';
-  if (s < 60) return vi ? 'Vừa xong' : 'now';
-  if (s < 3600) return `${Math.floor(s / 60)}${vi ? ' phút' : 'm'}`;
-  if (s < 86400) return `${Math.floor(s / 3600)}${vi ? ' giờ' : 'h'}`;
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)}${vi ? ' ngày' : 'd'}`;
+  const n = (unit: number) => Math.floor(s / unit);
+  if (lang === 'vi') {
+    if (s < 60) return 'Vừa xong';
+    if (s < 3600) return `${n(60)} phút`;
+    if (s < 86400) return `${n(3600)} giờ`;
+    if (s < 7 * 86400) return `${n(86400)} ngày`;
+  } else if (lang === 'zh-Hans') {
+    if (s < 60) return '刚刚';
+    if (s < 3600) return `${n(60)}分钟`;
+    if (s < 86400) return `${n(3600)}小时`;
+    if (s < 7 * 86400) return `${n(86400)}天`;
+  } else if (lang === 'zh-Hant') {
+    if (s < 60) return '剛剛';
+    if (s < 3600) return `${n(60)}分鐘`;
+    if (s < 86400) return `${n(3600)}小時`;
+    if (s < 7 * 86400) return `${n(86400)}天`;
+  } else if (lang === 'ja') {
+    if (s < 60) return 'たった今';
+    if (s < 3600) return `${n(60)}分`;
+    if (s < 86400) return `${n(3600)}時間`;
+    if (s < 7 * 86400) return `${n(86400)}日`;
+  } else if (lang === 'ko') {
+    if (s < 60) return '방금';
+    if (s < 3600) return `${n(60)}분`;
+    if (s < 86400) return `${n(3600)}시간`;
+    if (s < 7 * 86400) return `${n(86400)}일`;
+  } else if (lang === 'th') {
+    if (s < 60) return 'เมื่อกี้';
+    if (s < 3600) return `${n(60)} นาที`;
+    if (s < 86400) return `${n(3600)} ชม.`;
+    if (s < 7 * 86400) return `${n(86400)} วัน`;
+  } else {
+    if (s < 60) return 'now';
+    if (s < 3600) return `${n(60)}m`;
+    if (s < 86400) return `${n(3600)}h`;
+    if (s < 7 * 86400) return `${n(86400)}d`;
+  }
   const d = new Date(at);
   return `${d.getDate()}/${d.getMonth() + 1}`;
 }

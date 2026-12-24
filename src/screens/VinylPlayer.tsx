@@ -13,7 +13,7 @@
 // XOAY NGANG: đĩa lớn bên trái (thanh thời gian cong dọc rìa phải của đĩa), nửa phải là tên bài + lời + nút (LandPanel);
 // xoay máy thì đĩa trượt vào từ trái, nửa phải trượt vào từ phải
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Image as RNImage, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Image as RNImage, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { PlayerDots } from '../components/MoreDots';
 import { Text } from '../components/T';
 import Animated, {
@@ -1152,6 +1152,6 @@ const styles = StyleSheet.create({
   pillCell: { width: 52, height: PILL, alignItems: 'center', justifyContent: 'center' },
   pillSep: { width: StyleSheet.hairlineWidth * 2, height: 20, backgroundColor: 'rgba(255,255,255,0.28)' },
   label: { position: 'absolute', left: 0, top: 0, width: 0, height: 0 },
-  labelText: { position: 'absolute', bottom: -3, width: 120, color: TEXT2, fontSize: 12, fontWeight: '600', fontFamily: Platform.select({ ios: 'Helvetica Neue', default: undefined }) },
+  labelText: { position: 'absolute', bottom: -3, width: 120, color: TEXT2, fontSize: 12, fontWeight: '600' },
   btn: { width: 62, height: 56, borderRadius: 16, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
 });

@@ -27,7 +27,7 @@ import { FrostFill } from '../components/kit/FrostFill';
 import { GlassFill, glassShadow, solidShadow } from '../components/Glass';
 import { useRenderProbe } from '../components/JankMonitor';
 import { useDisplayFont } from '../theme/fonts';
-import { Chevron, Group, GROUP_COLORS, PageHeader, Row, Seg, Toggle } from '../components/SettingsUI';
+import { Chevron, Group, GROUP_COLORS, PageHeader, Row, Toggle } from '../components/SettingsUI';
 import { POP_THEME_NAMES } from '../theme/pop';
 import { useIsAdmin } from './AdminScreen';
 import { deviceInfo } from '../data/logShare';
@@ -109,7 +109,7 @@ function useVersionText(): string {
 export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const entered = useEntered(); // always true for the tab
   const df = useDisplayFont();
-  const { theme, landscape, resetTheme, setLanguage, setPlayerLook } = useTheme();
+  const { theme, landscape, resetTheme, setPlayerLook } = useTheme();
   const t = useT();
   const { push } = useNav();
   // the list offset, for the refracting glass of the rows (glass/scrollContext.tsx)
@@ -213,7 +213,8 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
           first
           left={<IconTile name="language" />}
           title={t('settings.language')}
-          right={<Seg options={LANGUAGES.map((l) => l.id)} value={theme.language} onSelect={setLanguage} labels={Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]))} />}
+          right={<Chevron value={LANGUAGES.find((l) => l.id === theme.language)?.native} />}
+          onPress={() => push({ type: 'language' })}
         />
       </Group>
     </View>

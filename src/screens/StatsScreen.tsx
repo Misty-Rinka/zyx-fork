@@ -8,7 +8,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
 import { useNav } from '../nav/Nav';
 import { useAnimatedBack, useEntered } from '../nav/SwipeBack';
-import { useT } from '../i18n';
+import { localeTag, useT, type Language } from '../i18n';
 import { FrostFill } from '../components/kit/FrostFill';
 import { GlassFill, glassShadow, squareRadius, SQUIRCLE } from '../components/Glass';
 import { SmartImage } from '../components/Cover';
@@ -30,7 +30,7 @@ function rangeSpec(r: Range) {
   return { since: end - 365 * DAY, buckets: 12, bucketMs: ms };
 }
 
-const fmtNum = (n: number, lang: string) => Math.round(n).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US');
+const fmtNum = (n: number, lang: string) => Math.round(n).toLocaleString(localeTag(lang as Language));
 
 export function StatsScreen() {
   const CIRCLE_R = squareRadius(38); // computed while rendering so Theme Studio → Button shape applies
@@ -45,7 +45,7 @@ export function StatsScreen() {
   const { playTrack } = usePlayerPick('playTrack');
   const [range, setRange] = useState<Range>('week');
   const lang = theme.language;
-  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const locale = localeTag(lang);
 
   const spec = useMemo(() => rangeSpec(range), [range]);
   const stats: ListenStats | null = useMemo(() => (entered ? getListenStats(spec.since, spec.buckets, spec.bucketMs) : null), [entered, spec]);

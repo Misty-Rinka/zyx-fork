@@ -17,7 +17,7 @@ import { Text } from '../components/T';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
-import { useT } from '../i18n';
+import { localeTag, useT } from '../i18n';
 import { SectionKind, SectionPage, useNav } from '../nav/Nav';
 import { useAnimatedBack } from '../nav/SwipeBack';
 import { useContentInsets } from '../components/FloatingDock';
@@ -319,7 +319,7 @@ function RegionButton() {
         kind="button"
         radius={21}
         shadow="fill"
-        accessibilityLabel={regionLabel(t, region)}
+        accessibilityLabel={regionLabel(t, region, localeTag(theme.language))}
         onPress={() =>
           open
             ? setOpen(false)

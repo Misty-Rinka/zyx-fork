@@ -111,6 +111,7 @@ const MyCollectionScreen = lazyScreen(() => (require('./src/screens/MyCollection
 const BordersScreen = lazyScreen(() => (require('./src/screens/BordersScreen') as typeof import('./src/screens/BordersScreen')).BordersScreen);
 const EditProfileScreen = lazyScreen(() => (require('./src/screens/EditProfileScreen') as typeof import('./src/screens/EditProfileScreen')).EditProfileScreen);
 const DockSettingsScreen = lazyScreen(() => (require('./src/screens/DockSettingsScreen') as typeof import('./src/screens/DockSettingsScreen')).DockSettingsScreen);
+const LanguageScreen = lazyScreen(() => (require('./src/screens/LanguageScreen') as typeof import('./src/screens/LanguageScreen')).LanguageScreen);
 const RoomScreen = lazyScreen(() => (require('./src/screens/RoomScreen') as typeof import('./src/screens/RoomScreen')).RoomScreen);
 
 loadFonts();
@@ -483,6 +484,8 @@ const PageBody = React.memo(function PageBody({ pg }: { pg: Page }) {
         <DockSettingsScreen />
       ) : pg.type === 'appIcon' ? (
         <AppIconScreen />
+      ) : pg.type === 'language' ? (
+        <LanguageScreen />
       ) : pg.type === 'support' ? (
         <SupportScreen />
       ) : pg.type === 'notifications' ? (

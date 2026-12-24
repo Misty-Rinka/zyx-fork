@@ -249,7 +249,7 @@ export function AdminDeviceScreen({ id }: { id: string }) {
           </Tap>
         </View>
         <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 12 }} contentContainerStyle={{ paddingBottom: pad.bottom + pad.endPadding }}>
-          <Text selectable style={{ color: text, fontSize: 11, fontFamily: 'Menlo', lineHeight: 15 }}>
+          <Text selectable style={{ color: text, fontSize: 11, lineHeight: 15 }}>
             {open.text}
           </Text>
         </ScrollView>

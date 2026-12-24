@@ -8,7 +8,7 @@ import * as Haptics from './vibrate';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode, POP_ACCENTS } from '../theme/pop';
-import { useT } from '../i18n';
+import { localeTag, useT } from '../i18n';
 import { useSession } from '../data/auth';
 import { popShadowOffset, squareRadius } from './Glass';
 import { EASE, PopButton, PopCard } from './PopKit';
@@ -109,7 +109,7 @@ export const HomeBento = React.memo(function HomeBento({
   const session = useSession();
   const gap = landscape ? 10 : 12;
   const rowH = landscape ? 48 : 56;
-  const date = new Date().toLocaleDateString(theme.language === 'vi' ? 'vi-VN' : 'en-US', { weekday: 'long', day: 'numeric', month: 'short' });
+  const date = new Date().toLocaleDateString(localeTag(theme.language), { weekday: 'long', day: 'numeric', month: 'short' });
   const name = session && session.mode === 'account' ? session.username : '';
   const second = name ? `${name} · ${date}` : date;
   const lift = !popMode.on && theme.colors.glassTint === 'dark'; // dark glass themes only: a light theme would get a muddy halo

@@ -12,7 +12,7 @@
 //
 // Timing: lrclib gives one time per line, not per word. A line's time is shared out between its words by their length.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -26,7 +26,6 @@ const OM = 6.5; // spring stiffness of the camera (rad/s); lower = softer and la
 const LAG = 2 / OM; // how far behind a critically damped spring trails a moving target
 const PERSP = 620;
 const NEAR = 95; // the camera stands this much closer than the CSS mock's origin
-const FONT = Platform.select({ ios: 'Georgia', default: 'serif' });
 const RAD = Math.PI / 180;
 
 type Word = { text: string; s: number; m: number[] }; // m: the word's own placement (4x4)
@@ -249,7 +248,7 @@ function Letter({ c, at, dur, time, size }: { c: string; at: number; dur: number
     return { opacity: q, transform: [{ translateY: (1 - q) * 9 }] };
   });
   return (
-    <Animated.Text allowFontScaling={false} style={[{ fontFamily: FONT, fontStyle: 'italic', fontSize: size, lineHeight: size * 1.5, color: '#F6F0FF', textShadowColor: 'rgba(181,140,255,0.95)', textShadowRadius: 16, textShadowOffset: { width: 0, height: 0 } }, a]}>
+    <Animated.Text allowFontScaling={false} style={[{ fontStyle: 'italic', fontSize: size, lineHeight: size * 1.5, color: '#F6F0FF', textShadowColor: 'rgba(181,140,255,0.95)', textShadowRadius: 16, textShadowOffset: { width: 0, height: 0 } }, a]}>
       {c}
     </Animated.Text>
   );

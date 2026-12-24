@@ -13,7 +13,6 @@ import { ToonFill } from './kit/ToonTile';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Modal } from './kit/Modal';
-import { hapticTick } from './haptics';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from './kit/Blur';
@@ -26,7 +25,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { SPRING_SETTLE } from '../theme/motion';
 import { skinMode } from '../theme/skin';
 import { popMode } from '../theme/pop';
-import { useT } from '../i18n';
+import { LANGUAGES, useT } from '../i18n';
 import { useNav } from '../nav/Nav';
 import { useProfile } from '../data/profile';
 import { useUnreadCount } from '../data/notifications';
@@ -37,7 +36,6 @@ import { GlassNow, hasAppleGlass } from './Glass';
 import { RingAvatar } from './StreakAvatar';
 import { CountryPicker } from './CountryPicker';
 import { useCountry } from '../data/country';
-import { LANGUAGES } from '../i18n';
 import { useStreak } from '../data/streak';
 import { useFrame } from '../data/frames';
 import { CAPACITY, useCollection } from '../data/collection';
@@ -120,7 +118,7 @@ export function DrawerPush({ children }: { children: React.ReactNode }) {
 }
 
 export function AccountDrawer() {
-  const { theme, setLanguage } = useTheme();
+  const { theme } = useTheme();
   const country = useCountry();
   const [countryOpen, setCountryOpen] = useState(false);
   const t = useT();
@@ -381,21 +379,7 @@ export function AccountDrawer() {
   const listEl = (
     <Animated.View entering={fade()} style={{ paddingHorizontal: 4 }}>
       {row('country', t('country.short'), country || '—', () => setCountryOpen(true))}
-{/* 23/12: no popup for two words, they stand in the row */}
-      <View accessibilityRole="radiogroup" style={styles.row}>
-        <Text numberOfLines={1} style={{ color: text, fontSize: 15, fontWeight: '500' }}>{t('settings.language')}</Text>
-        <View style={{ flexDirection: 'row', gap: 18 }}>
-          {LANGUAGES.map((l) => {
-            const on = theme.language === l.id;
-            return (
-              <Pressable key={l.id} onPress={() => !on && (hapticTick(), setLanguage(l.id))} hitSlop={{ top: 12, bottom: 12, left: 9, right: 9 }} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={l.label}>
-                <Text style={{ color: on ? text : soft, fontSize: 15, fontWeight: on ? '600' : '400' }}>{l.label}</Text>
-                <View style={{ height: 2, borderRadius: 1, marginTop: 3, marginBottom: -5, backgroundColor: !on ? 'transparent' : dot || pop ? text : C.accent }} />
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+      {row('language', t('settings.language'), LANGUAGES.find((l) => l.id === theme.language)?.native ?? theme.language, go(() => push({ type: 'language' })))}
       {row('settings', t('tab.settings'), null, go(() => push({ type: 'settings' })))}
     </Animated.View>
   );

@@ -5,7 +5,6 @@ import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/T';
 import Animated, { FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { hapticTick } from '../../components/haptics';
-import { CONDENSED_FONT } from '../../theme/fonts';
 import { BackButton, Dots, EASE_IN_OUT, EASE_OUT, Headline, OB, PopButton } from './kit';
 import { Tap } from '../../components/Tap';
 
@@ -185,7 +184,7 @@ export function InsideStep({ onBack, onNext, scale }: { onBack: () => void; onNe
 const styles = StyleSheet.create({
   band: { borderWidth: 2.5, borderColor: OB.ink, borderRadius: 22, paddingHorizontal: 16, paddingTop: 12, overflow: 'hidden' },
   bandHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  bandTitle: { fontFamily: CONDENSED_FONT, fontWeight: 'normal', fontSize: 34, lineHeight: 36, color: OB.ink, textTransform: 'uppercase', includeFontPadding: false },
+  bandTitle: { fontWeight: '800', fontSize: 34, lineHeight: 36, color: OB.ink, textTransform: 'uppercase', includeFontPadding: false },
   bandSub: { fontSize: 12, fontWeight: '800', color: OB.ink, opacity: 0.7 },
   line: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, borderWidth: 2, borderColor: 'transparent' },
   lineOn: { backgroundColor: OB.acc, borderColor: OB.ink, transform: [{ rotate: '-1deg' }] },

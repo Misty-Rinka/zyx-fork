@@ -56,7 +56,7 @@ export function startNotificationWatch() {
   setInterval(() => AppState.currentState === 'active' && refreshUnread(), 60000);
 }
 
-export async function fetchNotifications(lang: 'vi' | 'en'): Promise<Noti[]> {
+export async function fetchNotifications(lang: string): Promise<Noti[]> {
   const acc = currentAccount();
   const out: Noti[] = [];
   if (acc) {

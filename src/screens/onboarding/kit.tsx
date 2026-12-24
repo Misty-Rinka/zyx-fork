@@ -7,7 +7,6 @@ import { Pressable, StyleProp, StyleSheet, TextStyle, useColorScheme, View, View
 import { Text } from '../../components/T';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { CONDENSED_FONT, DISPLAY_FONT, fontsLoaded } from '../../theme/fonts';
 
 export const OB = { bg: '#A98BF5', ink: '#111111', acc: '#D4F25A', paper: '#FFFFFF' };
 
@@ -30,9 +29,7 @@ export function useDot(): DotPal {
 }
 // The Dot face, set by hand: these screens show before (or apart from) the app's own style
 export function dotText(size: number, bold = false): TextStyle {
-  if (!fontsLoaded()) return { fontSize: size, fontWeight: bold ? '700' : '400' };
-  const px = size * 1.18;
-  return { fontFamily: bold ? 'ZyxDot-Bold' : 'ZyxDot-Regular', fontWeight: 'normal', fontSize: px, letterSpacing: 0.2 };
+  return { fontSize: size, fontWeight: bold ? '700' : '400' };
 }
 // The big title of each step
 export function DotTitle({ children, size = 44, style }: { children: React.ReactNode; size?: number; style?: StyleProp<TextStyle> }) {
@@ -78,7 +75,7 @@ export { EASE_IN_OUT };
 // Condensed caps headline. lineHeight below the font size, like the poster references
 export function Headline({ children, size, style }: { children: React.ReactNode; size: number; style?: StyleProp<TextStyle> }) {
   return (
-    <Text allowFontScaling={false} style={[{ fontFamily: CONDENSED_FONT, fontWeight: 'normal', fontSize: size, lineHeight: size * 0.94, color: OB.ink, textTransform: 'uppercase', includeFontPadding: false }, style]}>
+    <Text allowFontScaling={false} style={[{ fontWeight: '800', fontSize: size, lineHeight: size * 0.94, color: OB.ink, textTransform: 'uppercase', includeFontPadding: false }, style]}>
       {children}
     </Text>
   );
@@ -158,7 +155,7 @@ export function Vinyl({ size, spin = 0, label = 'ZYX', labelColor = OB.acc, bord
         })}
         <View style={{ position: 'absolute', left: (size - lab) / 2 - border, top: (size - lab) / 2 - border, width: lab, height: lab, borderRadius: lab / 2, backgroundColor: labelColor, borderWidth: 2, borderColor: OB.ink, alignItems: 'center', justifyContent: 'center' }}>
           {!!label && (
-            <Text allowFontScaling={false} style={{ fontFamily: DISPLAY_FONT, fontWeight: 'normal', fontSize: Math.max(8, lab * 0.2), color: OB.ink, includeFontPadding: false }}>
+            <Text allowFontScaling={false} style={{ fontWeight: '800', fontSize: Math.max(8, lab * 0.2), color: OB.ink, includeFontPadding: false }}>
               {label}
             </Text>
           )}

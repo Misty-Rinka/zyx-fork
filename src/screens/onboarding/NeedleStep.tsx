@@ -19,7 +19,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { hapticSnap } from '../../components/haptics';
-import { CONDENSED_FONT } from '../../theme/fonts';
 import { EASE_IN_OUT, EASE_OUT, Hard, Headline, OB, Vinyl } from './kit';
 
 const REC = 124; // record in the sleeve
@@ -200,7 +199,7 @@ const styles = StyleSheet.create({
   pivot: { position: 'absolute', backgroundColor: OB.acc, borderWidth: 3, borderColor: OB.ink, alignItems: 'center', justifyContent: 'center' },
   sleeve: { position: 'absolute', bottom: 0, width: SLEEVE, height: SLEEVE },
   sleeveFace: { flex: 1, borderRadius: 14, backgroundColor: OB.acc, borderWidth: 3, borderColor: OB.ink, justifyContent: 'flex-end', padding: 12 },
-  sleeveText: { fontFamily: CONDENSED_FONT, fontWeight: 'normal', fontSize: 26, lineHeight: 25, color: OB.ink, textTransform: 'uppercase', includeFontPadding: false },
+  sleeveText: { fontWeight: '800', fontSize: 26, lineHeight: 25, color: OB.ink, textTransform: 'uppercase', includeFontPadding: false },
   hint: { position: 'absolute', backgroundColor: OB.ink, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 8 },
   hintText: { color: OB.acc, fontWeight: '900', fontSize: 13 },
 });

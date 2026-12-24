@@ -12,6 +12,7 @@ import { runLoop, useStill } from '../nav/motion';
 import { hapticSnap } from './haptics';
 import { useDbVersion, wrapReady } from '../data/db';
 import { openWrap, wrapYear, FOIL } from '../screens/WrapScreen';
+import { useT } from '../i18n';
 import { skinMode } from '../theme/skin';
 import { SnowLayer } from './kit/ToonSnow';
 
@@ -40,6 +41,7 @@ function Star({ size, delay, style, ink = INK }: { size: number; delay: number; 
 
 // compact: a narrow place (the left column of Home sideways) — the bar keeps its name and drops the second line
 export function WrapPill({ compact }: { compact?: boolean }) {
+  const t = useT();
   const year = wrapYear();
   const v = useDbVersion();
   const [ready, setReady] = useState(false);
@@ -84,7 +86,7 @@ export function WrapPill({ compact }: { compact?: boolean }) {
         <Pressable
           ref={ref}
           accessibilityRole="button"
-          accessibilityLabel={`Wrap ${year}`}
+          accessibilityLabel={t('wrap.pill', { year: year ?? '' })}
           onPressIn={() => (press.value = withTiming(1, { duration: 110 }))}
           onPressOut={() => (press.value = withTiming(0, { duration: 160 }))}
           onPress={open}
@@ -97,8 +99,8 @@ export function WrapPill({ compact }: { compact?: boolean }) {
             <Ionicons name="sparkles" size={24} color="#7A4C00" />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={toon.title}>Wrap {year}</Text>
-            {compact ? null : <Text numberOfLines={1} style={toon.sub}>Your year is ready</Text>}
+            <Text numberOfLines={1} style={toon.title}>{t('wrap.pill', { year: year ?? '' })}</Text>
+            {compact ? null : <Text numberOfLines={1} style={toon.sub}>{t('wrap.ready')}</Text>}
           </View>
           <Ionicons name="chevron-forward" size={20} color="#C9D0EE" />
           <SnowLayer depth={1.5} />
@@ -115,7 +117,7 @@ export function WrapPill({ compact }: { compact?: boolean }) {
       <Pressable
         ref={ref}
         accessibilityRole="button"
-        accessibilityLabel={`Wrap ${year}`}
+        accessibilityLabel={t('wrap.pill', { year: year ?? '' })}
         onPressIn={() => (press.value = withTiming(1, { duration: 110 }))}
         onPressOut={() => (press.value = withTiming(0, { duration: 160 }))}
         onPress={open}
@@ -136,11 +138,11 @@ export function WrapPill({ compact }: { compact?: boolean }) {
           <Star size={9} delay={600} ink={ink} style={{ marginLeft: -5, marginTop: -14 }} />
         </View>
         <Text numberOfLines={1} adjustsFontSizeToFit={compact} minimumFontScale={0.75} style={[styles.title, { color: ink }, compact && { flex: 1, minWidth: 0 }]}>
-          Wrap {year}
+          {t('wrap.pill', { year: year ?? '' })}
         </Text>
         {compact ? null : (
           <Text numberOfLines={1} style={[styles.sub, { color: ink }]}>
-            your year is ready
+            {t('wrap.readyShort')}
           </Text>
         )}
         <Ionicons name="chevron-forward" size={18} color={ink} />

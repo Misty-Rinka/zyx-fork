@@ -12,9 +12,10 @@
 // Opening it from the mini player, a wooden door fills the screen and swings open into the room (Door below).
 // The room is laid out on a 390 × 844 stage scaled to cover the screen. Upright only.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, StatusBar, StyleSheet, View } from 'react-native';
+import { Image, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useDerivedValue, interpolate, useFrameCallback, useReducedMotion, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
-import { Blur, BlurMask, Canvas, Circle, FilterMode, Group, Image as SkImage, MipmapMode, Oval, Path, RadialGradient, Rect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
+import { Blur, BlurMask, Canvas, Circle, FilterMode, Group, Image as SkImage, matchFont, MipmapMode, Oval, Path, RadialGradient, Rect, Skia, Text as SkText, useImage, vec } from '@shopify/react-native-skia';
+import type { SkFont } from '@shopify/react-native-skia';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { hapticSnap, hapticTick } from '../components/haptics';
@@ -68,7 +69,7 @@ const TITLE_W = 250; // the beam between the close button and its mirror image o
 const TITLE_MAX = 26;
 const TITLE_MIN = 17;
 // One line set in `font`: shrunk down to `min` of its size, then cut with "…". null = the font lacks some of its letters
-type SkFontT = NonNullable<ReturnType<typeof useFont>>;
+type SkFontT = SkFont;
 const lacks = (font: SkFontT, s: string) => font.getGlyphIDs(s.replace(/\s/g, '')).some((g) => g === 0);
 function fitLine(font: SkFontT, text: string, max: number, min: number) {
   if (lacks(font, text)) return null;
@@ -257,11 +258,11 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const glowOp = useDerivedValue(() => 0.85 + 0.15 * Math.sin(time.value * 6.1) + 0.06 * Math.sin(time.value * 13.7));
   const coverGlow = useAnimatedStyle(() => ({ opacity: 0.08 + 0.05 * Math.sin(time.value * 6.1) }));
 
-  // ---- fonts: the hand face for the title and the smoke lyrics, Nunito Black for the artist. Neither has Chinese,
-  // Japanese or Korean letters: a text with a letter the face lacks is written by the phone's own font instead
-  const hand26 = useFont(require('../../assets/fonts/ZyxHand.ttf'), TITLE_MAX);
-  const hand18 = useFont(require('../../assets/fonts/ZyxHand.ttf'), 18);
-  const toon12 = useFont(require('../../assets/fonts/ZyxToon-Black.ttf'), 13);
+  // System font for the carved title, artist and smoke lyrics
+  const systemFace = Platform.OS === 'ios' ? 'System' : 'sans-serif';
+  const hand26 = useMemo(() => matchFont({ fontFamily: systemFace, fontSize: TITLE_MAX, fontWeight: '700' }), [systemFace]);
+  const hand18 = useMemo(() => matchFont({ fontFamily: systemFace, fontSize: 18, fontWeight: '600' }), [systemFace]);
+  const toon12 = useMemo(() => matchFont({ fontFamily: systemFace, fontSize: 13, fontWeight: '800' }), [systemFace]);
   const titleFit = useMemo(() => (hand26 ? fitLine(hand26, title, TITLE_W, TITLE_MIN / TITLE_MAX) : null), [hand26, title]);
   const artistFit = useMemo(() => (toon12 ? fitLine(toon12, artist, 250, 0.8) : null), [toon12, artist]);
   const room = useImage(ROOM);

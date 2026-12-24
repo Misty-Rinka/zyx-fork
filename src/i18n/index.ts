@@ -1,18 +1,24 @@
 import { useMemo } from 'react';
 import { useTheme } from '../theme/ThemeProvider';
 import { en, Language, StringKey, vi } from './strings';
+import { zhHans } from './zhHans';
+import { zhHant } from './zhHant';
+import { ja } from './ja';
+import { ko } from './ko';
+import { th } from './th';
 
 export type { Language, StringKey } from './strings';
 export { LANGUAGES } from './strings';
+export { detectLanguage, isChinese, languageFromLocale, localeTag } from './locale';
 
-const TABLES: Record<Language, Record<StringKey, string>> = { vi, en };
+const TABLES: Record<Language, Record<StringKey, string>> = { vi, en, 'zh-Hans': zhHans, 'zh-Hant': zhHant, ja, ko, th };
 
 export type Translate = (key: StringKey, vars?: Record<string, string | number>) => string;
 
 export function makeT(lang: Language): Translate {
-  const table = TABLES[lang] ?? vi;
+  const table = TABLES[lang] ?? en;
   return (key, vars) => {
-    let s = table[key] ?? vi[key] ?? key;
+    let s = table[key] ?? en[key] ?? key;
     if (vars) for (const k of Object.keys(vars)) s = s.split(`{${k}}`).join(String(vars[k]));
     return s;
   };

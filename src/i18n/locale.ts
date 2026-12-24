@@ -43,6 +43,14 @@ function deviceLocales(): string[] {
   const push = (v: string | undefined) => {
     if (v && !out.includes(v)) out.push(v);
   };
+  // iOS: AppleLanguages[0] is the preferred UI language. AppleLocale is the region/format locale,
+  // so a Traditional Chinese phone with a US region would otherwise look like English.
+  try {
+    if (Platform.OS === 'ios') {
+      const settings = NativeModules.SettingsManager?.settings as { AppleLanguages?: string[]; AppleLocale?: string } | undefined;
+      push(settings?.AppleLanguages?.[0]);
+    }
+  } catch {}
   try {
     push(Intl.DateTimeFormat().resolvedOptions().locale);
   } catch {}

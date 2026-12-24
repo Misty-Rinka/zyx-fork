@@ -27,6 +27,12 @@ on:
 
 # Push bình thường thì 2 job bên dưới bị bỏ qua (không tốn gì), chỉ build khi lời nhắn commit có [build]
 
+# One run at a time per branch: a newer push cancels the outdated build on feature branches to
+# save Actions storage. main is never cancelled (a [release] run there publishes a release).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_name != 'main' }}
+
 jobs:
   # Fail before the long Android / iOS builds if the fork version is missing, malformed,
   # mismatched with expo.version, or already published.
@@ -113,6 +119,7 @@ jobs:
           path: |
             Zyx.apk
             Zyx-32bit.apk
+          retention-days: 3
 
   ios:
     needs: [preflight]
@@ -155,12 +162,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > xcodebuild.log 2>&1 \
             || { echo "=== CÁC DÒNG LỖI ==="; grep -nE "error:|\*\* ARCHIVE FAILED|fatal" xcodebuild.log | head -n 60; echo "=== 80 DÒNG CUỐI ==="; tail -n 80 xcodebuild.log; exit 1; }
       - name: Lưu log build iOS (để xem lỗi)
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v5
         with:
           name: ios-build-log
           path: xcodebuild.log
           if-no-files-found: ignore
+          retention-days: 7
       - name: Đóng gói IPA
         run: |
           mkdir -p Payload
@@ -170,6 +178,7 @@ jobs:
         with:
           name: Zyx-ios
           path: Zyx-unsigned.ipa
+          retention-days: 3
 
   # Gom 2 file vào một bản Release (trang chính repo -> Releases ở cột phải): tải thẳng, không bị nén zip
   release:
@@ -178,6 +187,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Needed to delete this run's build artifacts after the release is created
+      actions: write
     steps:
       - uses: actions/download-artifact@v5
         with:
@@ -232,6 +243,21 @@ jobs:
           gh release create "v$VER" out/Zyx.apk out/Zyx-32bit.apk out/Zyx-unsigned.ipa \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Zyx Fork v$VER" --notes-file "$NOTES"
+      # The files live permanently on the GitHub Release (Releases do not count toward the
+      # Actions storage quota). Delete this run's build artifacts so the Artifacts page stays
+      # near 0 MB on the Free plan's 500 MB quota. Best effort: a failed delete never fails the run.
+      - name: 清理本次建置的 Actions Artifacts
+        # Only when a release was really created: main (stable / pre-release) or a release-* draft.
+        if: ${{ success() && (github.ref_name == 'main' || (startsWith(github.ref_name, 'release-') && !contains(github.event.head_commit.message, '[release]'))) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IDS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --paginate \
+            --jq '.artifacts[] | select(.name == "Zyx-android" or .name == "Zyx-ios") | .id' || true)
+          for ID in $IDS; do
+            echo "Deleting artifact $ID"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID" || true
+          done
 
   # ZYX Beta: one rolling pre-release "ZYX Beta" (tag beta-latest), replaced by every beta [build],
   # so the Releases page only ever shows a single beta entry next to the stable releases.
@@ -241,6 +267,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Needed to delete this run's build artifacts after the release is created
+      actions: write
     steps:
       - uses: actions/download-artifact@v5
         with:
@@ -263,6 +291,18 @@ jobs:
           - Android：下載 \`ZYX-Beta.apk\` 後直接安裝。
           - 較舊的 32 位元 Android 手機若無法安裝 \`ZYX-Beta.apk\`，請改用 \`ZYX-Beta-32bit.apk\`。
           - iPhone：下載 \`ZYX-Beta-unsigned.ipa\`，再以 ESign、Sideloadly 或 AltStore 簽署安裝。"
+      # The beta-latest pre-release keeps the files permanently; drop this run's artifacts (best effort).
+      - name: 清理本次建置的 Actions Artifacts
+        if: ${{ success() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IDS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --paginate \
+            --jq '.artifacts[] | select(.name == "Zyx-android" or .name == "Zyx-ios") | .id' || true)
+          for ID in $IDS; do
+            echo "Deleting artifact $ID"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID" || true
+          done
 
   # ZYX Lab builds are NOT published as a Release (07/12: Tyson wants Lab hidden from the public Releases page).
   # Download them from the run's Artifacts (Zyx-android / Zyx-ios), signed in to GitHub.
@@ -332,6 +372,7 @@ jobs:
         with:
           name: ui-check
           path: ui-out
+          retention-days: 7
       # Đẩy kết quả lên nhánh riêng "ui-check" (ghi đè mỗi lần): Claude đọc được qua git (không tải được Artifacts)
       - name: Đẩy kết quả lên nhánh ui-check
         if: always()

@@ -175,6 +175,21 @@ export function timeAgo(at: number, lang: string): string {
     if (s < 3600) return `${n(60)}分鐘`;
     if (s < 86400) return `${n(3600)}小時`;
     if (s < 7 * 86400) return `${n(86400)}天`;
+  } else if (lang === 'ja') {
+    if (s < 60) return 'たった今';
+    if (s < 3600) return `${n(60)}分`;
+    if (s < 86400) return `${n(3600)}時間`;
+    if (s < 7 * 86400) return `${n(86400)}日`;
+  } else if (lang === 'ko') {
+    if (s < 60) return '방금';
+    if (s < 3600) return `${n(60)}분`;
+    if (s < 86400) return `${n(3600)}시간`;
+    if (s < 7 * 86400) return `${n(86400)}일`;
+  } else if (lang === 'th') {
+    if (s < 60) return 'เมื่อกี้';
+    if (s < 3600) return `${n(60)} นาที`;
+    if (s < 86400) return `${n(3600)} ชม.`;
+    if (s < 7 * 86400) return `${n(86400)} วัน`;
   } else {
     if (s < 60) return 'now';
     if (s < 3600) return `${n(60)}m`;

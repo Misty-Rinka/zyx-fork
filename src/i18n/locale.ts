@@ -6,6 +6,9 @@ export function localeTag(lang: Language): string {
   if (lang === 'vi') return 'vi-VN';
   if (lang === 'zh-Hans') return 'zh-CN';
   if (lang === 'zh-Hant') return 'zh-TW';
+  if (lang === 'ja') return 'ja-JP';
+  if (lang === 'ko') return 'ko-KR';
+  if (lang === 'th') return 'th-TH';
   return 'en-US';
 }
 
@@ -21,6 +24,9 @@ export function languageFromLocale(raw: string | undefined | null): Language | n
   if (!loc) return null;
   const lower = loc.toLowerCase();
   if (lower === 'vi' || lower.startsWith('vi-')) return 'vi';
+  if (lower === 'ja' || lower.startsWith('ja-')) return 'ja';
+  if (lower === 'ko' || lower.startsWith('ko-')) return 'ko';
+  if (lower === 'th' || lower.startsWith('th-')) return 'th';
   if (lower === 'zh' || lower.startsWith('zh-')) {
     const parts = lower.split('-');
     const script = parts.find((p) => p === 'hans' || p === 'hant');

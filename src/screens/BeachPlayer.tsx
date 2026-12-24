@@ -12,9 +12,9 @@
 // Motion: everything runs on the UI thread from one clock. It stops while the player is closed or moving and with
 // Reduce Motion on, and slows while the song is paused.
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StatusBar, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import { Canvas, Group, Path, Skia, useFont, usePathInterpolation, type SkPath } from '@shopify/react-native-skia';
+import { Canvas, Group, matchFont, Path, Skia, usePathInterpolation, type SkPath } from '@shopify/react-native-skia';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../components/T';
@@ -30,7 +30,7 @@ import { playClock, usePlayerPick } from '../player/PlayerProvider';
 import { audio, musicSupported } from '../music/lazy';
 import { useLyrics } from '../music/lyrics';
 import { useCoverTint } from '../theme/coverTint';
-import { HAND_FONT, useFontsReady } from '../theme/fonts';
+import { useFontsReady } from '../theme/fonts';
 import { useT } from '../i18n';
 import { SURGE, buildBeach, sandTitle, shoreOf, starPath, swellPhase } from './beachFlat';
 
@@ -211,8 +211,8 @@ export function BeachNowPlaying({
   const deepMove = useDerivedValue(() => [{ translateY: 1 + 11 * Math.cos((6.283 * time.value) / 9.2) }]);
 
   // ---- the song's name in the sand
-  const font = useFont(require('../../assets/fonts/ZyxHand.ttf'), 30);
-  const name = useMemo(() => (font ? sandTitle(font, title, W / 2, insets.top + 44, W - 72) : null), [font, title, W, insets.top]);
+  const font = useMemo(() => matchFont({ fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif', fontSize: 30, fontWeight: '600' }), []);
+  const name = useMemo(() => sandTitle(font, title, W / 2, insets.top + 44, W - 72), [font, title, W, insets.top]);
 
   // ---- the lyric: the line being sung, and the two after it
   const lines = lyr.status === 'done' && lyr.lyrics?.synced ? lyr.lyrics.lines : null;
@@ -480,7 +480,7 @@ export function BeachNowPlaying({
 
 const styles = StyleSheet.create({
   // the hand-drawn face (a custom family with a weight falls back to the system font on Android, so the weight is reset)
-  hand: { fontFamily: HAND_FONT, fontWeight: 'normal' },
+  hand: { fontWeight: '500' },
   cur: { fontSize: 25, lineHeight: 31, fontWeight: '700' },
   row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: 2, marginBottom: 9 },
   wait: { color: 'rgba(255,255,255,0.5)', fontSize: 17, lineHeight: 22, fontWeight: '600' },

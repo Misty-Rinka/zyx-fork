@@ -14,7 +14,6 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
 import { skinPalette } from '../theme/skin';
-import { fontsLoaded } from '../theme/fonts';
 import { SmartImage } from '../components/Cover';
 import { hapticSnap, hapticTick } from '../components/haptics';
 import { getWrapData, type WrapData } from '../data/db';
@@ -62,15 +61,13 @@ const useWrapCopy = () => useContext(WrapCopy);
 // only grow them a little, because every screen is laid out to fit one phone screen
 function D({ b, size, color, style, lines, fit, minScale = 0.55, children }: { b?: boolean; size: number; color?: string; style?: TextStyle; lines?: number; fit?: boolean; minScale?: number; children: React.ReactNode }) {
   const p = usePal();
-  const cjk = typeof children === 'string' && /[\u3400-\u9FFF\uF900-\uFAFF]/.test(children);
-  const custom = fontsLoaded() && !cjk; // Handjet has no CJK glyphs
   return (
     <RNText
       numberOfLines={lines}
       adjustsFontSizeToFit={fit}
       minimumFontScale={fit ? minScale : undefined}
       maxFontSizeMultiplier={1.1}
-      style={[{ color: color ?? p.ink, fontSize: size }, custom ? { fontFamily: b ? 'ZyxDot-Bold' : 'ZyxDot-Regular' } : { fontWeight: b ? '800' : '500' }, style]}
+      style={[{ color: color ?? p.ink, fontSize: size, fontWeight: b ? '800' : '500' }, style]}
     >
       {children}
     </RNText>

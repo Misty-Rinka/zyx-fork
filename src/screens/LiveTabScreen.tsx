@@ -5,7 +5,7 @@
 //    lines, the song playing, the host and the listener count); two columns upright, more columns sideways
 //  - nothing live: a short invitation and the button to open a room
 // Pull down to refresh. Colours come from the active theme; red is only the "live" mark.
-import { mono, skinMode } from '../theme/skin';
+import { mono } from '../theme/skin';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Image } from '../components/kit/Img';
@@ -230,7 +230,7 @@ function ClosedSign() {
         <Rect x={0} y={6} width={240} height={120} rx={22} fill={mono('#A86D3F')} />
         <Rect x={0} y={0} width={240} height={120} rx={22} fill={mono('#C9874F')} />
         <Path d="M16 34h208M16 66h208M16 98h208" stroke={mono('#B97A45')} strokeWidth={3} strokeLinecap="round" />
-        <SvgText x={120} y={78} textAnchor="middle" fontSize={44} fontWeight="900" fontFamily={skinMode.id === 'cartoon' ? 'ZyxToon-Black' : undefined} fill={mono('#FFF6E6')}>CLOSED</SvgText>
+        <SvgText x={120} y={78} textAnchor="middle" fontSize={44} fontWeight="900" fill={mono('#FFF6E6')}>CLOSED</SvgText>
       </Svg>
       <SnowLayer depth={1.4} />
     </View>

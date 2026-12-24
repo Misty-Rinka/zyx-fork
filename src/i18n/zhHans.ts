@@ -1478,4 +1478,12 @@ export const zhHans: Record<StringKey, string> = {
   'log.crash': '崩溃',
   'wrap.latest': '最近一次',
   'wrap.flyer': '多半在{day}听',
+  'lang.en': '英语',
+  'lang.vi': '越南语',
+  'lang.zhHans': '简体中文',
+  'lang.zhHant': '繁体中文',
+  'lang.ja': '日语',
+  'lang.ko': '韩语',
+  'lang.th': '泰语',
+  'flow.language.sub': '之后可以在设置中更改。',
 };

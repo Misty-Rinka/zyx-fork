@@ -1,14 +1,17 @@
 // Toàn bộ chữ hiển thị trong app, theo từng ngôn ngữ.
 // Thêm câu mới: thêm vào `vi` trước, TypeScript sẽ báo lỗi cho tới khi `en` cũng có câu đó.
-// Bản dịch 简体中文 / 繁體中文 nằm ở zhHans.ts và zhHant.ts, cùng bộ khoá với `en`.
+// Bản dịch 简体中文 / 繁體中文 / 日本語 / 한국어 / ไทย nằm ở zhHans.ts, zhHant.ts, ja.ts, ko.ts và th.ts, cùng bộ khoá với `en`.
 // {tên} trong câu sẽ được thay bằng giá trị truyền vào, ví dụ t('col.songs', { n: 12 }).
 
-export type Language = 'vi' | 'en' | 'zh-Hans' | 'zh-Hant';
-export const LANGUAGES: { id: Language; label: string; short: string }[] = [
-  { id: 'vi', label: 'Tiếng Việt', short: 'VI' },
-  { id: 'en', label: 'English', short: 'EN' },
-  { id: 'zh-Hans', label: '简体中文', short: '简体' },
-  { id: 'zh-Hant', label: '繁體中文', short: '繁體' },
+export type Language = 'vi' | 'en' | 'zh-Hans' | 'zh-Hant' | 'ja' | 'ko' | 'th';
+export const LANGUAGES: { id: Language; label: string; native: string; flag: string; nameKey: 'lang.en' | 'lang.vi' | 'lang.zhHans' | 'lang.zhHant' | 'lang.ja' | 'lang.ko' | 'lang.th' }[] = [
+  { id: 'en', label: 'English', native: 'English', flag: '🇺🇸', nameKey: 'lang.en' },
+  { id: 'vi', label: 'Tiếng Việt', native: 'Tiếng Việt', flag: '🇻🇳', nameKey: 'lang.vi' },
+  { id: 'zh-Hans', label: '简体中文', native: '简体中文', flag: '🇨🇳', nameKey: 'lang.zhHans' },
+  { id: 'zh-Hant', label: '繁體中文', native: '繁體中文', flag: '🇹🇼', nameKey: 'lang.zhHant' },
+  { id: 'ja', label: '日本語', native: '日本語', flag: '🇯🇵', nameKey: 'lang.ja' },
+  { id: 'ko', label: '한국어', native: '한국어', flag: '🇰🇷', nameKey: 'lang.ko' },
+  { id: 'th', label: 'ไทย', native: 'ไทย', flag: '🇹🇭', nameKey: 'lang.th' },
 ];
 
 export const vi = {
@@ -1512,6 +1515,14 @@ export const vi = {
   'log.crash': 'Crash',
   'wrap.latest': 'Gần nhất',
   'wrap.flyer': 'Hay nghe vào {day}',
+  'lang.en': 'Tiếng Anh',
+  'lang.vi': 'Tiếng Việt',
+  'lang.zhHans': 'Tiếng Trung giản thể',
+  'lang.zhHant': 'Tiếng Trung phồn thể',
+  'lang.ja': 'Tiếng Nhật',
+  'lang.ko': 'Tiếng Hàn',
+  'lang.th': 'Tiếng Thái',
+  'flow.language.sub': 'Bạn có thể đổi lại trong Cài đặt.',
 };
 
 export type StringKey = keyof typeof vi;
@@ -3004,4 +3015,12 @@ export const en: Record<StringKey, string> = {
   'log.crash': 'Crash',
   'wrap.latest': 'Latest',
   'wrap.flyer': 'Mostly a {day} flyer',
+  'lang.en': 'English',
+  'lang.vi': 'Vietnamese',
+  'lang.zhHans': 'Simplified Chinese',
+  'lang.zhHant': 'Traditional Chinese',
+  'lang.ja': 'Japanese',
+  'lang.ko': 'Korean',
+  'lang.th': 'Thai',
+  'flow.language.sub': 'You can change it later in Settings.',
 };

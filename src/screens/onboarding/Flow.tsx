@@ -7,7 +7,7 @@
 // Welcome → Language (the one authored transition): the speech bubble tucks into Alex, Alex hops, winks and drops
 // into the button, the button gulps, the headline fades. Everything runs on the UI thread. Reduce Motion: a plain fade.
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from '../../components/vibrate';
 import Animated, { Easing, FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
@@ -15,7 +15,8 @@ import { AlexPixel } from '../../components/AlexFlat';
 import { Text, TextInput } from '../../components/T';
 import { useTheme } from '../../theme/ThemeProvider';
 import { deviceCountry } from '../../theme/deviceRegion';
-import { detectLanguage, LANGUAGES, localeTag, useT, type Language, type StringKey } from '../../i18n';
+import { detectLanguage, localeTag, useT, type Language, type StringKey } from '../../i18n';
+import { LanguageList } from '../../components/LanguageList';
 import { COUNTRIES, countryName, getCountry } from '../../data/country';
 import { AGE_GROUPS, OCCUPATIONS, saveAbout, type AgeGroup, type Occupation } from '../../data/about';
 import { DotChoice, DotTitle, DotTray, dotText, EASE_OUT, useDot } from './kit';
@@ -160,6 +161,7 @@ const deviceLanguage = (): Language => detectLanguage();
 
 export function LanguageStep({ onNext, first }: { onNext: () => void; first?: boolean }) {
   const { theme, setLanguage } = useTheme();
+  const t = useT();
   const scale = useWelcomeScale();
   const reduced = useReducedMotion();
   const phone = useMemo(deviceLanguage, []);
@@ -169,25 +171,17 @@ export function LanguageStep({ onNext, first }: { onNext: () => void; first?: bo
   useEffect(() => {
     if (theme.language !== lang) setLanguage(lang);
   }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
-  const opts: { id: Language; lead: string; title: string; sub: string }[] = LANGUAGES.map((l) => ({
-    id: l.id,
-    lead: l.id === 'zh-Hans' ? '简' : l.id === 'zh-Hant' ? '繁' : l.id.toUpperCase(),
-    title: l.label,
-    sub: l.id === 'vi' ? 'Vietnamese' : l.id === 'en' ? 'English' : l.id === 'zh-Hans' ? 'Simplified Chinese' : 'Traditional Chinese',
-  }));
   return (
     <WelcomeFrame>
       <Animated.View entering={reduced ? FadeIn.duration(150) : FadeInDown.duration(360).easing(EASE_OUT)} style={{ flex: 1 }}>
         <FlowTop at={0} />
-        <DotTitle size={46 * scale}>{'Pick your\nlanguage'}</DotTitle>
-        <Text style={[styles.sub, dotText(14), { color: d.t2 }]}>You can change it later in Settings.</Text>
-        <DotTray>
-          {opts.map((o) => (
-            <DotChoice key={o.id} lead={o.lead} title={o.title} sub={o.id === phone ? `${o.sub} · matches your phone` : o.sub} on={lang === o.id} onPress={() => setLang(o.id)} />
-          ))}
-        </DotTray>
+        <DotTitle size={46 * scale}>{t('settings.language')}</DotTitle>
+        <Text style={[styles.sub, dotText(14), { color: d.t2 }]}>{t('flow.language.sub')}</Text>
+        <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
+          <LanguageList value={lang} onSelect={setLang} />
+        </ScrollView>
       </Animated.View>
-      <Cta label="Continue" onPress={onNext} />
+      <Cta label={t('auth.continue')} onPress={onNext} />
     </WelcomeFrame>
   );
 }

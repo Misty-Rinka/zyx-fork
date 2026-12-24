@@ -31,7 +31,7 @@ const EDGES: Edge[] = ['top', 'bottom', 'left', 'right'];
 const TABS: TabId[] = ['home', 'search', 'library', 'live'];
 const SECTIONS: HomeSection[] = ['myPlaylists', 'recent', 'moments', 'trending', 'topArtists', 'recommended', 'playlistPicks']; // saved 'feed' is dropped: it is Home's Community tab now
 const RANGES: TrendingRange[] = ['week', 'month', 'year'];
-const LANGS = ['vi', 'en', 'zh-Hans', 'zh-Hant'] as const;
+const LANGS = ['vi', 'en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'th'] as const;
 const BG_TYPES = ['preset', 'image', 'video'] as const;
 const clampN = (v: number, lo: number, hi: number, d: number) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
 

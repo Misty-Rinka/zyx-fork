@@ -35,7 +35,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read
+      # contents:write is required to see draft releases. A read-only token gets 404
+      # for drafts, while git ls-remote still sees the draft tag, which would falsely
+      # fail a second release-* build.
+      contents: write
     outputs:
       fork_version: ${{ steps.ver.outputs.fork_version }}
     steps:
@@ -256,6 +259,7 @@ jobs:
             --title "Zyx Fork Beta（建置 ${{ github.run_number }}）" \
             --notes "這是來自 \`beta\` 分支的測試建置 ${{ github.run_number }}（提交 $GITHUB_SHA）。
           Zyx Fork Beta 可與正式版並存安裝，不會取代正式版。
+          這個滾動預發布的標籤仍是 \`beta-latest\`，安裝檔也沿用原本的檔名。
           - Android：下載 \`ZYX-Beta.apk\` 後直接安裝。
           - 較舊的 32 位元 Android 手機若無法安裝 \`ZYX-Beta.apk\`，請改用 \`ZYX-Beta-32bit.apk\`。
           - iPhone：下載 \`ZYX-Beta-unsigned.ipa\`，再以 ESign、Sideloadly 或 AltStore 簽署安裝。"

@@ -72,7 +72,7 @@ GitHub 上標記為正式發行，並設為最新正式版。標題同樣為 `Zy
 每次準備發布前，同步更新這三處：
 
 1. `app.json` 的 `expo.extra.forkVersion`
-2. 根目錄的 `RELEASE_NOTES.md`
+2. 根目錄的 `RELEASE_NOTES.md`，並改寫標題與版本措辭，使其符合這次要發布的 `forkVersion`
 3. 若上游版本有變，再更新 `expo.version`
 
 同一個 `forkVersion` 不可重複發布。若該標籤或 Release 已存在，先遞增版本號，再重新建置。建置開始前就會檢查格式、上游前綴與標籤，避免 Android 與 iOS 都編完才發現版本重複。
@@ -91,5 +91,7 @@ GitHub 上標記為正式發行，並設為最新正式版。標題同樣為 `Zy
 - 提交訊息含有 `[release]`：建立正式版。此時 `forkVersion` 不可帶 `-pre.<M>`。
 
 兩種流程都會讀取 `expo.extra.forkVersion`，附上 `Zyx.apk`、`Zyx-32bit.apk`、`Zyx-unsigned.ipa`，並以 `RELEASE_NOTES.md` 作為發行說明。
+
+非 `main`、也非 `release-*` 的特性分支若提交 `[build]`，只會上傳建置產物，不會建立 GitHub 發行。這是預期行為，不是發布失敗。
 
 Android 安裝檔使用本分叉自己的發行簽署金鑰，之後同一條分叉發行線可以直接覆蓋升級。

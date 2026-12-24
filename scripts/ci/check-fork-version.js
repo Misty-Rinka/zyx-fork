@@ -10,7 +10,8 @@
 //   prerelease  validate, require -pre.<M>, fail if tag/release exists
 //   stable      validate, forbid -pre.<M>, fail if tag/release exists
 //   draft       validate, fail if a published release or a bare tag exists;
-//               an existing draft of the same version is allowed
+//               an existing draft of the same version is allowed.
+//               Draft lookup needs a token that can see drafts (contents:write).
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 

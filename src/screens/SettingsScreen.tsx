@@ -90,12 +90,14 @@ function useVersionText(): string {
       // The code's own version (app.json of the running update) first: a phone installed from 1.1.0 runs 1.2.0 code
       // through updates, and showing only the installed 1.1.0 looked like it never updated (29/11)
       let code = '';
+      let nativeVersion = '';
       try {
         const C = (require('expo-constants') as typeof import('expo-constants')).default;
         const extra = C.expoConfig?.extra as { forkVersion?: string } | undefined;
-        code = extra?.forkVersion || C.expoConfig?.version || '';
+        nativeVersion = C.expoConfig?.version ?? '';
+        code = extra?.forkVersion || nativeVersion;
       } catch {}
-      const installed = info.appVersion && code && info.appVersion !== code ? `installed ${info.appVersion}` : '';
+      const installed = info.appVersion && nativeVersion && info.appVersion !== nativeVersion ? `installed ${info.appVersion}` : '';
       if (alive) setText([code || info.appVersion || '?', channel, update, at, installed].filter(Boolean).join(' · '));
     });
     return () => {

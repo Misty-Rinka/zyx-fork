@@ -77,11 +77,13 @@ function useVersionText(): string {
       let at = '';
       try {
         const U = require('expo-updates') as typeof import('expo-updates');
-        channel = U.channel ?? '';
-        if (U.createdAt && !U.isEmbeddedLaunch) {
-          const d = U.createdAt;
-          const p = (n: number) => String(n).padStart(2, '0');
-          at = `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+        if (U.isEnabled) {
+          channel = U.channel ?? '';
+          if (U.createdAt && !U.isEmbeddedLaunch) {
+            const d = U.createdAt;
+            const p = (n: number) => String(n).padStart(2, '0');
+            at = `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+          }
         }
       } catch {}
       const update = info.updateId && info.updateId !== 'embedded' ? `update ${info.updateId.slice(0, 8)}` : 'built-in';

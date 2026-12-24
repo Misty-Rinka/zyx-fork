@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Zyx",
+    "name": "Zyx Fork",
     "slug": "zyx",
     "version": "1.5.0",
     "orientation": "default",
@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.henrywizzrd.zyx",
+      "bundleIdentifier": "com.mistyrinka.zyxfork",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio"
@@ -29,7 +29,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.henrywizzrd.zyx",
+      "package": "com.mistyrinka.zyxfork",
       "permissions": [
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
@@ -472,19 +472,9 @@
     ],
     "runtimeVersion": "1.5.0",
     "updates": {
-      "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0,
-      "requestHeaders": {
-        "expo-channel-name": "preview"
-      },
-      "url": "https://u.expo.dev/7f4dcbef-7a9b-43e4-8cd6-6b6674c0ad03"
+      "enabled": false,
+      "checkAutomatically": "NEVER"
     },
-    "extra": {
-      "eas": {
-        "projectId": "7f4dcbef-7a9b-43e4-8cd6-6b6674c0ad03"
-      }
-    },
-    "owner": "tysonneee",
     "scheme": "zyx"
   }
 }

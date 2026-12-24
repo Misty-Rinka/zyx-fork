@@ -1,7 +1,7 @@
 # Máy ảo không bao giờ đứng yên (hiệu ứng nền chạy liên tục): mỗi lệnh chỉ đợi màn hình ổn định tối đa 0,8s
 # Kịch bản kiểm tra tự động (Maestro) chạy trên máy ảo Android ở GitHub (job ui-check trong build-test-apps.yml).
 # Mỗi bước chụp màn hình; cả lượt được quay video. Kết quả: Actions → lần chạy → Artifacts → "ui-check".
-appId: com.henrywizzrd.zyx
+appId: com.mistyrinka.zyxfork
 ---
 - launchApp:
     stopApp: true

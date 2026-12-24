@@ -44,7 +44,7 @@ export function appBuildNumber(): number | null {
 function channelName(): string | null {
   try {
     const A = require('expo-application') as typeof import('expo-application');
-    if ((A.applicationId ?? '').endsWith('.zyx.lab')) return 'lab';
+    if ((A.applicationId ?? '').endsWith('.zyxfork.lab')) return 'lab';
   } catch {}
   try {
     const U = require('expo-updates') as typeof import('expo-updates');

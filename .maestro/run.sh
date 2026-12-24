@@ -2,7 +2,7 @@
 # Chạy trên máy ảo Android (GitHub Actions): cài APK, cho app tải bản cập nhật mới nhất (OTA), chạy kịch bản,
 # rồi gom ảnh chụp, video, số liệu khung hình (gfxinfo) và nhật ký (logcat) vào ui-out/
 set -x
-PKG=com.henrywizzrd.zyx
+PKG=com.mistyrinka.zyxfork
 OUT="$PWD/ui-out"
 mkdir -p "$OUT"
 # Máy ảo trên GitHub chạy đồ hoạ bằng CPU nên rất chậm: tắt hộp thoại "… isn't responding" (nó che mất app),

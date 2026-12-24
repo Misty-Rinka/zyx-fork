@@ -1,6 +1,7 @@
-// Playlist share links (feedback from snow_cloud, 05/12). For now plain zyx:// links (the scheme is already in the
-// build): pasted in Safari / Notes they open ZYX on the right page. Chat apps (Discord, Messenger) don't make zyx://
-// tappable; an https redirect page can come later.
+// Playlist share links (feedback from snow_cloud, 05/12). The app registers the zyx:// scheme (same as the original
+// ZYX app) so Google OAuth can return to zyx://auth-callback on the shared Supabase project. Pasted in Safari / Notes
+// they open the app on the right page. Chat apps (Discord, Messenger) don't make zyx:// tappable; an https redirect
+// page can come later.
 //   zyx://s/<id>              someone's public playlist on the ZYX server (shared_playlists.id)
 //   zyx://yt/playlist/<id>    a YouTube Music playlist
 //   zyx://yt/album/<id>       a YouTube Music album
@@ -9,11 +10,26 @@ import type { Page } from '../nav/Nav';
 import { currentAccount } from './auth';
 import { findSharedPlaylist } from './community';
 import { getPlaylist, setPlaylistPublic } from './db';
+import { LINK_SCHEME } from './linkScheme';
 import { syncSharedPlaylists } from './sharedSync';
 
-export const sharedLink = (serverId: string) => `zyx://s/${serverId}`;
-export const ytLink = (kind: 'playlist' | 'album', id: string) => `zyx://yt/${kind}/${id}`;
-export const userLink = (userId: string) => `zyx://u/${userId}`;
+export { profileIdFromLink } from './linkScheme';
+
+const FALLBACK_SCHEME = 'zyx';
+
+export function appScheme(): string {
+  try {
+    const C = (require('expo-constants') as typeof import('expo-constants')).default;
+    const s = C.expoConfig?.scheme;
+    const scheme = Array.isArray(s) ? s[0] : s;
+    if (typeof scheme === 'string' && scheme) return scheme;
+  } catch {}
+  return FALLBACK_SCHEME;
+}
+
+export const sharedLink = (serverId: string) => `${appScheme()}://s/${serverId}`;
+export const ytLink = (kind: 'playlist' | 'album', id: string) => `${appScheme()}://yt/${kind}/${id}`;
+export const userLink = (userId: string) => `${appScheme()}://u/${userId}`;
 
 // A local playlist of mine: make it public if needed, push it to the server, then return its link.
 // null + reason when it can't be shared (not signed in, upload failed)
@@ -35,7 +51,7 @@ export async function linkForMyPlaylist(localId: string): Promise<{ url: string;
 
 // zyx://… → the page to open, or null when it isn't one of ours
 export function pageForLink(url: string): Page | null {
-  const m = url.match(/^zyx:\/\/([^?#]*)/i);
+  const m = url.match(new RegExp(`^${LINK_SCHEME}:\\/\\/([^?#]*)`, 'i'));
   if (!m) return null;
   const parts = m[1].split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'u' && parts[1] && /^[0-9a-f-]{36}$/i.test(parts[1])) return { type: 'user', id: parts[1] };
@@ -49,7 +65,7 @@ export function pageForLink(url: string): Page | null {
 // Profile links have no songs: null
 export type ZyxList = { source: 'shared'; id: string } | { source: 'yt'; kind: 'playlist' | 'album'; id: string };
 export function zyxListIn(text: string): ZyxList | null {
-  for (const m of text.matchAll(/zyx:\/\/[^\s"'<>]+/gi)) {
+  for (const m of text.matchAll(new RegExp(`${LINK_SCHEME}:\\/\\/[^\\s"'<>]+`, 'gi'))) {
     let page: Page | null = null;
     try {
       page = pageForLink(m[0].replace(/[.,;:!)\]]+$/, ''));

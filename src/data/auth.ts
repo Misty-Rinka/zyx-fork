@@ -152,17 +152,15 @@ export async function resendCode(email: string): Promise<'ok' | 'tooSoon' | Auth
 }
 
 // ---- Đăng nhập Google: mở trang Google trong trình duyệt của app, đăng nhập xong Google gọi ngược về app (zyx://auth-callback)
-// 11/12: each app answers to its own link scheme (ZYX: zyx, ZYX Beta: zyx-beta, ZYX Lab: zyx-lab), set by the variant
-// scripts in scripts/ci. The redirect used to be zyx:// for all three, so on Android a Beta or Lab app never got the
-// answer back: the link went to the stable app, or nowhere, and sign-in looped. iOS was not affected, because its
-// sign-in sheet catches the link itself. The scheme is read from the installed app's id, which cannot drift from
-// what the app really registered. Supabase must list all three links under Authentication > URL Configuration.
+// The original Supabase project already allows zyx://auth-callback (and zyx-beta / zyx-lab for those variants).
+// This fork keeps those same redirect URIs so Google login reaches the shared backend without dashboard changes.
+// Package / bundle IDs stay independent (com.mistyrinka.zyxfork) so the fork can sit beside the original app.
 function oauthRedirect(): string {
   let id = '';
   try {
     id = (require('expo-application') as typeof import('expo-application')).applicationId ?? '';
   } catch {}
-  const scheme = id.endsWith('.zyx.lab') ? 'zyx-lab' : id.endsWith('.zyx.beta') ? 'zyx-beta' : 'zyx';
+  const scheme = id.endsWith('.zyxfork.lab') || id.endsWith('.zyx.lab') ? 'zyx-lab' : id.endsWith('.zyxfork.beta') || id.endsWith('.zyx.beta') ? 'zyx-beta' : 'zyx';
   return `${scheme}://auth-callback`;
 }
 export const OAUTH_REDIRECT = oauthRedirect();

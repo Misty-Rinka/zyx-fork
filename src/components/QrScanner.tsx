@@ -17,6 +17,7 @@ import { popMode } from '../theme/pop';
 import { useNav } from '../nav/Nav';
 import { currentAccount } from '../data/auth';
 import { getProfileCard, NeedAccount, ProfileCard, setFollow } from '../data/community';
+import { profileIdFromLink } from '../data/linkScheme';
 import { setQrScanner } from './QrSheet';
 import { Tap } from './Tap';
 
@@ -65,12 +66,12 @@ function Scanner() {
 
   const onCode = async (data: string) => {
     if (busy.current) return;
-    const m = data.match(/^zyx:\/\/u\/([0-9a-f-]{36})/i);
-    if (!m) return;
+    const id = profileIdFromLink(data);
+    if (!id) return;
     busy.current = true;
     setState('loading');
     try {
-      const card = await getProfileCard(m[1]);
+      const card = await getProfileCard(id);
       if (!card) throw new Error('missing');
       setFound(card);
       setState(card.id === currentAccount()?.id || card.isFollowing ? 'added' : 'ask');

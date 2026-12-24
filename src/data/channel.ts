@@ -6,7 +6,7 @@ export function isStableBuild(): boolean {
   if (stable != null) return stable;
   try {
     const U = require('expo-updates') as typeof import('expo-updates');
-    stable = U.channel === 'production';
+    stable = U.isEnabled ? U.channel === 'production' : false;
   } catch {
     stable = false;
   }

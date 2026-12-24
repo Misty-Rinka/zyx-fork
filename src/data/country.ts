@@ -25,7 +25,15 @@ export const COUNTRIES: { code: string; name: string }[] = RAW.split('|').map((s
   return { code: s.slice(0, i), name: s.slice(i + 1) };
 });
 const BY_CODE = new Map(COUNTRIES.map((c) => [c.code, c.name]));
-export const countryName = (code: string) => BY_CODE.get(code) ?? code;
+export const countryName = (code: string, locale?: string) => {
+  if (locale) {
+    try {
+      const name = new Intl.DisplayNames([locale], { type: 'region' }).of(code);
+      if (name) return name;
+    } catch {}
+  }
+  return BY_CODE.get(code) ?? code;
+};
 
 // A playlist search that fits a country: Vietnam gets its Vietnamese words, countries where English is the everyday
 // language the plain English ones, any other country the English ones with its name added ("evening unwind music Japan")
@@ -61,4 +69,4 @@ export function useCountry(): string {
 // A Trending region's name for the UI: Global and the three first regions are translated (home.region.*), any other
 // country shows its name from the list above
 export const OLD_REGIONS = ['ZZ', 'VN', 'KR', 'US'];
-export const regionLabel = (t: (k: any) => string, region: string): string => (OLD_REGIONS.includes(region) ? t(`home.region.${region}`) : countryName(region));
+export const regionLabel = (t: (k: any) => string, region: string, locale?: string): string => (OLD_REGIONS.includes(region) ? t(`home.region.${region}`) : countryName(region, locale));

@@ -76,6 +76,8 @@ export function useDisplayFont(): { fontFamily?: string; fontWeight?: 'normal' }
       waiting.delete(f);
     };
   }, []);
+  // Archivo Black has no CJK glyphs; Chinese titles stay on the system font
+  if (theme.language === 'zh-Hans' || theme.language === 'zh-Hant') return NO_FONT;
   return theme.style === 'pop' && ready ? POP_FONT : NO_FONT;
 }
 

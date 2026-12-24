@@ -14,7 +14,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
 import { useNav } from '../nav/Nav';
 import { useAnimatedBack, useEntered } from '../nav/SwipeBack';
-import { useT } from '../i18n';
+import { localeTag, useT } from '../i18n';
 import { clearLog, dayOf, logToText, fmtTime, getDayLines, KEEP_DAYS, listLogDays, LogLine, LogTag, useLog, type DayMeta } from '../data/applog';
 import { copyDay, sendDayFile, sendDayToDeveloper } from '../data/logShare';
 import { kvGet, kvSet } from '../data/db';
@@ -87,7 +87,7 @@ export function LogScreen({ day = null }: { day?: string | null }) {
     if (d === today) return t('log.today');
     if (d === dayOf(Date.now() - 86400000)) return t('log.yesterday');
     const [y, m, dd] = d.split('-').map(Number);
-    return new Date(y, m - 1, dd).toLocaleDateString(theme.language === 'vi' ? 'vi-VN' : 'en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    return new Date(y, m - 1, dd).toLocaleDateString(localeTag(theme.language), { weekday: 'long', month: 'short', day: 'numeric' });
   };
   // Copy / Send file / Send to developer for one day
   const openSend = (m: DayMeta) =>
@@ -224,24 +224,24 @@ export function LogScreen({ day = null }: { day?: string | null }) {
             radius={14}
             onPress={() => {
               blackBoxSnapshot('test', 'manual test from the Log screen');
-              Alert.alert('Black box', 'Log snapshot sent to Sentry.');
+              Alert.alert(t('log.blackBox'), t('log.snapshotSent'));
             }}
             style={{ flex: 1, minHeight: 44, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: textSecondary, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ color: text, fontWeight: '700' }}>Send log now</Text>
+            <Text style={{ color: text, fontWeight: '700' }}>{t('log.sendNow')}</Text>
           </Tap>
           <Tap
             kind="button"
             radius={14}
             onPress={() =>
-              Alert.alert('Crash the app?', 'ZYX closes immediately. Open it again: the log before the crash is sent to Sentry.', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Crash', style: 'destructive', onPress: () => Sentry.nativeCrash() },
+              Alert.alert(t('log.crashQ'), t('log.crashMsg'), [
+                { text: t('common.cancel'), style: 'cancel' },
+                { text: t('log.crash'), style: 'destructive', onPress: () => Sentry.nativeCrash() },
               ])
             }
             style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: '#c0392b', alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ color: '#fff', fontWeight: '700' }}>Simulate crash</Text>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{t('log.simulateCrash')}</Text>
           </Tap>
         </View>
       </View>

@@ -52,7 +52,7 @@ export function NotificationsScreen() {
   const reduced = useReducedMotion();
   const { text, textSecondary } = theme.colors;
   const pop = popMode.on;
-  const lang = theme.language === 'vi' ? 'vi' : 'en';
+  const lang = theme.language;
   const [list, setList] = useState<Noti[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);

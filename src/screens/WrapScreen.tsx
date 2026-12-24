@@ -21,6 +21,7 @@ import { getWrapData, type WrapData } from '../data/db';
 import { useProfile } from '../data/profile';
 import { currentAccount } from '../data/auth';
 import { log as appLog } from '../data/applog';
+import { localeTag, useT, type Translate } from '../i18n';
 
 // the foil of the Home bar and of the flood: four colours, repeated, so a slide by two thirds of it has no seam
 export const FOIL = ['#B9C7FF', '#E6B8FF', '#FFD9A8', '#B4F3E6', '#B9C7FF', '#E6B8FF', '#FFD9A8'] as const;
@@ -53,14 +54,16 @@ function makePal(dark: boolean): Pal {
 }
 const EASE = Easing.bezier(0.23, 1, 0.32, 1);
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const num = (n: number) => Math.round(n).toLocaleString('en-US');
+const num = (n: number, locale = 'en-US') => Math.round(n).toLocaleString(locale);
+const WrapCopy = createContext<{ t: Translate; locale: string }>({ t: ((k) => k) as Translate, locale: 'en-US' });
+const useWrapCopy = () => useContext(WrapCopy);
 
 // Dot text: Handjet in its two weights. b = the heavy weight. Sizes are the design's own; the system text size may
 // only grow them a little, because every screen is laid out to fit one phone screen
 function D({ b, size, color, style, lines, fit, minScale = 0.55, children }: { b?: boolean; size: number; color?: string; style?: TextStyle; lines?: number; fit?: boolean; minScale?: number; children: React.ReactNode }) {
   const p = usePal();
-  const custom = fontsLoaded();
+  const cjk = typeof children === 'string' && /[\u3400-\u9FFF\uF900-\uFAFF]/.test(children);
+  const custom = fontsLoaded() && !cjk; // Handjet has no CJK glyphs
   return (
     <RNText
       numberOfLines={lines}
@@ -148,9 +151,10 @@ function CountUp({ to, size, style }: { to: number; size: number; style?: TextSt
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [to, reduced]);
+  const { locale } = useWrapCopy();
   return (
     <D b size={size} lines={1} fit style={{ lineHeight: size * 0.92, ...style }}>
-      {num(n)}
+      {num(n, locale)}
     </D>
   );
 }
@@ -205,10 +209,10 @@ export function artistCode(name: string): string {
   return code.toUpperCase();
 }
 const dur = (s: number) => (s >= 3600 ? `${Math.round(s / 3600)}H` : `${Math.max(1, Math.round(s / 60))}M`);
-const durWords = (s: number) => (s >= 3600 ? `${Math.round(s / 3600)} hours` : `${Math.max(1, Math.round(s / 60))} minutes`);
+const durWords = (s: number, t: Translate) => (s >= 3600 ? t('wrap.hours', { n: Math.round(s / 3600) }) : t('wrap.minutesWord', { n: Math.max(1, Math.round(s / 60)) }));
 const peakOf = (hours: number[]) => hours.indexOf(Math.max(...hours));
 const partOfDay = (h: number) => (h >= 22 || h < 5 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening');
-const classOf = (h: number) => ({ night: 'Night owl class', morning: 'Early bird class', afternoon: 'Daylight class', evening: 'Sunset class' })[partOfDay(h)];
+const classOf = (h: number, t: Translate) => t(({ night: 'wrap.class.night', morning: 'wrap.class.morning', afternoon: 'wrap.class.afternoon', evening: 'wrap.class.evening' } as const)[partOfDay(h)]);
 
 // ---------- a screen that takes the page turns itself ----------
 // The window seat holds three songs and the flight three playlists: a tap on the right shows the next one before the
@@ -256,14 +260,14 @@ const useRoomy = () => {
   const { height } = useWindowDimensions();
   return land || height >= 780;
 };
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const shortDate = (t: number) => `${MONTHS[new Date(t).getMonth()]} ${String(new Date(t).getDate()).padStart(2, '0')}`;
+const shortDate = (at: number, locale = 'en-US') => new Date(at).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 
 // ---------- 1 Boarding pass ----------
 function Boarding({ d }: { d: WrapData }) {
   const p = usePal();
   const land = useLand();
   const reduced = useReducedMotion();
+  const { t, locale } = useWrapCopy();
   const first = d.months[0].month;
   const last = d.months[d.months.length - 1].month;
   const [lineW, setLineW] = useState(0);
@@ -296,7 +300,7 @@ function Boarding({ d }: { d: WrapData }) {
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <D size={17} color={p.t2} lines={1}>
-              Passenger
+              {t('wrap.passenger')}
             </D>
             <D b size={24} lines={1} fit style={{ lineHeight: 26 }}>
               {handle()}
@@ -304,7 +308,7 @@ function Boarding({ d }: { d: WrapData }) {
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <D size={17} color={p.t2} lines={1}>
-              Seat
+              {t('wrap.seat')}
             </D>
             <D b size={24} lines={1} style={{ lineHeight: 26 }}>
               1A
@@ -313,7 +317,7 @@ function Boarding({ d }: { d: WrapData }) {
         </View>
         <View style={{ marginTop: 8 }}>
           <D size={17} color={p.t2} lines={1}>
-            Top artist
+            {t('wrap.topArtist')}
           </D>
           <D b size={24} lines={2} fit style={{ lineHeight: 26 }}>
             {d.artists[0]?.artist ?? '—'}
@@ -324,18 +328,18 @@ function Boarding({ d }: { d: WrapData }) {
   );
   const time = (
     <>
-      <Lab>Time in the air</Lab>
+      <Lab>{t('wrap.time')}</Lab>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 2 }}>
         <CountUp to={d.seconds / 60} size={92} style={{ flexShrink: 1 }} />
         <D b size={19} color={p.t2} style={{ marginBottom: 10 }}>
-          MIN
+          {t('wrap.min')}
         </D>
       </View>
     </>
   );
   const bag = (
     <Well style={{ padding: 12, paddingHorizontal: 14 }}>
-      <Lab>{`In your bag · ${num(d.songs)} songs`}</Lab>
+      <Lab>{t('wrap.bag', { n: num(d.songs, locale) })}</Lab>
       {d.bag.length > 0 && (
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
           {d.bag.map((u, i) => (
@@ -355,9 +359,9 @@ function Boarding({ d }: { d: WrapData }) {
   const roomy = useRoomy();
   const fields = (
     <View style={{ flexDirection: 'row', gap: 8 }}>
-      <Field label="Flights" value={num(d.plays)} />
-      <Field label="Days flown" value={num(d.daysFlown)} />
-      <Field label="Gate" value={`${String(peakOf(d.byHour)).padStart(2, '0')}:00`} />
+      <Field label={t('wrap.flights')} value={num(d.plays, locale)} />
+      <Field label={t('wrap.daysFlown')} value={num(d.daysFlown, locale)} />
+      <Field label={t('wrap.gate')} value={`${String(peakOf(d.byHour)).padStart(2, '0')}:00`} />
     </View>
   );
   if (land)
@@ -366,7 +370,7 @@ function Boarding({ d }: { d: WrapData }) {
         left={
           <>
             <In>
-              <Lab>Boarding pass</Lab>
+              <Lab>{t('wrap.boarding')}</Lab>
             </In>
             <In i={1} style={{ marginTop: 6 }}>
               <Well r={22} style={{ padding: 16, paddingBottom: 14 }}>
@@ -390,7 +394,7 @@ function Boarding({ d }: { d: WrapData }) {
   return (
     <>
       <In>
-        <Lab>Boarding pass</Lab>
+        <Lab>{t('wrap.boarding')}</Lab>
       </In>
       <In i={1} style={{ marginTop: 8 }}>
         <Well r={22} style={{ paddingTop: 16, paddingBottom: 14, overflow: 'hidden' }}>
@@ -418,22 +422,23 @@ function Boarding({ d }: { d: WrapData }) {
 function Route({ d }: { d: WrapData }) {
   const p = usePal();
   const land = useLand();
+  const { t, locale } = useWrapCopy();
   const legs = d.legs;
   const n = legs.length;
   const byMonth = d.legKind === 'month';
   const max = Math.max(1, ...legs.map((m) => m.seconds));
   const busy = d.busiest >= 0 ? legs[d.busiest] : null;
   const date = (t: number) => new Date(t);
-  const longDay = (t: number) => (byMonth ? MONTH_NAMES[date(t).getMonth()] : `${MONTH_NAMES[date(t).getMonth()]} ${date(t).getDate()}`);
-  const code = (t: number) => (byMonth ? MONTHS[date(t).getMonth()] : `${MONTHS[date(t).getMonth()]} ${String(date(t).getDate()).padStart(2, '0')}`);
-  const title = byMonth && n === 12 ? '12 legs,\none year' : n === 1 ? `One leg,\n${longDay(legs[0].start)}` : `${n} legs since\n${longDay(legs[0].start)}`;
+  const longDay = (at: number) => new Date(at).toLocaleDateString(locale, byMonth ? { month: 'long' } : { month: 'long', day: 'numeric' });
+  const code = (at: number) => (byMonth ? MONTHS[date(at).getMonth()] : `${MONTHS[date(at).getMonth()]} ${String(date(at).getDate()).padStart(2, '0')}`);
+  const title = byMonth && n === 12 ? t('wrap.legsYear') : n === 1 ? t('wrap.oneLeg', { day: longDay(legs[0].start) }) : t('wrap.legsSince', { n, day: longDay(legs[0].start) });
   // sideways twelve rows have to fit half the height
   const rowH = land ? (n > 10 ? 22 : 24) : 26;
   const fs = land && n > 10 ? 18 : 20;
   const head = (
     <>
       <In>
-        <Lab>{byMonth ? 'Your route' : d.legKind === 'week' ? 'Your route · week by week' : 'Your route · day by day'}</Lab>
+        <Lab>{byMonth ? t('wrap.route') : d.legKind === 'week' ? t('wrap.routeWeek') : t('wrap.routeDay')}</Lab>
       </In>
       <In i={1} style={{ marginTop: 4 }}>
         <D b size={50} style={{ lineHeight: 44 }} lines={2} fit>
@@ -451,7 +456,7 @@ function Route({ d }: { d: WrapData }) {
           </D>
           {m.seconds > 0 ? <Pic url={m.thumb} name={m.artist} size={rowH - 4} r={6} /> : <View style={{ width: rowH - 4, height: rowH - 4, borderRadius: 6, borderWidth: 1.5, borderColor: p.t2, borderStyle: 'dotted' }} />}
           <D size={fs} lines={1} color={m.seconds > 0 ? p.ink : p.t2} style={{ flex: 1 }}>
-            {m.seconds > 0 ? (m.artist ?? '—').toUpperCase() : 'LAYOVER'}
+            {m.seconds > 0 ? (m.artist ?? '—').toUpperCase() : t('wrap.layover')}
           </D>
           {i === d.busiest && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.red }} />}
           <D b size={fs} color={m.seconds > 0 ? p.ink : p.t2}>
@@ -469,29 +474,29 @@ function Route({ d }: { d: WrapData }) {
       })}
     </View>
   );
-  const foot = busy && n > 1 && <Lab lines={2}>{`Busiest leg: ${d.legKind === 'week' ? 'the week of ' : ''}${longDay(busy.start)}, ${durWords(busy.seconds)}`}</Lab>;
+  const foot = busy && n > 1 && <Lab lines={2}>{t('wrap.busiest', { when: d.legKind === 'week' ? t('wrap.weekOf', { day: longDay(busy.start) }) : longDay(busy.start), dur: durWords(busy.seconds, t) })}</Lab>;
   // which days of the week the flying happens on: shown where a short route leaves the room
   const roomy = useRoomy();
   const wMax = Math.max(1, ...d.byWeekday);
   const wTop = d.byWeekday.indexOf(Math.max(...d.byWeekday));
   const week = (
     <Well style={{ paddingVertical: 10, paddingHorizontal: 14 }}>
-      <Lab>Your flying days</Lab>
+      <Lab>{t('wrap.flyingDays')}</Lab>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 46, marginTop: 6 }}>
         {d.byWeekday.map((v, i) => (
           <View key={i} style={{ flex: 1, height: Math.max(4, 46 * (v / wMax)), borderRadius: 5, backgroundColor: i === wTop ? p.red : p.ink, opacity: v > 0 ? 1 : 0.3 }} />
         ))}
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 3 }}>
-        {WEEKDAYS.map((w, i) => (
-          <View key={w} style={{ flex: 1, alignItems: 'center' }}>
+        {Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'narrow' })).map((w, i) => (
+          <View key={i} style={{ flex: 1, alignItems: 'center' }}>
             <D size={15} color={i === wTop ? p.ink : p.t2} b={i === wTop}>
-              {w.slice(0, 2).toUpperCase()}
+              {w}
             </D>
           </View>
         ))}
       </View>
-      <D b size={20} lines={1} style={{ marginTop: 4 }}>{`Mostly a ${WEEKDAYS[wTop]} flyer`}</D>
+      <D b size={20} lines={1} style={{ marginTop: 4 }}>{t('wrap.flyer', { day: new Date(2024, 0, 1 + wTop).toLocaleDateString(locale, { weekday: 'long' }) })}</D>
     </Well>
   );
   const showWeek = land ? n <= 6 : roomy && n <= 8;
@@ -545,18 +550,19 @@ function Route({ d }: { d: WrapData }) {
 function Destinations({ d }: { d: WrapData }) {
   const p = usePal();
   const land = useLand();
+  const { t, locale } = useWrapCopy();
   const top = d.artists[0]?.seconds || 1;
-  const words = ['One artist', 'Two artists', 'Three artists', 'Four artists', 'Five artists'];
+  const words = [t('wrap.artists.1'), t('wrap.artists.2'), t('wrap.artists.3'), t('wrap.artists.4'), t('wrap.artists.5')];
   const DOTS = 12;
   const roomy = useRoomy();
   const head = (
     <>
       <In>
-        <Lab>Top destinations</Lab>
+        <Lab>{t('wrap.destinations')}</Lab>
       </In>
       <In i={1} style={{ marginTop: 4 }}>
         <D b size={50} style={{ lineHeight: 44 }}>
-          {'Where you kept\nlanding'}
+          {t('wrap.landing')}
         </D>
       </In>
     </>
@@ -585,7 +591,7 @@ function Destinations({ d }: { d: WrapData }) {
                       <View key={j} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: j < f ? (i === 0 ? p.red : p.ink) : p.up }} />
                     ))}
                   </View>
-                  <D size={18} color={p.t2} style={{ lineHeight: 20 }}>{`${num(a.seconds / 60)} min`}</D>
+                  <D size={18} color={p.t2} style={{ lineHeight: 20 }}>{t('wrap.minutes', { n: num(a.seconds / 60, locale) })}</D>
                 </View>
               </View>
             </Well>
@@ -594,11 +600,11 @@ function Destinations({ d }: { d: WrapData }) {
       })}
     </View>
   );
-  const foot = <Lab lines={2}>{`${words[d.artists.length - 1] ?? 'Your artists'}, ${Math.round(d.artistShare * 100)}% of your air time`}</Lab>;
+  const foot = <Lab lines={2}>{t('wrap.airShare', { words: words[d.artists.length - 1] ?? t('wrap.artists.n'), pct: Math.round(d.artistShare * 100) })}</Lab>;
   // the artists ranked 6 to 10, and how many there were in all
   const also = roomy && d.moreArtists.length > 0 && (
     <Well r={18} style={{ paddingVertical: 9, paddingHorizontal: 14 }}>
-      <Lab>{`Also on the route · ${num(d.artistCount)} artists in all`}</Lab>
+      <Lab>{t('wrap.also', { n: num(d.artistCount, locale) })}</Lab>
       <D b size={20} lines={2} style={{ lineHeight: 23, marginTop: 2 }}>
         {d.moreArtists.join('  ·  ')}
       </D>
@@ -641,6 +647,7 @@ function MostFlown({ d }: { d: WrapData }) {
   const p = usePal();
   const land = useLand();
   const roomy = useRoomy();
+  const { t, locale } = useWrapCopy();
   const song = d.topSongs[0];
   if (!song) return null;
   const hours = d.topSongHours;
@@ -670,7 +677,6 @@ function MostFlown({ d }: { d: WrapData }) {
     </>
   );
   const lists = d.topSongLists;
-  const count = ['', 'one', 'two', 'three'][lists.length];
   const when = partOfDay(peak);
   const songRow = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -689,7 +695,7 @@ function MostFlown({ d }: { d: WrapData }) {
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
       <CountUp to={song.plays} size={92} />
       <D b size={19} color={p.t2} style={{ marginBottom: 10 }}>
-        {song.plays === 1 ? 'FLIGHT' : 'FLIGHTS'}
+        {song.plays === 1 ? t('wrap.flight') : t('wrap.flightsN')}
       </D>
     </View>
   );
@@ -697,7 +703,7 @@ function MostFlown({ d }: { d: WrapData }) {
   // shows its name beside the cover, large and bold like the song's
   const onBoard = lists.length > 0 && (
     <>
-      <Lab>{lists.length === 1 ? 'On board in one of your playlists' : `On board in ${count} of your playlists`}</Lab>
+      <Lab>{lists.length === 1 ? t('wrap.onBoardOne') : t('wrap.onBoardN', { n: lists.length })}</Lab>
       {lists.length === 1 ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 }}>
           <View style={{ width: land ? 78 : 96, height: land ? 78 : 96, borderRadius: 16, boxShadow: p.raise }}>
@@ -727,20 +733,20 @@ function MostFlown({ d }: { d: WrapData }) {
   );
   const clock = (
     <Well style={{ padding: land ? 10 : 12, paddingHorizontal: 14 }}>
-      <Lab>When you played it · 24 hours</Lab>
+      <Lab>{t('wrap.whenPlayed')}</Lab>
       <View style={{ marginTop: land ? 2 : 6 }}>{clockRow(0)}</View>
       <View style={{ marginTop: land ? 0 : 4 }}>{clockRow(12)}</View>
       <D b size={land ? 20 : 22} style={{ marginTop: land ? 4 : 8 }} lines={2}>
-        {`Mostly ${when === 'night' ? 'a night' : when === 'morning' ? 'a morning' : when === 'afternoon' ? 'an afternoon' : 'an evening'} flight: peak at ${String(peak).padStart(2, '0')}:00`}
+        {t('wrap.mostly', { when: t(when === 'night' ? 'wrap.when.night' : when === 'morning' ? 'wrap.when.morning' : when === 'afternoon' ? 'wrap.when.afternoon' : 'wrap.when.evening'), time: `${String(peak).padStart(2, '0')}:00` })}
       </D>
     </Well>
   );
   const span = d.topSongSpan;
   const log = roomy && span && (
     <View style={{ flexDirection: 'row', gap: 8 }}>
-      <Field label="First flight" value={shortDate(span.first)} />
-      <Field label="Latest" value={shortDate(span.last)} />
-      <Field label="In the air" value={`${num(Math.max(1, span.seconds / 60))} min`} />
+      <Field label={t('wrap.firstFlight')} value={shortDate(span.first, locale)} />
+      <Field label={t('wrap.latest')} value={shortDate(span.last, locale)} />
+      <Field label={t('wrap.inAir')} value={t('wrap.minutes', { n: num(Math.max(1, span.seconds / 60), locale) })} />
     </View>
   );
   if (land)
@@ -749,7 +755,7 @@ function MostFlown({ d }: { d: WrapData }) {
         left={
           <>
             <In>
-              <Lab>Most flown route</Lab>
+              <Lab>{t('wrap.mostFlown')}</Lab>
             </In>
             <In i={1} style={{ marginTop: 8 }}>
               {songRow}
@@ -775,7 +781,7 @@ function MostFlown({ d }: { d: WrapData }) {
   return (
     <>
       <In>
-        <Lab>Most flown route</Lab>
+        <Lab>{t('wrap.mostFlown')}</Lab>
       </In>
       <In i={1} style={{ marginTop: 8 }}>
         {songRow}
@@ -1031,6 +1037,7 @@ const DASH = 750;
 function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
   const p = usePal();
   const reduced = useReducedMotion();
+  const { t, locale } = useWrapCopy();
   const insets = useSafeAreaInsets();
   const songs = d.topSongs;
   const lists = d.playlists;
@@ -1277,13 +1284,13 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
     <>
       <In>
         <Animated.View style={slideUp}>
-          <Lab>Window seat</Lab>
+          <Lab>{t('wrap.window')}</Lab>
         </Animated.View>
       </In>
       <In i={1} style={{ marginTop: 4 }}>
         <Animated.View style={slideUp}>
           <D b size={50} style={{ lineHeight: 44 }}>
-            {'One last look\noutside'}
+            {t('wrap.lastLook')}
           </D>
         </Animated.View>
       </In>
@@ -1293,7 +1300,7 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
     <Animated.View pointerEvents={flying ? 'none' : 'box-none'} style={[{ width: frameW }, frameFade]}>
       <View ref={frameRef} collapsable={false} style={{ width: frameW, padding: 13, borderRadius: 92, borderCurve: 'circular', backgroundColor: p.up, boxShadow: p.raise }}>
         <GestureDetector gesture={gesture}>
-          <View accessibilityRole="button" accessibilityLabel="Pull the shade for the next song" style={{ width: innerW, height: innerH, borderRadius: 80, borderCurve: 'circular', overflow: 'hidden', backgroundColor: '#222222' }}>
+          <View accessibilityRole="button" accessibilityLabel={t('wrap.shade')} style={{ width: innerW, height: innerH, borderRadius: 80, borderCurve: 'circular', overflow: 'hidden', backgroundColor: '#222222' }}>
             <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: '-12%', top: '-12%', width: '124%', height: '124%' }, view]}>
               {!!song.track.thumb && <SmartImage url={song.track.thumb} size={600} style={StyleSheet.absoluteFill} />}
             </Animated.View>
@@ -1322,7 +1329,7 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
         <D b size={42} lines={1} fit style={{ lineHeight: 42 }}>
           {song.track.title}
         </D>
-        <Lab>{[song.track.artist, `${num(song.plays)} ${song.plays === 1 ? 'flight' : 'flights'}`].filter(Boolean).join(' · ')}</Lab>
+        <Lab>{[song.track.artist, `${num(song.plays, locale)} ${song.plays === 1 ? t('wrap.flightOne') : t('wrap.flightMany')}`].filter(Boolean).join(' · ')}</Lab>
       </View>
       {/* a line as tall as the glyph, or its top is cut off; the margins take the extra height back out of the row */}
       <D b size={84} color={rk} style={{ lineHeight: 92, marginVertical: -14 }}>
@@ -1331,13 +1338,13 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
     </View>
   );
   const lastOne = idx === songs.length - 1;
-  const tip = !lastOne ? 'Tap right for the next view' : turns.after === 'bags' ? 'Tap right to fly out' : 'Tap right to land';
+  const tip = !lastOne ? t('wrap.nextView') : turns.after === 'bags' ? t('wrap.flyOut') : t('wrap.toLand');
   // the log of the song in the window: its place in the year, the time on it, its latest play. It changes with the view
   const picks = roomy && (
     <View style={{ flexDirection: 'row', gap: 8 }}>
-      <Field label="Rank" value={`#${idx + 1}`} />
-      <Field label="In the air" value={`${num(Math.max(1, song.seconds / 60))} min`} />
-      <Field label="Latest" value={shortDate(song.last)} />
+      <Field label={t('wrap.rank')} value={`#${idx + 1}`} />
+      <Field label={t('wrap.inAir')} value={t('wrap.minutes', { n: num(Math.max(1, song.seconds / 60), locale) })} />
+      <Field label={t('wrap.latest')} value={shortDate(song.last, locale)} />
     </View>
   );
 
@@ -1375,7 +1382,7 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
                 <D b size={land ? 34 : 46 * u} lines={land ? 2 : 1} fit minScale={0.6} style={{ lineHeight: land ? 34 : 46 * u }}>
                   {b.title}
                 </D>
-                <Lab>{`${num(b.plays)} ${b.plays === 1 ? 'flight' : 'flights'} · ${durWords(b.seconds)}`}</Lab>
+                <Lab>{`${num(b.plays, locale)} ${b.plays === 1 ? t('wrap.flightOne') : t('wrap.flightMany')} · ${durWords(b.seconds, t)}`}</Lab>
               </View>
             </View>
           ))}
@@ -1416,9 +1423,9 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
       </View>
       {/* headline, the three dots and the hint stay in front of the plane */}
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: -4, zIndex: 7 }, headIn]}>
-        <Lab>Now passing</Lab>
+        <Lab>{t('wrap.nowPassing')}</Lab>
         <D b size={land ? 30 : 34} style={{ lineHeight: land ? 30 : 32 }}>
-          {land ? 'Your most played playlists' : 'Your most\nplayed playlists'}
+          {land ? t('wrap.playlistsLand') : t('wrap.playlists')}
         </D>
       </Animated.View>
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 7, alignItems: land ? 'flex-start' : 'center' }, footIn]}>
@@ -1427,7 +1434,7 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
             <View key={i} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: i === at ? p.red : p.dn, boxShadow: i === at ? undefined : p.well }} />
           ))}
         </View>
-        <Lab>{at === lists.length - 1 ? 'Tap right to land' : 'Tap right for the next one'}</Lab>
+        <Lab>{at === lists.length - 1 ? t('wrap.toLand') : t('wrap.nextOne')}</Lab>
       </Animated.View>
       {/* at the very end the smoke settles into the page, and the story moves on under it */}
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -padL, top: 0, width: W, height: SH, zIndex: 8, backgroundColor: p.bg }, veil]} />
@@ -1513,6 +1520,7 @@ function FlyLetter({ ch, i, clock, size, lineHeight }: { ch: string; i: number; 
   );
 }
 function LandedWord({ size, lineHeight }: { size: number; lineHeight: number }) {
+  const { t } = useWrapCopy();
   const reduced = useReducedMotion();
   const clock = useSharedValue(reduced ? 2000 : 0);
   useEffect(() => {
@@ -1520,8 +1528,8 @@ function LandedWord({ size, lineHeight }: { size: number; lineHeight: number }) 
     return () => cancelAnimation(clock);
   }, [clock, reduced]);
   return (
-    <View accessible accessibilityRole="header" accessibilityLabel="Landed" style={{ flexDirection: 'row' }}>
-      {[...'LANDED'].map((ch, i) => (
+    <View accessible accessibilityRole="header" accessibilityLabel={t('wrap.landed')} style={{ flexDirection: 'row' }}>
+      {[...t('wrap.landedWord')].map((ch, i) => (
         <FlyLetter key={i} ch={ch} i={i} clock={clock} size={size} lineHeight={lineHeight} />
       ))}
     </View>
@@ -1531,6 +1539,7 @@ function Landed({ d }: { d: WrapData }) {
   const win = useWindowDimensions();
   const p = usePal();
   const land = useLand();
+  const { t, locale } = useWrapCopy();
   // numbers shrink to fit their tile; a name keeps its size and may take two lines
   const stat = (label: string, value: string, name = false) => (
     <Well r={18} style={{ flex: 1, paddingVertical: land ? 7 : 10, paddingHorizontal: 14 }}>
@@ -1546,8 +1555,8 @@ function Landed({ d }: { d: WrapData }) {
   const L = 12; // the blocks rise after the word has flown in
   const more = roomy && (
     <View style={{ flexDirection: 'row', gap: 10 }}>
-      {stat('Top song', d.topSongs[0]?.track.title ?? '—', true)}
-      {stat('Days flown', num(d.daysFlown))}
+      {stat(t('wrap.topSong'), d.topSongs[0]?.track.title ?? '—', true)}
+      {stat(t('wrap.daysFlown'), num(d.daysFlown, locale))}
     </View>
   );
   const stampSize = land ? 104 : 124;
@@ -1558,7 +1567,7 @@ function Landed({ d }: { d: WrapData }) {
         <D b size={30} lines={1} fit>
           {handle()}
         </D>
-        <Lab lines={2}>{classOf(peakOf(d.byHour))}</Lab>
+        <Lab lines={2}>{classOf(peakOf(d.byHour), t)}</Lab>
       </View>
       <Animated.View entering={FadeIn.delay(1100).duration(220)} style={{ width: stampSize, height: stampSize, borderRadius: stampSize / 2, borderWidth: 4, borderStyle: 'dotted', borderColor: p.red, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] }}>
         <D b size={land ? 17 : 20} color={p.red} style={{ lineHeight: land ? 17 : 20 }}>
@@ -1568,7 +1577,7 @@ function Landed({ d }: { d: WrapData }) {
           {String(d.year)}
         </D>
         <D b size={land ? 17 : 20} color={p.red} style={{ lineHeight: land ? 17 : 20 }}>
-          ARRIVED
+          {t('wrap.arrived')}
         </D>
       </Animated.View>
     </View>
@@ -1578,7 +1587,7 @@ function Landed({ d }: { d: WrapData }) {
       <Pic url={d.playlist.thumb} icon={d.playlist.liked ? 'heart' : 'musical-notes'} size={land ? 46 : 56} r={12} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <D size={17} color={p.t2} lines={1}>
-          Most played playlist
+          {t('wrap.playlist')}
         </D>
         <D b size={26} lines={1}>
           {d.playlist.title}
@@ -1586,9 +1595,9 @@ function Landed({ d }: { d: WrapData }) {
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <D size={17} color={p.t2}>
-          Plays
+          {t('wrap.plays')}
         </D>
-        <D b size={26}>{num(d.playlist.plays)}</D>
+        <D b size={26}>{num(d.playlist.plays, locale)}</D>
       </View>
     </Well>
   );
@@ -1596,7 +1605,7 @@ function Landed({ d }: { d: WrapData }) {
     <Well style={{ padding: land ? 10 : 12, paddingHorizontal: 14 }}>
       <Bars seed={23} height={land ? 22 : 38} />
       <D b size={22} style={{ marginTop: land ? 4 : 8 }}>
-        See you on the next flight.
+        {t('wrap.bye')}
       </D>
     </Well>
   );
@@ -1606,7 +1615,7 @@ function Landed({ d }: { d: WrapData }) {
         left={
           <>
             <In>
-              <Lab>Arrival</Lab>
+              <Lab>{t('wrap.arrival')}</Lab>
             </In>
             <View pointerEvents="none">
               <LandedWord size={Math.min(84, (win.width / 2 - 40) / 2.95)} lineHeight={72} />
@@ -1621,12 +1630,12 @@ function Landed({ d }: { d: WrapData }) {
         right={
           <>
             <In i={L + 1} style={{ flexDirection: 'row', gap: 10 }}>
-              {stat('Minutes', num(d.seconds / 60))}
-              {stat('Songs', num(d.songs))}
+              {stat(t('wrap.minutesLabel'), num(d.seconds / 60, locale))}
+              {stat(t('wrap.songs'), num(d.songs, locale))}
             </In>
             <In i={L + 2} style={{ marginTop: 10, flexDirection: 'row', gap: 10 }}>
-              {stat('Top artist', d.artists[0]?.artist ?? '—', true)}
-              {stat('Longest streak', `${d.streak} ${d.streak === 1 ? 'day' : 'days'}`)}
+              {stat(t('wrap.topArtist'), d.artists[0]?.artist ?? '—', true)}
+              {stat(t('wrap.streak'), `${d.streak} ${d.streak === 1 ? t('wrap.day') : t('wrap.days')}`)}
             </In>
             {more && (
               <In i={L + 3} style={{ marginTop: 10 }}>
@@ -1645,7 +1654,7 @@ function Landed({ d }: { d: WrapData }) {
   return (
     <>
       <In>
-        <Lab>Arrival</Lab>
+        <Lab>{t('wrap.arrival')}</Lab>
       </In>
       <View pointerEvents="none" style={{ marginTop: 2 }}>
         <LandedWord size={Math.min(96, (win.width - 36) / 2.95)} lineHeight={84} />
@@ -1654,12 +1663,12 @@ function Landed({ d }: { d: WrapData }) {
         {who}
       </In>
       <In i={L + 1} style={{ marginTop: 14, flexDirection: 'row', gap: 10 }}>
-        {stat('Minutes', num(d.seconds / 60))}
-        {stat('Songs', num(d.songs))}
+        {stat(t('wrap.minutesLabel'), num(d.seconds / 60, locale))}
+        {stat(t('wrap.songs'), num(d.songs, locale))}
       </In>
       <In i={L + 2} style={{ marginTop: 10, flexDirection: 'row', gap: 10 }}>
-        {stat('Top artist', d.artists[0]?.artist ?? '—', true)}
-        {stat('Longest streak', `${d.streak} ${d.streak === 1 ? 'day' : 'days'}`)}
+        {stat(t('wrap.topArtist'), d.artists[0]?.artist ?? '—', true)}
+        {stat(t('wrap.streak'), `${d.streak} ${d.streak === 1 ? t('wrap.day') : t('wrap.days')}`)}
       </In>
       {more && (
         <In i={L + 3} style={{ marginTop: 10 }}>
@@ -1685,6 +1694,7 @@ const MANUAL = new Set<ScreenC>([WindowSeat, Flyover, Landed]);
 
 function Story({ d, onClose }: { d: WrapData; onClose: () => void }) {
   const p = usePal();
+  const { t } = useWrapCopy();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   // the flight over the playlists needs a playlist that was played
@@ -1739,13 +1749,13 @@ function Story({ d, onClose }: { d: WrapData; onClose: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {/* under everything: tap the left third to go back, anywhere else to go on */}
-      <Pressable accessibilityRole="button" accessibilityLabel="Next" style={StyleSheet.absoluteFill} onPress={(e) => go(e.nativeEvent.pageX < w * 0.3 ? -1 : 1)} />
+      <Pressable accessibilityRole="button" accessibilityLabel={t('wrap.next')} style={StyleSheet.absoluteFill} onPress={(e) => go(e.nativeEvent.pageX < w * 0.3 ? -1 : 1)} />
       {/* sideways: the notch and the home bar are on the sides and the bottom; the six bars and the title share one row */}
       <View pointerEvents="box-none" style={{ flex: 1, paddingTop: insets.top + (land ? 6 : 8), paddingBottom: padB, paddingLeft: padL, paddingRight: padR }}>
         {!land && <View pointerEvents="none">{bars}</View>}
         <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', marginTop: land ? 0 : 8, height: 36, gap: land ? 14 : 0 }}>
           <View pointerEvents="none" style={land ? undefined : { flex: 1 }}>
-            <D b size={19}>ZYX AIR · WRAP</D>
+            <D b size={19}>{t('wrap.header')}</D>
           </View>
           {land && (
             <View pointerEvents="none" style={{ flex: 1 }}>
@@ -1753,9 +1763,9 @@ function Story({ d, onClose }: { d: WrapData; onClose: () => void }) {
             </View>
           )}
           <View pointerEvents="none">
-            <Lab>{`FLIGHT ${d.year}`}</Lab>
+            <Lab>{t('wrap.flightYear', { year: d.year })}</Lab>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={onClose} style={{ marginLeft: land ? 0 : 10, width: 36, height: 36, borderRadius: 18, backgroundColor: p.dn, boxShadow: p.well, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('wrap.close')} hitSlop={10} onPress={onClose} style={{ marginLeft: land ? 0 : 10, width: 36, height: 36, borderRadius: 18, backgroundColor: p.dn, boxShadow: p.well, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="close" size={20} color={p.ink} />
           </Pressable>
         </View>
@@ -1780,6 +1790,8 @@ function Story({ d, onClose }: { d: WrapData; onClose: () => void }) {
 export function WrapHost() {
   const { open, origin } = useWrapState();
   const { theme } = useTheme();
+  const t = useT();
+  const copy = useMemo(() => ({ t, locale: localeTag(theme.language) }), [t, theme.language]);
   const reduced = useReducedMotion();
   const dark = theme.style === 'dot' ? theme.dot.dark : theme.colors.glassTint === 'dark';
   const pal = useMemo(() => makePal(dark), [dark]);
@@ -1857,6 +1869,7 @@ export function WrapHost() {
   if (!mounted) return null;
   return (
     <PalCtx.Provider value={pal}>
+    <WrapCopy.Provider value={copy}>
       <Animated.View style={[StyleSheet.absoluteFill, { zIndex: 50 }, outStyle]}>
         {shown && data && (
           <>
@@ -1873,11 +1886,12 @@ export function WrapHost() {
               ZYX AIR
             </D>
             <D b size={56} color="#16131F" style={{ lineHeight: 54 }}>
-              {`WRAP ${wrapYear() ?? new Date().getFullYear()}`}
+              {t('wrap.pill', { year: wrapYear() ?? new Date().getFullYear() })}
             </D>
           </Animated.View>
         </Animated.View>
       </Animated.View>
+    </WrapCopy.Provider>
     </PalCtx.Provider>
   );
 }

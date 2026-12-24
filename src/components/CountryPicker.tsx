@@ -4,8 +4,9 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';
-import { useT } from '../i18n';
-import { COUNTRIES, countryPicked, setCountry, useCountry } from '../data/country';
+import { localeTag, useT } from '../i18n';
+import { COUNTRIES, countryName, countryPicked, setCountry, useCountry } from '../data/country';
+import { useTheme } from '../theme/ThemeProvider';
 import { useScreenSize } from './ScreenSize';
 import { PopButtons, PopRow, PopTitle, PopupSheet, usePopLook } from './kit/Popup';
 
@@ -18,15 +19,17 @@ export function CountryPicker({ visible, onClose }: { visible: boolean; onClose:
 function Picker({ onClose }: { onClose: () => void }) {
   const look = usePopLook();
   const t = useT();
+  const { theme } = useTheme();
+  const locale = localeTag(theme.language);
   const { height } = useScreenSize();
   const current = useCountry();
   const auto = !countryPicked();
   const [q, setQ] = useState('');
   // the country in use comes first, then the rest from A to Z
-  const all = useMemo(() => [...COUNTRIES].sort((a, b) => Number(b.code === current) - Number(a.code === current)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = useMemo(() => [...COUNTRIES].map((c) => ({ ...c, name: countryName(c.code, locale) })).sort((a, b) => Number(b.code === current) - Number(a.code === current)), [current, locale]);
   const list = useMemo(() => {
     const k = fold(q.trim());
-    return k ? all.filter((c) => fold(c.name).includes(k) || c.code.toLowerCase() === k) : all;
+    return k ? all.filter((c) => fold(c.name).includes(k) || fold(countryName(c.code)).includes(k) || c.code.toLowerCase() === k) : all;
   }, [q, all]);
   return (
     <PopupSheet name="CountryPicker" fixed onClose={onClose} head={<PopTitle look={look} title={t('country.title')} sub={t('country.hint')} style={{ paddingTop: 32 }} />}>

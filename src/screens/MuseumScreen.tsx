@@ -13,7 +13,7 @@ import { useScreenSize } from '../components/ScreenSize';
 import { PixelRatio, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
-import { useT } from '../i18n';
+import { localeTag, useT } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode } from '../theme/pop';
 import { useDisplayFont } from '../theme/fonts';
@@ -68,7 +68,7 @@ export function MuseumScreen() {
   const isPop = popMode.on;
   const ink = popMode.ink;
   const { text, textSecondary, accent, onAccent, surface } = theme.colors;
-  const locale = theme.language === 'vi' ? 'vi-VN' : 'en-US';
+  const locale = localeTag(theme.language);
   const monthLabel = new Date(ym.y, ym.m, 1).toLocaleDateString(locale, { month: 'long' });
   const atNow = ym.y === now.getFullYear() && ym.m === now.getMonth();
   const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m}′`);

@@ -213,7 +213,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
           first
           left={<IconTile name="language" />}
           title={t('settings.language')}
-          right={<Seg options={LANGUAGES.map((l) => l.id)} value={theme.language} onSelect={setLanguage} labels={Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]))} />}
+          right={<Seg options={LANGUAGES.map((l) => l.id)} value={theme.language} onSelect={setLanguage} labels={Object.fromEntries(LANGUAGES.map((l) => [l.id, l.short]))} />}
         />
       </Group>
     </View>

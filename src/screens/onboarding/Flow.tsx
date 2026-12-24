@@ -15,7 +15,7 @@ import { AlexPixel } from '../../components/AlexFlat';
 import { Text, TextInput } from '../../components/T';
 import { useTheme } from '../../theme/ThemeProvider';
 import { deviceCountry } from '../../theme/deviceRegion';
-import { useT, type Language, type StringKey } from '../../i18n';
+import { detectLanguage, LANGUAGES, localeTag, useT, type Language, type StringKey } from '../../i18n';
 import { COUNTRIES, countryName, getCountry } from '../../data/country';
 import { AGE_GROUPS, OCCUPATIONS, saveAbout, type AgeGroup, type Occupation } from '../../data/about';
 import { DotChoice, DotTitle, DotTray, dotText, EASE_OUT, useDot } from './kit';
@@ -156,13 +156,7 @@ export function WelcomeStep({ onNext }: { onNext: () => void }) {
 
 // ---- Language (always in English: nothing is chosen yet) --------------------------------------------------------
 
-const deviceLanguage = (): Language => {
-  try {
-    return /^vi\b/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'vi' : 'en';
-  } catch {
-    return 'en';
-  }
-};
+const deviceLanguage = (): Language => detectLanguage();
 
 export function LanguageStep({ onNext, first }: { onNext: () => void; first?: boolean }) {
   const { theme, setLanguage } = useTheme();
@@ -175,10 +169,12 @@ export function LanguageStep({ onNext, first }: { onNext: () => void; first?: bo
   useEffect(() => {
     if (theme.language !== lang) setLanguage(lang);
   }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
-  const opts: { id: Language; title: string; sub: string }[] = [
-    { id: 'vi', title: 'Tiếng Việt', sub: 'Vietnamese' },
-    { id: 'en', title: 'English', sub: 'English' },
-  ];
+  const opts: { id: Language; lead: string; title: string; sub: string }[] = LANGUAGES.map((l) => ({
+    id: l.id,
+    lead: l.id === 'zh-Hans' ? '简' : l.id === 'zh-Hant' ? '繁' : l.id.toUpperCase(),
+    title: l.label,
+    sub: l.id === 'vi' ? 'Vietnamese' : l.id === 'en' ? 'English' : l.id === 'zh-Hans' ? 'Simplified Chinese' : 'Traditional Chinese',
+  }));
   return (
     <WelcomeFrame>
       <Animated.View entering={reduced ? FadeIn.duration(150) : FadeInDown.duration(360).easing(EASE_OUT)} style={{ flex: 1 }}>
@@ -187,7 +183,7 @@ export function LanguageStep({ onNext, first }: { onNext: () => void; first?: bo
         <Text style={[styles.sub, dotText(14), { color: d.t2 }]}>You can change it later in Settings.</Text>
         <DotTray>
           {opts.map((o) => (
-            <DotChoice key={o.id} lead={o.id.toUpperCase()} title={o.title} sub={o.id === phone ? `${o.sub} · matches your phone` : o.sub} on={lang === o.id} onPress={() => setLang(o.id)} />
+            <DotChoice key={o.id} lead={o.lead} title={o.title} sub={o.id === phone ? `${o.sub} · matches your phone` : o.sub} on={lang === o.id} onPress={() => setLang(o.id)} />
           ))}
         </DotTray>
       </Animated.View>
@@ -227,10 +223,12 @@ export function AboutFlow({ onDone, base = 2, preview }: { onDone: () => void; b
     onDone();
   };
 
+  const locale = localeTag(theme.language);
+  const named = useMemo(() => COUNTRIES.map((c) => ({ ...c, name: countryName(c.code, locale) })), [locale]);
   const list = useMemo(() => {
     const k = fold(q.trim());
-    return k ? COUNTRIES.filter((c) => fold(c.name).includes(k) || c.code.toLowerCase() === k) : COUNTRIES;
-  }, [q]);
+    return k ? named.filter((c) => fold(c.name).includes(k) || fold(countryName(c.code)).includes(k) || c.code.toLowerCase() === k) : named;
+  }, [q, named]);
 
   const enter = reduced ? FadeIn.duration(150) : (back ? FadeInLeft : FadeInRight).duration(300).easing(EASE_OUT);
   const exit = reduced ? undefined : FadeOut.duration(140);
@@ -253,9 +251,9 @@ export function AboutFlow({ onDone, base = 2, preview }: { onDone: () => void; b
           </View>
           {!q && (
             <>
-              <Text style={[styles.sectText, dotText(12), { color: d.t2 }]}>{(country === phone ? t('flow.country.detected') : countryName(country)).toUpperCase()}</Text>
+              <Text style={[styles.sectText, dotText(12), { color: d.t2 }]}>{(country === phone ? t('flow.country.detected') : countryName(country, locale)).toUpperCase()}</Text>
               <DotTray>
-                <DotChoice lead={country} title={countryName(country)} on onPress={() => {}} />
+                <DotChoice lead={country} title={countryName(country, locale)} on onPress={() => {}} />
               </DotTray>
             </>
           )}

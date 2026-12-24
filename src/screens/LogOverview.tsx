@@ -5,7 +5,7 @@ import { squareRadius } from '../components/Glass';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
-import { useT } from '../i18n';
+import { localeTag, useT } from '../i18n';
 import { dayOf, getDayLines, type DayMeta } from '../data/applog';
 import { Tap } from '../components/Tap';
 
@@ -96,7 +96,7 @@ export function LogCalendar({ days, label, onOpen, onSend }: Props) {
   });
   const [picked, setPicked] = useState<string>(days[0]?.day ?? today);
   const pickedMeta = byDay.get(picked);
-  const lang = theme.language === 'vi' ? 'vi-VN' : 'en-US';
+  const lang = localeTag(theme.language);
   const monthName = new Date(cursor.y, cursor.m, 1).toLocaleDateString(lang, { month: 'long', year: 'numeric' });
   const first = new Date(cursor.y, cursor.m, 1);
   const lead = (first.getDay() + 6) % 7; // Monday first

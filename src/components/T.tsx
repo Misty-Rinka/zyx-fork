@@ -11,6 +11,12 @@ import { fontEpoch, fontsLoaded } from '../theme/fonts';
 
 // Handjet is drawn small and narrow for its size: Dot text is set a step larger so it reads like the system font did
 const DOT_SCALE = 1.18;
+const CJK = /[\u3400-\u9FFF\uF900-\uFAFF]/;
+function hasCjk(children: unknown): boolean {
+  if (typeof children === 'string' || typeof children === 'number') return CJK.test(String(children));
+  if (Array.isArray(children)) return children.some(hasCjk);
+  return false;
+}
 
 function face(style: TextProps['style'], children?: unknown): TextStyle | null {
   const id = skinMode.id;
@@ -20,6 +26,8 @@ function face(style: TextProps['style'], children?: unknown): TextStyle | null {
   if (f.fontFamily) return null;
   // a lone symbol (▶ ••• ✓): the custom faces have no such glyph and iOS would swap in the colour emoji
   if (typeof children === 'string' && !/[0-9A-Za-z\u00C0-\u1EF9]/.test(children)) return null;
+  // Custom faces are Latin + Vietnamese only; Chinese uses the phone's own CJK font
+  if (hasCjk(children)) return null;
   const w = f.fontWeight === 'bold' ? 700 : f.fontWeight === 'normal' || f.fontWeight == null ? 400 : Number(f.fontWeight) || 400;
   if (id === 'dot') {
     const size = (f.fontSize ?? 14) * DOT_SCALE;

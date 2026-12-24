@@ -82,9 +82,7 @@ import { AppBackground, PageBackdrop } from './src/components/AppBackground';
 import { AmbientEffect } from './src/components/AmbientLayer';
 import { musicSupported, ytmusic } from './src/music/lazy';
 import { ThemeTransition } from './src/theme/ThemeTransition';
-import { AppUpdater } from './src/components/AppUpdater';
 import { AppGateLock } from './src/components/AppGateLock';
-import { UpdateNotice } from './src/components/UpdateNotice';
 import { GlassWarningHost } from './src/components/GlassWarning';
 import { StatusVeil } from './src/components/TabHeader';
 import { AuthGate } from './src/screens/AuthGate';
@@ -561,7 +559,6 @@ const StillHosts = React.memo(function StillHosts() {
       <CoverTintSync />
       <PerfInfo />
       <RoomSync />
-      <UpdateNotice />
       <GlassWarningHost />
       <AudioModeHost />
       <AccountDrawer />
@@ -887,7 +884,7 @@ function Root() {
 
 // Vùng nội dung (tab + các trang mở chồng). Màn hình ngang: chừa tai thỏ bên trái và chỗ của dock dọc bên phải,
 
-// zyxfork:// links (shared playlists, 05/12): open the page they point to, when the app starts from a link and while it runs
+// zyx:// links (shared playlists, 05/12): open the page they point to, when the app starts from a link and while it runs
 function DeepLinks() {
   const { push } = useNav();
   const pushRef = React.useRef(push);
@@ -1072,8 +1069,6 @@ export default function App() {
             <NavProvider>
               {/* Đổi bộ màu mượt cho cả app (chụp màn hình rồi tan dần) */}
               <Boot>
-                {/* Tự kiểm tra và tải bản cập nhật (không cần cài lại app) */}
-                <AppUpdater />
                 {/* Chưa đăng nhập: màn đăng nhập (Khách / Tài khoản ZYX / Google) */}
                 <AuthGate>
                   <ThemeTransition>

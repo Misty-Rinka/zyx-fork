@@ -1,18 +1,18 @@
-// Playlist share links (feedback from snow_cloud, 05/12). This fork uses zyxfork:// so links do not open the
-// original ZYX app. Pasted in Safari / Notes they open Zyx Fork on the right page. Chat apps (Discord, Messenger)
-// don't make custom schemes tappable; an https redirect page can come later.
-//   zyxfork://s/<id>              someone's public playlist on the ZYX server (shared_playlists.id)
-//   zyxfork://yt/playlist/<id>    a YouTube Music playlist
-//   zyxfork://yt/album/<id>       a YouTube Music album
-//   zyxfork://u/<id>              a user's profile (profile card Share button and the profile QR code, 07/12)
-// Incoming zyx:// links from the original app are still parsed so a pasted original link can be imported here.
+// Playlist share links (feedback from snow_cloud, 05/12). The app registers the zyx:// scheme (same as the original
+// ZYX app) so Google OAuth can return to zyx://auth-callback on the shared Supabase project. Pasted in Safari / Notes
+// they open the app on the right page. Chat apps (Discord, Messenger) don't make zyx:// tappable; an https redirect
+// page can come later.
+//   zyx://s/<id>              someone's public playlist on the ZYX server (shared_playlists.id)
+//   zyx://yt/playlist/<id>    a YouTube Music playlist
+//   zyx://yt/album/<id>       a YouTube Music album
+//   zyx://u/<id>              a user's profile (profile card Share button and the profile QR code, 07/12)
 import type { Page } from '../nav/Nav';
 import { currentAccount } from './auth';
 import { findSharedPlaylist } from './community';
 import { getPlaylist, setPlaylistPublic } from './db';
 import { syncSharedPlaylists } from './sharedSync';
 
-const FALLBACK_SCHEME = 'zyxfork';
+const FALLBACK_SCHEME = 'zyx';
 const LINK_SCHEME = '(?:zyxfork(?:-beta|-lab)?|zyx(?:-beta|-lab)?)';
 
 export function appScheme(): string {
@@ -52,7 +52,7 @@ export async function linkForMyPlaylist(localId: string): Promise<{ url: string;
   }
 }
 
-// zyxfork://… (or a pasted original zyx://…) → the page to open, or null when it isn't one of ours
+// zyx://… → the page to open, or null when it isn't one of ours
 export function pageForLink(url: string): Page | null {
   const m = url.match(new RegExp(`^${LINK_SCHEME}:\\/\\/([^?#]*)`, 'i'));
   if (!m) return null;

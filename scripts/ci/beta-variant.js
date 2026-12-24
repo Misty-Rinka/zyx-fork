@@ -7,7 +7,7 @@ const e = j.expo;
 e.name = 'Zyx Fork Beta';
 e.version = VERSION;
 e.runtimeVersion = VERSION;
-e.scheme = 'zyxfork-beta';
+e.scheme = 'zyx-beta';
 e.icon = './assets/beta/icon.png';
 // iOS takes its three looks from ios.icon, so the test app's badge has to be set there too
 e.ios.icon = { light: './assets/beta/icon.png', dark: './assets/beta/icon-dark.png', tinted: './assets/app-icons/zxal-tinted.png' };

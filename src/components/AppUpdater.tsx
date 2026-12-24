@@ -16,6 +16,7 @@ const CHECK_EVERY = 30 * 60 * 1000; // quay lại app thì kiểm tra lại, nh�
 //  - mở app (và mỗi lần quay lại app, cách nhau ít nhất 30 phút): hỏi xem có bản mới không
 //  - có thì tải ngầm, tải xong hỏi người dùng "Khởi động lại để cập nhật?"; chọn Để sau thì lần mở app sau tự dùng bản mới
 // Không làm gì trong Expo Go / lúc đang phát triển (expo-updates tắt ở đó) và trên web
+// Temporarily unused on this fork: App.tsx does not mount AppUpdater. Remount <AppUpdater /> there to turn checks back on.
 export function AppUpdater() {
   const t = useT();
   const tRef = useRef(t);

@@ -151,18 +151,17 @@ export async function resendCode(email: string): Promise<'ok' | 'tooSoon' | Auth
   }
 }
 
-// ---- Đăng nhập Google: mở trang Google trong trình duyệt của app, đăng nhập xong Google gọi ngược về app
-// This fork registers zyxfork:// (beta: zyxfork-beta://, lab: zyxfork-lab://) so the callback does not open the
-// original ZYX app. The scheme is read from the baked Expo config, which matches what prebuild registered.
-// Supabase must list these redirect URLs under Authentication > URL Configuration.
+// ---- Đăng nhập Google: mở trang Google trong trình duyệt của app, đăng nhập xong Google gọi ngược về app (zyx://auth-callback)
+// The original Supabase project already allows zyx://auth-callback (and zyx-beta / zyx-lab for those variants).
+// This fork keeps those same redirect URIs so Google login reaches the shared backend without dashboard changes.
+// Package / bundle IDs stay independent (com.mistyrinka.zyxfork) so the fork can sit beside the original app.
 function oauthRedirect(): string {
+  let id = '';
   try {
-    const C = (require('expo-constants') as typeof import('expo-constants')).default;
-    const s = C.expoConfig?.scheme;
-    const scheme = Array.isArray(s) ? s[0] : s;
-    if (typeof scheme === 'string' && scheme) return `${scheme}://auth-callback`;
+    id = (require('expo-application') as typeof import('expo-application')).applicationId ?? '';
   } catch {}
-  return 'zyxfork://auth-callback';
+  const scheme = id.endsWith('.zyxfork.lab') || id.endsWith('.zyx.lab') ? 'zyx-lab' : id.endsWith('.zyxfork.beta') || id.endsWith('.zyx.beta') ? 'zyx-beta' : 'zyx';
+  return `${scheme}://auth-callback`;
 }
 export const OAUTH_REDIRECT = oauthRedirect();
 

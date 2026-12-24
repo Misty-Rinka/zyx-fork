@@ -79,8 +79,8 @@ export async function getProfileCard(id: string): Promise<ProfileCard | null> {
   };
 }
 
-// Friend code (11/12): "zyx/<username>", "@username" or the bare username → that person's card; a zyxfork://u/<id>
-// (or original zyx://u/<id>) link works too. null = nobody has that code.
+// Friend code (11/12): "zyx/<username>", "@username" or the bare username → that person's card; a zyx://u/<id> link
+// works too. null = nobody has that code.
 export async function findByCode(code: string): Promise<ProfileCard | null> {
   requireAccount();
   const raw = code.trim();

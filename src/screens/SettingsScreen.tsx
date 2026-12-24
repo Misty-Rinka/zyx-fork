@@ -92,7 +92,8 @@ function useVersionText(): string {
       let code = '';
       try {
         const C = (require('expo-constants') as typeof import('expo-constants')).default;
-        code = C.expoConfig?.version ?? '';
+        const extra = C.expoConfig?.extra as { forkVersion?: string } | undefined;
+        code = extra?.forkVersion || C.expoConfig?.version || '';
       } catch {}
       const installed = info.appVersion && code && info.appVersion !== code ? `installed ${info.appVersion}` : '';
       if (alive) setText([code || info.appVersion || '?', channel, update, at, installed].filter(Boolean).join(' · '));

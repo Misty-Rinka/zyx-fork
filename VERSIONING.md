@@ -27,7 +27,7 @@
 1.5.0-fork.1-pre.1
 ```
 
-若這個欄位不存在，正式發行流程才退回使用 `expo.version`。日常維護時應始終寫入 `forkVersion`，不要依賴退回值。
+這個欄位必須存在。若缺少、格式不符，或其上游前綴與 `expo.version` 不一致，建置會在開始前失敗，不會改用 `expo.version` 當標籤。
 
 ## GitHub 標籤與發行命名
 
@@ -75,7 +75,7 @@ GitHub 上標記為正式發行，並設為最新正式版。標題同樣為 `Zy
 2. 根目錄的 `RELEASE_NOTES.md`
 3. 若上游版本有變，再更新 `expo.version`
 
-同一個 `forkVersion` 不可重複發布。若該標籤已存在，先遞增版本號，再重新建置。
+同一個 `forkVersion` 不可重複發布。若該標籤或 Release 已存在，先遞增版本號，再重新建置。建置開始前就會檢查格式、上游前綴與標籤，避免 Android 與 iOS 都編完才發現版本重複。
 
 ## 更新日誌語言
 
@@ -87,8 +87,8 @@ GitHub 上標記為正式發行，並設為最新正式版。標題同樣為 `Zy
 
 在 `main` 分支：
 
-- 在 GitHub 工作流程頁手動執行，或提交訊息含有 `[build]` 且不含 `[release]`：建立預發布。
-- 提交訊息含有 `[release]`：建立正式版。
+- 在 GitHub 工作流程頁手動執行，或提交訊息含有 `[build]` 且不含 `[release]`：建立預發布。此時 `forkVersion` 必須帶 `-pre.<M>`。
+- 提交訊息含有 `[release]`：建立正式版。此時 `forkVersion` 不可帶 `-pre.<M>`。
 
 兩種流程都會讀取 `expo.extra.forkVersion`，附上 `Zyx.apk`、`Zyx-32bit.apk`、`Zyx-unsigned.ipa`，並以 `RELEASE_NOTES.md` 作為發行說明。
 

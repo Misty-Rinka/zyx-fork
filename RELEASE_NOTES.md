@@ -1,43 +1,67 @@
-## ZYX v1.5.0
+【暫未進行實機驗證】
 
-This version is a new install: it changes native parts, so v1.4.0 cannot update to it from inside the app. Download it and install it over the old one; your library stays.
+# Zyx Fork v1.5.0-fork.1-pre.1
 
-### New
-- **Three new themes.** Default is now flat cards under a softly blurred dock, light and dark. Minimal is black, white and one grey, pictures too. Cartoon has chubby cards with snow lying on them. The old Default is still there, named Glass.
-- **Three new players.** Frame: a square cover with the time running round it. Fireplace: the cover set in brick above a burning fire, with the lyrics rising into the chimney. Minimal: black and white, with the lyrics opening in place of the cover. Hold the player to zoom out and pick one.
-- **Audio mode is a tape deck.** Any speed from 0.5x to 2x, a Reverb you can make deeper, Concert hall, Underwater, 8D, an equalizer with six or ten bands, crossfade up to 6 seconds, and the sleep timer.
-- **Wrap.** Your year in listening as a flight, opened from the bar on Home in December and January.
-- **Queue history.** The last 50 songs you heard. Previous goes back to the song you really heard, with shuffle too.
-- **Import from ZYX and SoundCloud.** Paste the link of a playlist a friend shared from ZYX to get your own copy, or a public SoundCloud playlist or album.
-- **Appearance as a shelf.** Swipe through large previews of every theme.
-- **Edit Home** is Home in miniature: drag the sections into the order you want.
-- **Everything in one list.** In Library, tap the lit button again to see playlists, albums and artists together.
-- **A Haptics switch** in Settings, Playback, and one that pauses your listening history.
+這是預發布版本，以原版 Zyx `v1.5.0` 為基礎。適合先安裝試用，確認語言、登入與並存安裝都正常後，再等待後續正式版。
 
-### Better
-- Library, the playlist page, Edit profile, the account panel and every popup were redrawn.
-- Pages and tabs slide side by side, start moving at once and open lighter.
-- Android opens the player sooner, stays at the highest refresh rate on Android 15 and later, and starts faster after an install. A phone with little memory is told once that the Glass theme is heavy, with lighter ones to pick.
-- The Minimal and Frame players have sideways layouts. A player without one now stays upright.
+## 多語言支援
 
-### Fixed
-- Downloaded playlists, albums and covers show with no network.
-- Library remembers what you were looking at (playlists, albums, artists) and its order after a restart.
-- The three dots beside a song are easier to hit, and the Vinyl, Frame and Fireplace players have them too.
-- Search gives up on a slow answer and tries again instead of showing nothing.
-- A new song no longer starts at the previous song's position, and the queue is no longer skipped through when YouTube refuses song after song.
-- Albums that came up empty open, and songs played from an album show their artist.
-- Android asks for the notification permission, so the player's controls show on Android 13 and later.
-- Slowed and sped-up sound is clean, no longer drifts, and no longer drops out when you come back to the app.
-- A crash when changing songs with a sound mode or another speed on.
-- Two more Android crashes, and a freeze on iPhone after leaving the app in the middle of a swipe.
+介面現在支援七種語言：英文、越南文、簡體中文、繁體中文（國語）、日文、韓文、泰文。七份語言表使用同一組 1,484 條字串。
 
-### Still being watched
-- Android phones with less power can feel slow in the first moments after opening the app.
-- "Couldn't play" on some networks: YouTube gives some networks no link for a song. The message now says so.
-- The server is sometimes slow or unreachable. If sign-in, Feed or your backup does not load, try again later and tell us on Discord.
-- Live is closed while its rooms are rebuilt.
+第一次開啟時，應用程式會依系統語言自動選擇介面語言：
 
-### Which file
-- **Android:** `Zyx.apk`. If it does not install on an old phone, use `Zyx-32bit.apk`.
-- **iPhone:** `Zyx-unsigned.ipa`, signed with ESign, SideStore or Sideloadly.
+- `zh-Hans`、`zh-CN`、`zh-SG` 對應簡體中文
+- `zh-Hant`、`zh-TW`、`zh-HK`、`zh-MO` 對應繁體中文
+- 日文、韓文、泰文依系統語言標籤對應
+- 無法對應時，預設使用英文
+
+在 iPhone 上，會先讀取使用者偏好的介面語言，再參考地區格式。因此即使地區設為其他國家，只要系統語言是繁體中文，仍會進入繁體中文介面。
+
+日期、數字、國家或地區名稱、相對時間，以及年度回顧文字，都會跟著目前選擇的語言顯示。
+
+## 語言選擇畫面
+
+設定、帳戶側欄與首次使用導覽，都會開啟同一套分組語言列表。每一列包含：
+
+- 旗幟
+- 該語言的本地名稱
+- 以目前介面語言顯示的語言名稱
+- 單選標記
+
+## 系統預設字型
+
+整個應用程式改用系統預設字型，不再套用內建的自訂字型。中文、日文、韓文與泰文可以穩定顯示，標題、導覽、年度回顧、海灘播放器與壁爐播放器的文字也維持一致。
+
+## 與原版並存安裝
+
+這個分叉可以和原版 Zyx 裝在同一支手機上：
+
+- 應用程式名稱：`Zyx Fork`
+- Android 套件名稱與 iOS Bundle ID：`com.mistyrinka.zyxfork`
+
+Google 登入仍回到原有的 `zyx://auth-callback`，因此可以繼續使用原本的後端，雲端資料也能共用。使用者名稱或電子郵件加密碼、以及訪客模式，都維持可用。
+
+## 更新方式
+
+這個分叉已關閉原作者的 Expo 線上更新，安裝後的程式內容以該次建置為準，不會再從原作者的更新伺服器下載。應用程式內的自動更新檢查與 GitHub 更新提示也先暫時拿掉。之後若要換成新版本，請重新下載安裝檔並覆蓋安裝。
+
+Android 安裝檔使用本分叉自己的發行簽署金鑰，之後的分叉版本可以互相覆蓋升級。
+
+## 安裝
+
+### Android
+
+1. 下載 `Zyx.apk`，在手機上開啟後安裝。
+2. 若系統詢問，請允許瀏覽器或檔案應用程式安裝未知來源的應用程式。
+3. 較舊的 32 位元手機若無法安裝 `Zyx.apk`，請改用 `Zyx-32bit.apk`。
+
+### iPhone
+
+這個應用程式尚未上架 App Store，需要自行簽署後安裝：
+
+1. 下載 `Zyx-unsigned.ipa`。
+2. 使用 Sideloadly、AltStore、SideStore、ESign 或 TrollStore 簽署並安裝。
+
+## 同一支手機同時安裝原版時
+
+原版 Zyx 與 Zyx Fork 都使用 `zyx://`。若兩套應用程式同時安裝，開啟 `zyx://` 連結或完成 Google 登入時，系統可能跳出選擇視窗，請選 `Zyx Fork`。在 iPhone 上，Google 登入通常會由應用程式內的驗證流程直接接回，不一定會出現選擇視窗。

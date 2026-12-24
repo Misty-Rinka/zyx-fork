@@ -8,9 +8,12 @@
 # This fork disables Expo OTA updates. Installed builds keep the JS bundled at build time and never
 # download from the original author's Expo project. Ship JS changes with a new [build], not [update] / [hotfix].
 #
-# BẢN ỔN ĐỊNH cho người dùng (từ v1.1.0): commit có chữ [release] (trên nhánh main) →
-#  - build APK + IPA
-#  - tạo Release chính thức "ZYX v<version>" (không phải pre-release, đánh dấu Latest), tag v<version>
+# 預發布與正式版（main）：
+#  - 版本號只讀 app.json 的 expo.extra.forkVersion，缺少或格式不符就在建置前失敗
+#  - 手動執行，或提交訊息含 [build] 且不含 [release] → 預發布，且 forkVersion 必須帶 -pre.<M>
+#  - 提交訊息含 [release] → 正式發行，且 forkVersion 不可帶 -pre.<M>
+#  - 標題為「Zyx Fork v<forkVersion>」，說明文字讀取 RELEASE_NOTES.md（繁體中文）
+#  - 命名規則見 VERSIONING.md
 #
 # BETA app ("ZYX Beta", installs next to the stable app): on the `beta` branch, [build] builds the beta
 #  variant (scripts/ci/beta-variant.js) and only uploads the APK/IPA as workflow artifacts — no GitHub Release.
@@ -25,7 +28,33 @@ on:
 # Push bình thường thì 2 job bên dưới bị bỏ qua (không tốn gì), chỉ build khi lời nhắn commit có [build]
 
 jobs:
+  # Fail before the long Android / iOS builds if the fork version is missing, malformed,
+  # mismatched with expo.version, or already published.
+  preflight:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]') || contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # contents:write is required to see draft releases. A read-only token gets 404
+      # for drafts, while git ls-remote still sees the draft tag, which would falsely
+      # fail a second release-* build.
+      contents: write
+    outputs:
+      fork_version: ${{ steps.ver.outputs.fork_version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: 檢查分叉版本號
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORK_RELEASE_MODE: ${{ github.ref_name == 'main' && (contains(github.event.head_commit.message, '[release]') && 'stable' || 'prerelease') || (startsWith(github.ref_name, 'release-') && 'draft' || 'validate') }}
+        run: node scripts/ci/check-fork-version.js
+
   android:
+    needs: [preflight]
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]') || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -86,6 +115,7 @@ jobs:
             Zyx-32bit.apk
 
   ios:
+    needs: [preflight]
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]') || contains(github.event.head_commit.message, '[release]')
     runs-on: macos-26
     timeout-minutes: 90
@@ -143,7 +173,7 @@ jobs:
 
   # Gom 2 file vào một bản Release (trang chính repo -> Releases ở cột phải): tải thẳng, không bị nén zip
   release:
-    needs: [android, ios]
+    needs: [preflight, android, ios]
     if: github.ref_name != 'beta' && github.ref_name != 'lab'
     runs-on: ubuntu-latest
     permissions:
@@ -157,45 +187,51 @@ jobs:
       - uses: actions/checkout@v5
         with:
           path: src
-      - name: Tạo Release chính thức (bản ổn định)
-        if: contains(github.event.head_commit.message, '[release]')
+      - name: 再次檢查分叉版本號
+        working-directory: src
         env:
           GH_TOKEN: ${{ github.token }}
+          FORK_RELEASE_MODE: ${{ github.ref_name == 'main' && (contains(github.event.head_commit.message, '[release]') && 'stable' || 'prerelease') || (startsWith(github.ref_name, 'release-') && 'draft' || 'validate') }}
+        run: node scripts/ci/check-fork-version.js
+      - name: 建立正式 Release
+        if: ${{ github.ref_name == 'main' && contains(github.event.head_commit.message, '[release]') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ needs.preflight.outputs.fork_version }}
         run: |
-          VER=$(node -p "require('./src/app.json').expo.version")
           NOTES=src/RELEASE_NOTES.md
-          [ -f "$NOTES" ] || { echo "ZYX v$VER" > notes.md; NOTES=notes.md; }
+          [ -f "$NOTES" ] || { echo "缺少 src/RELEASE_NOTES.md，正式版說明必須使用繁體中文更新日誌"; exit 1; }
           gh release create "v$VER" out/Zyx.apk out/Zyx-32bit.apk out/Zyx-unsigned.ipa \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "ZYX v$VER" --notes-file "$NOTES"
+            --title "Zyx Fork v$VER" --notes-file "$NOTES"
       # A release candidate: [build] on a branch named release-<version>. The same files a stable release has (production
       # channel), kept as a DRAFT that only the repo's owner sees. Publishing it later is turning the draft off.
       - name: Draft release (release-* branch)
         if: ${{ startsWith(github.ref_name, 'release-') && !contains(github.event.head_commit.message, '[release]') }}
         env:
           GH_TOKEN: ${{ github.token }}
+          VER: ${{ needs.preflight.outputs.fork_version }}
         run: |
-          VER=$(node -p "require('./src/app.json').expo.version")
+          NOTES=src/RELEASE_NOTES.md
+          [ -f "$NOTES" ] || { echo "缺少 src/RELEASE_NOTES.md，草稿說明必須使用繁體中文更新日誌"; exit 1; }
           # An older draft of this version is replaced. A published release is never touched
           for ID in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq ".[] | select(.draft and .tag_name == \"v$VER\") | .id"); do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$ID"
           done
           gh release create "v$VER" out/Zyx.apk out/Zyx-32bit.apk out/Zyx-unsigned.ipa \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "ZYX v$VER" --notes-file src/RELEASE_NOTES.md
-      - name: Tạo Release
-        if: ${{ !contains(github.event.head_commit.message, '[release]') && !startsWith(github.ref_name, 'release-') }}
+            --title "Zyx Fork v$VER" --notes-file "$NOTES"
+      - name: 建立預發布
+        if: ${{ github.ref_name == 'main' && !contains(github.event.head_commit.message, '[release]') }}
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: test-build-${{ github.run_number }}
+          VER: ${{ needs.preflight.outputs.fork_version }}
         run: |
-          gh release create "$TAG" out/Zyx.apk out/Zyx-32bit.apk out/Zyx-unsigned.ipa \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Zyx test build ${{ github.run_number }}" \
-            --notes "Bản build thử nghiệm từ nhánh \`$GITHUB_REF_NAME\` (commit $GITHUB_SHA).
-          - Android: tải \`Zyx.apk\` rồi cài thẳng lên máy.
-          - Old 32-bit Android phones (Zyx.apk will not install): \`Zyx-32bit.apk\`.
-          - iPhone: tải \`Zyx-unsigned.ipa\`, ký và cài bằng ESign / Sideloadly."
+          NOTES=src/RELEASE_NOTES.md
+          [ -f "$NOTES" ] || { echo "缺少 src/RELEASE_NOTES.md，預發布說明必須使用繁體中文更新日誌"; exit 1; }
+          gh release create "v$VER" out/Zyx.apk out/Zyx-32bit.apk out/Zyx-unsigned.ipa \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Zyx Fork v$VER" --notes-file "$NOTES"
 
   # ZYX Beta: one rolling pre-release "ZYX Beta" (tag beta-latest), replaced by every beta [build],
   # so the Releases page only ever shows a single beta entry next to the stable releases.
@@ -220,12 +256,13 @@ jobs:
           gh release delete beta-latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
           gh release create beta-latest out/ZYX-Beta.apk out/ZYX-Beta-32bit.apk out/ZYX-Beta-unsigned.ipa \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "ZYX Beta (build ${{ github.run_number }})" \
-            --notes "Beta build ${{ github.run_number }} from the \`beta\` branch (commit $GITHUB_SHA).
-          ZYX Beta installs next to the stable app — it does not replace it.
-          - Android: download \`ZYX-Beta.apk\` and install.
-          - Old 32-bit Android phones (ZYX-Beta.apk will not install): \`ZYX-Beta-32bit.apk\`.
-          - iPhone: download \`ZYX-Beta-unsigned.ipa\` and sign it with ESign / Sideloadly / AltStore."
+            --title "Zyx Fork Beta（建置 ${{ github.run_number }}）" \
+            --notes "這是來自 \`beta\` 分支的測試建置 ${{ github.run_number }}（提交 $GITHUB_SHA）。
+          Zyx Fork Beta 可與正式版並存安裝，不會取代正式版。
+          這個滾動預發布的標籤仍是 \`beta-latest\`，安裝檔也沿用原本的檔名。
+          - Android：下載 \`ZYX-Beta.apk\` 後直接安裝。
+          - 較舊的 32 位元 Android 手機若無法安裝 \`ZYX-Beta.apk\`，請改用 \`ZYX-Beta-32bit.apk\`。
+          - iPhone：下載 \`ZYX-Beta-unsigned.ipa\`，再以 ESign、Sideloadly 或 AltStore 簽署安裝。"
 
   # ZYX Lab builds are NOT published as a Release (07/12: Tyson wants Lab hidden from the public Releases page).
   # Download them from the run's Artifacts (Zyx-android / Zyx-ios), signed in to GitHub.

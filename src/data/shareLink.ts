@@ -10,10 +10,12 @@ import type { Page } from '../nav/Nav';
 import { currentAccount } from './auth';
 import { findSharedPlaylist } from './community';
 import { getPlaylist, setPlaylistPublic } from './db';
+import { LINK_SCHEME } from './linkScheme';
 import { syncSharedPlaylists } from './sharedSync';
 
+export { profileIdFromLink } from './linkScheme';
+
 const FALLBACK_SCHEME = 'zyx';
-const LINK_SCHEME = '(?:zyxfork(?:-beta|-lab)?|zyx(?:-beta|-lab)?)';
 
 export function appScheme(): string {
   try {
@@ -28,11 +30,6 @@ export function appScheme(): string {
 export const sharedLink = (serverId: string) => `${appScheme()}://s/${serverId}`;
 export const ytLink = (kind: 'playlist' | 'album', id: string) => `${appScheme()}://yt/${kind}/${id}`;
 export const userLink = (userId: string) => `${appScheme()}://u/${userId}`;
-
-export function profileIdFromLink(url: string): string | null {
-  const m = url.trim().match(new RegExp(`^${LINK_SCHEME}:\\/\\/u\\/([0-9a-f-]{36})`, 'i'));
-  return m ? m[1] : null;
-}
 
 // A local playlist of mine: make it public if needed, push it to the server, then return its link.
 // null + reason when it can't be shared (not signed in, upload failed)

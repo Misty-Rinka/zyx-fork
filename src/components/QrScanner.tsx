@@ -17,7 +17,7 @@ import { popMode } from '../theme/pop';
 import { useNav } from '../nav/Nav';
 import { currentAccount } from '../data/auth';
 import { getProfileCard, NeedAccount, ProfileCard, setFollow } from '../data/community';
-import { profileIdFromLink } from '../data/shareLink';
+import { profileIdFromLink } from '../data/linkScheme';
 import { setQrScanner } from './QrSheet';
 import { Tap } from './Tap';
 

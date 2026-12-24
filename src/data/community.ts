@@ -2,6 +2,7 @@
 // Tất cả nằm trên Supabase (supabase/004_community.sql). Khách xem được, muốn thích / bình luận / theo dõi thì cần tài khoản
 import { alexReact } from './alexEyes';
 import { currentAccount } from './auth';
+import { profileIdFromLink } from './linkScheme';
 import type { Attachment, Post } from './social';
 
 const sb = () => (require('../backend/supabase') as typeof import('../backend/supabase')).supabase;
@@ -84,8 +85,8 @@ export async function getProfileCard(id: string): Promise<ProfileCard | null> {
 export async function findByCode(code: string): Promise<ProfileCard | null> {
   requireAccount();
   const raw = code.trim();
-  const link = raw.match(/^(?:zyxfork(?:-beta|-lab)?|zyx(?:-beta|-lab)?):\/\/u\/([0-9a-f-]{36})/i);
-  if (link) return getProfileCard(link[1]);
+  const linkId = profileIdFromLink(raw);
+  if (linkId) return getProfileCard(linkId);
   const u = raw.toLowerCase().replace(/^zyx\//, '').replace(/^@/, '');
   if (!/^[a-z0-9_.]{3,20}$/.test(u)) return null;
   const { data, error } = await sb().rpc('user_by_username', { p_username: u });

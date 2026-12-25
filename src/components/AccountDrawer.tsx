@@ -211,16 +211,30 @@ export function AccountDrawer() {
 
   const GAP = toon ? 12 : 10;
   const small = height < (toon ? 900 : 760);
-  // The two rows of tiles share what the rest leaves (header, small tiles, Collection, Support, three rows); their
-  // drawings shrink with them. Cartoon also needs room for the snow above each row
+  // The two rows of tiles share what the rest leaves (header, small tiles, Collection, three rows); their
+  // drawings shrink with them. Cartoon also needs room for the snow above each row.
+  // Support used to sit above the list. Tiles stay near the old 120 cap and their drawings scale only as
+  // far as the tile width allows, so leftover height is shared as even section gaps instead of empty
+  // bands or a blank middle inside each tile.
   const PAD_T = toon ? 20 : 12;
   const PAD_B = toon ? 10 : 11;
   const GRID_GAP = toon ? 22 : GAP;
   const room = height - insets.top - insets.bottom;
   const colH = toon ? 108 : 100;
-  const rowH = Math.max(toon ? (land ? 82 : 88) : 76, Math.min(120, Math.floor((land ? room - 26 - colH - 58 - GAP * 2 - GRID_GAP : room - (small ? 28 : 36) - 58 - 48 - colH - (toon ? 64 : 58) - 3 * ROW_H - GAP * 5 - GRID_GAP - (toon ? 34 : 12)) / 2)));
+  const headerH = small ? 52 : 58;
+  const miniH = toon ? 50 : 46;
+  const reserved = land
+    ? 26 + colH + GAP + GRID_GAP
+    : (small ? 28 : 36) + headerH + (GAP + 4) + miniH + colH + 3 * ROW_H + GAP * 3 + GRID_GAP + (toon ? 18 : 8);
+  const ROW_MIN = toon ? (land ? 82 : 88) : 76;
   const words = 35; // the two lines under a drawing
-  const k = Math.max(0.4, Math.min(1, (rowH - PAD_T - PAD_B - words - 6) / 52));
+  // Home is the widest drawing (74). Scale stops before it meets the tile's inner edge.
+  const tileInnerW = Math.max(48, Math.floor((W - 32 - GAP) / 2) - 28 - (pop ? 2 : 0));
+  const kMax = land ? 1 : Math.max(1, Math.min(1.5, (tileInnerW - 4) / 74));
+  const ROW_MAX = land ? 120 : Math.max(120, Math.min(152, Math.round(PAD_T + PAD_B + words + 6 + 52 * kMax)));
+  const fillH = Math.floor((room - reserved) / 2);
+  const rowH = Math.max(ROW_MIN, Math.min(ROW_MAX, fillH));
+  const k = Math.max(0.4, Math.min(kMax, (rowH - PAD_T - PAD_B - words - 6) / 52));
   let order = 0;
   const fade = () => (reduced || apple ? undefined : FadeIn.duration(220).delay(90 + order++ * 35));
 
@@ -259,10 +273,10 @@ export function AccountDrawer() {
         <RingAvatar size={small ? 52 : 58} ring={streak.border} frame={mat ? null : frame} animated uri={profile.avatar} color={profile.avatarColor} initial={profile.name.slice(0, 1).toUpperCase()} />
       </Tap>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '700' }}>
-          {profile.name}
-          {profile.tag ? <Text style={{ color: soft, fontSize: 14, fontWeight: '500' }}>{` #${profile.tag}`}</Text> : null}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '700', flexShrink: 1 }}>{profile.name}</Text>
+          {profile.tag ? <Text numberOfLines={1} style={{ color: soft, fontSize: 14, fontWeight: '500', flexShrink: 0 }}>{` #${profile.tag}`}</Text> : null}
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 3 }}>
           <Pressable onPress={go(() => requestTab('library'))} hitSlop={8} accessibilityRole="button">
             <Text numberOfLines={1} style={{ color: soft, fontSize: 14 }}>{t('drawer.viewProfile')}</Text>
@@ -355,7 +369,7 @@ export function AccountDrawer() {
           {/* content only: the panel's surface is behind the app (DrawerPush) */}
           <Animated.View style={[styles.panel, { width: W }, panelStyle]}>
             {land ? (
-              // sideways: left = me, the two small tiles and the list; right = Collection, the tiles and Support
+              // sideways: left = me, the two small tiles and the list; right = Collection and the tiles
               <View style={{ flex: 1, flexDirection: 'row', paddingTop: insets.top + 14, paddingBottom: insets.bottom + 12, paddingLeft: 20, paddingRight: 16 + insets.right, gap: 16 }}>
                 <View style={{ flex: 0.44, justifyContent: 'space-between', gap: GAP }}>
                   {meEl}
@@ -368,8 +382,9 @@ export function AccountDrawer() {
                 </ScrollView>
               </View>
             ) : (
-              // it fits every usual phone; a very short one can scroll to the last rows
-              <ScrollView bounces={false} alwaysBounceVertical={false} overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + (small ? 14 : 22), paddingBottom: insets.bottom + 14, paddingHorizontal: 16, gap: GAP, justifyContent: 'space-between' }}>
+              // it fits every usual phone; a very short one can scroll to the last rows.
+              // Tiles keep their designed height; leftover space is shared evenly, including the ends, so no one gap becomes a band.
+              <ScrollView bounces={false} alwaysBounceVertical={false} overScrollMode="never" showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + (small ? 14 : 22), paddingBottom: insets.bottom + 14, paddingHorizontal: 16, gap: GAP, justifyContent: 'space-evenly' }}>
                 <View style={{ gap: GAP + 4 }}>
                   {meEl}
                   {minisEl}

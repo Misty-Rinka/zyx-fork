@@ -7,6 +7,31 @@ import {
   languageFromLocale,
   normalizeLanguage,
 } from './language.ts';
+import { en, vi } from './strings.ts';
+import { es } from './es.ts';
+import { fr } from './fr.ts';
+import { ja } from './ja.ts';
+import { ko } from './ko.ts';
+import { ru } from './ru.ts';
+import { th } from './th.ts';
+import { zhHans } from './zhHans.ts';
+import { zhHant } from './zhHant.ts';
+
+const TABLES = { en, vi, zhHans, zhHant, ja, ko, th, ru, fr, es } as const;
+
+function placeholders(value: string) {
+  return [...value.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1]).sort();
+}
+
+// Leftover mask tokens from machine translation: XX, XXX, XX0, XX1X, X1X, and Cyrillic ХХ.
+// These tables have no legitimate word that contains those tokens.
+function hasMtArtifact(value: string) {
+  return /(?:^|[^A-Za-z])XX+(?:\d|[A-Z]|$|[^a-z])/.test(value) || /XX\d/.test(value) || /X\dX/.test(value) || /ХХ/.test(value);
+}
+
+function hasRepeatRun(value: string) {
+  return /(.)\1{7,}/.test(value) || /(\b\S+\b)(?:\s+\1){4,}/.test(value) || /(.{2,16})\1{5,}/.test(value);
+}
 
 describe('normalizeLanguage', () => {
   it('keeps every supported app language id', () => {
@@ -90,5 +115,45 @@ describe('languageForSharedAbout', () => {
     assert.equal(languageForSharedAbout('ru'), null);
     assert.equal(languageForSharedAbout('fr'), null);
     assert.equal(languageForSharedAbout('es'), null);
+  });
+});
+
+describe('locale tables', () => {
+  const keys = Object.keys(en) as (keyof typeof en)[];
+
+  it('keeps every locale on the same keys as English', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      assert.deepEqual(Object.keys(table).sort(), [...keys].sort(), name);
+    }
+  });
+
+  it('keeps every {var} placeholder name and count identical to English', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      if (name === 'en') continue;
+      for (const key of keys) {
+        assert.deepEqual(placeholders(table[key]), placeholders(en[key]), `${name} ${key}`);
+      }
+    }
+  });
+
+  it('rejects leftover machine-translation placeholder artifacts', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      for (const key of keys) {
+        assert.equal(hasMtArtifact(table[key]), false, `${name} ${key}: ${table[key]}`);
+      }
+    }
+  });
+
+  it('rejects hallucinated length blowups and long repeated runs', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      if (name === 'en') continue;
+      for (const key of keys) {
+        const source = en[key];
+        const value = table[key];
+        const limit = Math.max(96, source.length * 5);
+        assert.ok(value.length <= limit, `${name} ${key} length ${value.length} > ${limit}`);
+        assert.equal(hasRepeatRun(value) && !hasRepeatRun(source), false, `${name} ${key}: ${value.slice(0, 80)}`);
+      }
+    }
   });
 });

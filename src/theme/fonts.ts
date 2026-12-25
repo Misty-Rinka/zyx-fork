@@ -58,6 +58,10 @@ const PRESET_ASSETS: Record<string, number> = {
 
 // Load only the face the user picked. HarmonyOS Sans SC is ~8.5 MB, so the other presets stay unloaded
 // until they are chosen or previewed.
+// Android 12+ (this app's minSdk): expo-font registers the face with ReactFontManager.addCustomFont.
+// Text that also sets fontWeight 600/700 then calls Typeface.create(customFace, weight), which
+// synthesizes bold on that face. It does not fall back to the system font. A real Bold file for
+// HarmonyOS Sans SC would add about 8 MB, so the bundled presets stay Regular only.
 export async function loadPresetFace(name: string): Promise<boolean> {
   if (Font.isLoaded(name)) return true;
   const asset = PRESET_ASSETS[name];

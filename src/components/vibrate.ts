@@ -23,7 +23,7 @@ AsyncStorage.getItem(KEY)
 export function setHaptics(on: boolean) {
   apply(!on);
   AsyncStorage.setItem(KEY, on ? '0' : '1').catch(() => {});
-  if (on) void selectionAsync();
+  if (on) void selectionAsync().catch(() => {});
 }
 export const useHaptics = () =>
   useSyncExternalStore(
@@ -35,8 +35,9 @@ export const ImpactFeedbackStyle = Lib.ImpactFeedbackStyle;
 export const NotificationFeedbackType = Lib.NotificationFeedbackType;
 export const AndroidHaptics = Lib.AndroidHaptics;
 
-const run = async (f: () => Promise<void>) => {
-  if (!off) await f();
+const run = (f: () => Promise<void>) => {
+  if (off) return Promise.resolve();
+  return f().catch(() => {});
 };
 
 async function androidOr(type: Lib.AndroidHaptics, fallback: () => Promise<void>) {
@@ -48,7 +49,7 @@ async function androidOr(type: Lib.AndroidHaptics, fallback: () => Promise<void>
       // fall through to the Vibrator path
     }
   }
-  await fallback();
+  await fallback().catch(() => {});
 }
 
 export const selectionAsync = () =>

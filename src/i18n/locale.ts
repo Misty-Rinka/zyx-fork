@@ -1,5 +1,8 @@
 import { I18nManager, NativeModules, Platform } from 'react-native';
 import type { Language } from './strings';
+import { languageFromLocale } from './language';
+
+export { languageFromLocale } from './language';
 
 // BCP 47 tags used for dates, numbers and country names
 export function localeTag(lang: Language): string {
@@ -14,28 +17,6 @@ export function localeTag(lang: Language): string {
 
 export function isChinese(lang: Language): boolean {
   return lang === 'zh-Hans' || lang === 'zh-Hant';
-}
-
-// Map a system locale onto one of the app languages.
-// zh-Hans / zh-CN / zh-SG → Simplified; zh-Hant / zh-TW / zh-HK / zh-MO → Traditional.
-export function languageFromLocale(raw: string | undefined | null): Language | null {
-  if (!raw) return null;
-  const loc = raw.trim().replace(/_/g, '-');
-  if (!loc) return null;
-  const lower = loc.toLowerCase();
-  if (lower === 'vi' || lower.startsWith('vi-')) return 'vi';
-  if (lower === 'ja' || lower.startsWith('ja-')) return 'ja';
-  if (lower === 'ko' || lower.startsWith('ko-')) return 'ko';
-  if (lower === 'th' || lower.startsWith('th-')) return 'th';
-  if (lower === 'zh' || lower.startsWith('zh-')) {
-    const parts = lower.split('-');
-    const script = parts.find((p) => p === 'hans' || p === 'hant');
-    const region = parts.find((p) => p.length === 2 && p !== 'zh');
-    if (script === 'hant' || region === 'tw' || region === 'hk' || region === 'mo') return 'zh-Hant';
-    return 'zh-Hans';
-  }
-  if (lower === 'en' || lower.startsWith('en-')) return 'en';
-  return null;
 }
 
 function deviceLocales(): string[] {

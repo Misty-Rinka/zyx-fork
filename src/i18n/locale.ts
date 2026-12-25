@@ -15,7 +15,7 @@ export function localeTag(lang: Language): string {
   if (lang === 'ru') return 'ru-RU';
   if (lang === 'fr') return 'fr-FR';
   if (lang === 'es') return 'es-ES';
-  return 'en-GB';
+  return 'en-US';
 }
 
 export function isChinese(lang: Language): boolean {

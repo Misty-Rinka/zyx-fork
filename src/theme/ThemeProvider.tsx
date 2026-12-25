@@ -323,6 +323,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     derive({ ...defaultTheme, preset: systemPreset(Appearance.getColorScheme()), home: { ...defaultTheme.home, trendingRegion: deviceTrendingRegion() } })
   );
   const [ready, setReady] = useState(false);
+  // Default theme language is always `en`, so restore must not treat that seed as a choice.
+  // A stored key, a saved theme language, or setLanguage() (onboarding / Settings) counts.
+  const languageChosenRef = useRef(false);
 
   // 09/12 (Tyson): Trending follows the listener's country (data/country.ts) — no region picker any more. A country
   // YouTube Music has no chart for shows the global chart (the loader falls back, data/homeData.ts).
@@ -347,10 +350,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           const t = sanitize(merge(defaultTheme, migrate(saved)));
           // Never picked a Trending region (saved before this setting existed): use the phone's country
           if (!saved?.home?.trendingRegion) t.home = { ...t.home, trendingRegion: deviceTrendingRegion() };
+          const savedLang = normalizeLanguage(saved?.language);
           if (storedLang) t.language = storedLang;
+          if (storedLang || savedLang) languageChosenRef.current = true;
           appLog('ui', `device country: ${deviceCountry() ?? '?'} → trending ${t.home.trendingRegion}`);
           setThemeState(t);
+          if (!storedLang && savedLang) AsyncStorage.setItem(LANGUAGE_KEY, savedLang).catch(() => {});
         } else if (storedLang) {
+          languageChosenRef.current = true;
           setThemeState((t) => ({ ...t, language: storedLang }));
         }
       })
@@ -387,7 +394,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     const id = setTimeout(() => {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(theme)).catch(() => {});
-      AsyncStorage.setItem(LANGUAGE_KEY, theme.language).catch(() => {});
       markBackupDirty();
     }, 300);
     return () => clearTimeout(id);
@@ -405,7 +411,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         const restored = sanitize(merge(defaultTheme, migrate(raw)));
         // Shared Zyx backups store the upstream theme, whose language is only `en` or `vi`. Keep the
         // language already chosen on this phone so Google sign-in does not snap the UI back to English.
-        const language = languageAfterCloudRestore(themeRef.current.language, restored.language) ?? restored.language;
+        // Pass null when this phone has never stored or chosen a language, so a cloud `en`/`vi` can apply.
+        const local = languageChosenRef.current ? themeRef.current.language : null;
+        const language = languageAfterCloudRestore(local, restored.language) ?? restored.language;
+        languageChosenRef.current = true;
         setThemeState({ ...restored, language });
         AsyncStorage.setItem(LANGUAGE_KEY, language).catch(() => {});
       } catch {}
@@ -470,6 +479,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setHome: (patch) => setThemeState((t) => ({ ...t, home: { ...t.home, ...patch } })),
       setLanguage: (language) => {
         const next = normalizeLanguage(language) ?? language;
+        languageChosenRef.current = true;
         setThemeState((t) => ({ ...t, language: next }));
         AsyncStorage.setItem(LANGUAGE_KEY, next).catch(() => {});
       },

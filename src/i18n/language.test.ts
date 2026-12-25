@@ -66,6 +66,12 @@ describe('languageAfterCloudRestore', () => {
     assert.equal(languageAfterCloudRestore(undefined, 'ja-JP'), 'ja');
     assert.equal(languageAfterCloudRestore('nope', 'en'), 'en');
   });
+
+  it('does not treat a missing local choice as English, so a cloud Vietnamese profile can apply', () => {
+    assert.equal(languageAfterCloudRestore(null, 'en'), 'en');
+    assert.equal(languageAfterCloudRestore(null, 'vi'), 'vi');
+    assert.notEqual(languageAfterCloudRestore(null, 'vi'), languageAfterCloudRestore('en', 'vi'));
+  });
 });
 
 describe('languageForSharedAbout', () => {

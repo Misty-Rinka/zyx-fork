@@ -37,8 +37,8 @@ export function normalizeLanguage(raw: unknown): Language | null {
   return languageFromLocale(trimmed);
 }
 
-// Cloud / upstream Zyx backups only ever stored `en` or `vi`. A language already chosen on this
-// phone (onboarding or Settings) stays put; a cloud value is used only when this phone has none.
+// Cloud / upstream Zyx backups only ever stored `en` or `vi`. Pass the local language only when
+// this phone has already stored or chosen one; otherwise the cloud value can apply.
 export function languageAfterCloudRestore(local: unknown, cloud: unknown): Language | null {
   return normalizeLanguage(local) ?? normalizeLanguage(cloud);
 }

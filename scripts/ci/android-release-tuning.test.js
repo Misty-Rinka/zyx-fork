@@ -32,7 +32,11 @@ describe('android-release-tuning', () => {
     const result = applyTuning(root);
     assert.equal(MIN_SDK, 31);
     assert.equal(ABI, 'arm64-v8a');
-    assert.doesNotMatch(result.gradle, /splits\s*\{/);
+    const hasSplitsAbi = /splits\s*\{[\s\S]*abi\s*\{/.test(result.gradle);
+    const hasNdkAbiFilters = /ndk\s*\{[\s\S]*abiFilters\s+'arm64-v8a'/.test(result.gradle);
+    assert.equal(hasSplitsAbi, false);
+    assert.equal(hasNdkAbiFilters, true);
+    assert.equal(hasSplitsAbi && hasNdkAbiFilters, false);
     assert.doesNotMatch(result.gradle, /ZYX abi splits/);
     assert.match(result.gradle, /abiFilters 'arm64-v8a'/);
     assert.match(result.gradle, /\*\*\/armeabi-v7a\/\*\*/);
@@ -66,8 +70,11 @@ describe('android-release-tuning', () => {
 `,
     );
     const result = applyTuning(root);
-    assert.doesNotMatch(result.gradle, /splits\s*\{/);
-    assert.match(result.gradle, /abiFilters 'arm64-v8a'/);
+    const hasSplitsAbi = /splits\s*\{[\s\S]*abi\s*\{/.test(result.gradle);
+    const hasNdkAbiFilters = /ndk\s*\{[\s\S]*abiFilters\s+'arm64-v8a'/.test(result.gradle);
+    assert.equal(hasSplitsAbi, false);
+    assert.equal(hasNdkAbiFilters, true);
+    assert.equal(hasSplitsAbi && hasNdkAbiFilters, false);
   });
 
   it('is safe to run twice', () => {

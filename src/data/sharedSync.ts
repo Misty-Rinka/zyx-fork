@@ -12,8 +12,22 @@ const COVERS = (uid: string) => `shared:covers:${uid}`; // file ảnh bìa trong
 let running = false;
 let again = false;
 let retryDelay = 0; // ms until the next retry after a failure (2s → 4s → 8s → cap 60s), reset on success
+let nextAllowedAt = 0; // timestamp (ms): no sync may hit the server before it, so external debounced calls also back off
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
 const RETRY_MIN = 2000;
 const RETRY_MAX = 60_000;
+
+function scheduleSync(delay: number) {
+  if (retryTimer) return; // one pending timer is enough; it reads the latest gate when it fires
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (Date.now() < nextAllowedAt) {
+      scheduleSync(nextAllowedAt - Date.now());
+      return;
+    }
+    syncSharedPlaylists();
+  }, Math.max(0, delay));
+}
 
 const hashOf = (s: string) => {
   let h = 5381;
@@ -45,6 +59,12 @@ const SHARED_MAX = 1000; // same limit as the shared_playlists_tracks_check cons
 export async function syncSharedPlaylists() {
   const uid = currentAccount()?.id;
   if (!uid) return;
+  // Backoff gate: a sync that failed just now must not be retried by every external trigger (e.g. the 2.5s db change
+  // debounce in App.tsx) while offline. Wait for the gate instead and run once it opens.
+  if (Date.now() < nextAllowedAt) {
+    scheduleSync(nextAllowedAt - Date.now());
+    return;
+  }
   if (running) {
     again = true;
     return;
@@ -90,14 +110,16 @@ export async function syncSharedPlaylists() {
     if (JSON.stringify(saved) !== JSON.stringify(hashes)) kvSet(HASHES(uid), hashes);
     if (failed) throw failed;
     retryDelay = 0; // success: the next request after a change is immediate again
+    nextAllowedAt = 0;
   } catch (e) {
     retryDelay = retryDelay ? Math.min(RETRY_MAX, retryDelay * 2) : RETRY_MIN;
+    nextAllowedAt = Date.now() + retryDelay;
     console.warn('[shared] sync', e);
   } finally {
     running = false;
     if (again) {
       again = false;
-      setTimeout(syncSharedPlaylists, retryDelay || 1000);
+      scheduleSync(retryDelay || 1000);
     }
   }
 }

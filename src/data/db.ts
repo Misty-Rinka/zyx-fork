@@ -1039,15 +1039,19 @@ export function importLibrary(dump: LibraryDump): boolean {
         d.runSync('INSERT OR IGNORE INTO playlists (id, title, is_public, created_at, updated_at, cover, description) VALUES (?, ?, ?, ?, ?, ?, ?)', p);
       // playlist_tracks has PRIMARY KEY (playlist_id, position): a plain INSERT OR IGNORE silently dropped every song
       // whose position already existed on this phone (e.g. a second device restoring a playlist that is already here).
-      // Merge by (playlist, track) instead: keep what is already on the phone, append the rest after it in the order
-      // they had in the backup (position = max + 1), so no track is lost and none is added twice.
-      const slots = new Map<string, { next: number; ids: Set<string> }>();
+      // Merge by (playlist, track, added_at) instead: keep what is already on the phone, append the rest after it in
+      // the order they had in the backup (position = max + 1). The added_at in the key keeps a song that was
+      // intentionally added twice to a playlist, while restoring the same backup again stays idempotent.
+      // A missing (null/undefined) added_at cannot tell two entries apart, so it falls back to (playlist, track).
+      type Slot = { next: number; keys: Set<string>; ids: Set<string> };
+      const dedupKey = (tid: string, addedAt: number | null | undefined) => JSON.stringify([tid, addedAt ?? null]);
+      const slots = new Map<string, Slot>();
       const slot = (pid: string) => {
         let s = slots.get(pid);
         if (!s) {
           const max = d.getFirstSync<{ n: number | null }>('SELECT MAX(position) AS n FROM playlist_tracks WHERE playlist_id = ?', [pid])?.n ?? -1;
-          const ids = new Set(d.getAllSync<{ track_id: string }>('SELECT track_id FROM playlist_tracks WHERE playlist_id = ?', [pid]).map((x) => x.track_id));
-          s = { next: max + 1, ids };
+          const rows = d.getAllSync<{ track_id: string; added_at: number | null }>('SELECT track_id, added_at FROM playlist_tracks WHERE playlist_id = ?', [pid]);
+          s = { next: max + 1, keys: new Set(rows.map((r) => dedupKey(r.track_id, r.added_at))), ids: new Set(rows.map((r) => r.track_id)) };
           slots.set(pid, s);
         }
         return s;
@@ -1055,9 +1059,12 @@ export function importLibrary(dump: LibraryDump): boolean {
       const items = [...(dump.items ?? [])].sort((a, b) => (a[0] === b[0] ? a[2] - b[2] : a[0] < b[0] ? -1 : 1));
       for (const [pid, tid, , addedAt] of items) {
         const s = slot(pid);
-        if (s.ids.has(tid)) continue; // the song is already in this playlist on the phone
+        const hasAt = typeof addedAt === 'number' && Number.isFinite(addedAt);
+        const added = hasAt ? addedAt : 0;
+        if (hasAt ? s.keys.has(dedupKey(tid, addedAt)) : s.ids.has(tid)) continue; // already in this playlist on the phone
         s.ids.add(tid);
-        d.runSync('INSERT INTO playlist_tracks (playlist_id, track_id, position, added_at) VALUES (?, ?, ?, ?)', [pid, tid, s.next++, addedAt]);
+        s.keys.add(dedupKey(tid, added));
+        d.runSync('INSERT INTO playlist_tracks (playlist_id, track_id, position, added_at) VALUES (?, ?, ?, ?)', [pid, tid, s.next++, added]);
       }
       for (const r of dump.liked ?? []) d.runSync('INSERT OR IGNORE INTO liked (track_id, liked_at) VALUES (?, ?)', r);
       for (const r of dump.saved ?? [])

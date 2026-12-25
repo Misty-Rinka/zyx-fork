@@ -58,7 +58,10 @@ const PREFIX_OK: Record<string, ReadonlySet<string>> = {
   ]),
 };
 
-const BRANDS = ['ColorOS', 'HarmonyOS Sans', 'GitHub', 'YouTube Music'] as const;
+const BRANDS = ['ColorOS', 'HarmonyOS Sans', 'GitHub', 'YouTube Music', 'Sentry', 'SoundCloud', 'Spotify', 'ZYX'] as const;
+
+// Valid existing Vietnamese copy that omits the ZYX name while English includes it.
+const ZYX_OPTIONAL = new Set(['vi qr.needCamera', 'vi import.cut', 'vi import.cutWait']);
 
 function leadingFragment(name: string, value: string) {
   const match = value.match(/^([a-zà-ÿ]{2,})\s+\p{Lu}/u);
@@ -234,9 +237,11 @@ describe('locale tables', () => {
       for (const key of keys) {
         for (const brand of BRANDS) {
           if (!en[key].includes(brand)) continue;
+          if (brand === 'ZYX' && ZYX_OPTIONAL.has(`${name} ${key}`)) continue;
           assert.ok(table[key].includes(brand), `${name} ${key} missing ${brand}: ${table[key]}`);
         }
         assert.equal(table[key].includes('CouleurOS'), false, `${name} ${key}: ${table[key]}`);
+        assert.equal(table[key].includes('Сентри'), false, `${name} ${key}: ${table[key]}`);
       }
     }
   });

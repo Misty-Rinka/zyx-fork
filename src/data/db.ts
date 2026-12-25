@@ -419,12 +419,12 @@ export function historyCount(): number {
   return safe(0, (d) => d.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM play_history')?.n ?? 0);
 }
 
-// Wipe local listening history (Recently played, Museum, stats, Wrap, streak). Cloud backup picks this up on the next save.
+// Wipe local listening history (Recently played, Museum, stats, Wrap, streak) and push the empty history to the cloud now.
 export function clearPlayHistory() {
   safe(undefined, (d) => d.runSync('DELETE FROM play_history'));
   changed();
   try {
-    (require('./backup') as typeof import('./backup')).markBackupDirty();
+    (require('./backup') as typeof import('./backup')).flushBackup();
   } catch {}
 }
 

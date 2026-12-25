@@ -5,9 +5,9 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
 import { useT } from '../i18n';
 import { Group, GROUP_COLORS, PageHeader, Row } from '../components/SettingsUI';
-import { hapticTick } from '../components/haptics';
 import { copyIntoApp, deleteAppFile } from '../data/files';
 import { builtinFamily, isFontFileName, type FontKind } from '../theme/fontChoice';
+import { loadPresetFace } from '../theme/fonts';
 import { showToast } from '../components/toastBridge';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import * as DocumentPicker from 'expo-document-picker';
@@ -32,7 +32,6 @@ export function FontScreen() {
 
   const pickBuiltIn = (kind: FontKind) => {
     if (font.kind === kind) return;
-    hapticTick();
     void setFont({ kind, uri: '', name: '' });
   };
 
@@ -68,12 +67,14 @@ export function FontScreen() {
   };
 
   const removeCustom = () => {
-    hapticTick();
     if (font.uri) deleteAppFile(font.uri);
     void setFont({ kind: 'system', uri: '', name: '' });
   };
 
   const previewFamily = font.kind === 'custom' ? undefined : builtinFamily(font.kind, Platform.OS);
+  React.useEffect(() => {
+    if (previewFamily) void loadPresetFace(previewFamily);
+  }, [previewFamily]);
 
   return (
     <View style={{ flex: 1 }}>

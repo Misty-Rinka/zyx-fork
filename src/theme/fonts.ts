@@ -50,27 +50,30 @@ async function loadCustom(uri: string): Promise<string | null> {
   }
 }
 
-let presetsReady: Promise<void> | null = null;
+const PRESET_ASSETS: Record<string, number> = {
+  HarmonyOSSans: require('../../assets/fonts/HarmonyOS_SansSC_Regular.ttf'),
+  ZyxSerif: require('../../assets/fonts/NotoSerif-Regular.ttf'),
+  ZyxPapyrus: require('../../assets/fonts/UncialAntiqua-Regular.ttf'),
+};
 
-// HarmonyOS Sans (SC covers Latin, Cyrillic and CJK), Noto Serif, and a Papyrus-compatible OFL face for Android.
-export function loadPresetFonts(): Promise<void> {
-  if (!presetsReady) {
-    presetsReady = Font.loadAsync({
-      HarmonyOSSans: require('../../assets/fonts/HarmonyOS_SansSC_Regular.ttf'),
-      ZyxSerif: require('../../assets/fonts/NotoSerif-Regular.ttf'),
-      ZyxPapyrus: require('../../assets/fonts/UncialAntiqua-Regular.ttf'),
-    }).catch(() => {
-      presetsReady = null;
-    });
+// Load only the face the user picked. HarmonyOS Sans SC is ~8.5 MB, so the other presets stay unloaded
+// until they are chosen or previewed.
+export async function loadPresetFace(name: string): Promise<boolean> {
+  if (Font.isLoaded(name)) return true;
+  const asset = PRESET_ASSETS[name];
+  if (!asset) return false;
+  try {
+    await Font.loadAsync(name, asset);
+    return Font.isLoaded(name);
+  } catch {
+    return false;
   }
-  return presetsReady;
 }
 
 async function faceReady(name: string | undefined): Promise<boolean> {
   if (!name) return true;
   if (name === 'Papyrus' && Platform.OS === 'ios') return true;
-  await loadPresetFonts();
-  return Font.isLoaded(name);
+  return loadPresetFace(name);
 }
 
 // Apply a saved choice. A custom file that fails to load falls back to the system font and reports false.
@@ -95,7 +98,7 @@ export async function applyFontChoice(next: FontChoice): Promise<boolean> {
 }
 
 export function loadFonts() {
-  void loadPresetFonts();
+  // Preset files load when a choice is applied, not at startup
 }
 
 export function useDisplayFont(): { fontFamily?: string; fontWeight?: 'normal' } {

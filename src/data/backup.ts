@@ -37,6 +37,7 @@ let busy = false;
 let lastAt = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let quiet = false; // the timer above is a long wait (only history / theme changed so far)
+let forceSoon = false; // a wipe such as clearing history must upload now, not after the quiet gap
 let noTable = false; // server chưa có bảng library_backups (chưa chạy file SQL 008): thôi thử lại tới lần mở app sau
 
 const hashOf = (s: string) => {
@@ -48,6 +49,20 @@ const hashOf = (s: string) => {
 export function markBackupDirty() {
   dirty = true;
   schedule();
+}
+
+// Clearing listening history is a wipe, not a quiet play-history tick. Upload immediately so a reinstall
+// or another phone cannot restore the old cloud copy before the 30-minute history gap elapses.
+export function flushBackup() {
+  dirty = true;
+  forceSoon = true;
+  if (!uid || !ready || noTable) return;
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  quiet = false;
+  void upload();
 }
 
 const markNow = () => `${libraryMark() ?? '?'}|${hashOf(JSON.stringify(collectionBridge.get?.() ?? null))}`;
@@ -67,7 +82,8 @@ function schedule(now = false) {
     clearTimeout(timer);
     timer = null;
   }
-  const wait = Math.max(now ? 0 : Math.max(8000, MIN_GAP - (Date.now() - lastAt)), quietFor(uid));
+  const wait = forceSoon ? 0 : Math.max(now ? 0 : Math.max(8000, MIN_GAP - (Date.now() - lastAt)), quietFor(uid));
+  if (forceSoon) forceSoon = false;
   quiet = wait > MIN_GAP;
   timer = setTimeout(() => {
     timer = null;
@@ -111,7 +127,7 @@ async function upload() {
   } finally {
     lastAt = Date.now();
     busy = false;
-    if (dirty) schedule();
+    if (dirty) schedule(forceSoon);
   }
 }
 

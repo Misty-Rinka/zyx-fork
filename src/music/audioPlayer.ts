@@ -292,6 +292,7 @@ export function endCrossfade() {
   xStart = null;
   releaseTail();
   xState = 'idle';
+  xFor = null; // the same song may be played again: let it crossfade once more next time
   if (xIn !== 1) {
     xIn = 1;
     applyVolume();
@@ -308,7 +309,7 @@ function stepFade() {
   const t = tail;
   if (xState !== 'fading' || !xMs) return;
   const k = Math.min(1, (Date.now() - xT0) / xMs);
-  const b = userVol * duck;
+  const b = userVol * duck * sleepFade;
   try {
     if (t) t.volume = b * Math.cos((k * Math.PI) / 2);
   } catch {}
@@ -383,7 +384,7 @@ function startFade(time: number, duration: number, log?: (m: string) => void) {
     .catch(() => {})
     .then(() => {
       if (xState !== 'fading' || tail !== t) return;
-      const base = userVol * duck;
+      const base = userVol * duck * sleepFade;
       t.volume = base;
       t.play();
       xIn = 0;

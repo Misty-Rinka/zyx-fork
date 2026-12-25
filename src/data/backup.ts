@@ -9,6 +9,7 @@
 // Một máy chỉ sao lưu cho tài khoản đầu tiên dùng nó (đăng nhập tài khoản khác trên cùng máy thì không ghi đè bản của người kia).
 import { AppState, Platform } from 'react-native';
 import { cacheGet, cacheSet, exportLibrary, importLibrary, libraryMark, subscribeDb, type LibraryDump } from './db';
+import { currentAccount } from './auth';
 import { log } from './applog';
 
 const sb = () => (require('../backend/supabase') as typeof import('../backend/supabase')).supabase;
@@ -23,6 +24,9 @@ const MIN_GAP = 90_000;
 // before; when only the play history or the theme changed, at most once every 30 minutes, across launches too
 const QUIET_GAP = 30 * 60_000;
 const MARK = (uid: string) => `backup:mark:${uid}`; // what the important parts looked like at the last save (its time = `at`)
+const SYNCED = (uid: string) => `backup:synced:${uid}`; // updated_at of the cloud copy this phone last wrote or pulled
+
+type BackedUpDump = LibraryDump & { theme?: unknown; collection?: unknown };
 
 // Theme cũng được sao lưu: ThemeProvider đăng ký cách đọc / đặt theme ở đây
 export const themeBridge: { get?: () => unknown; set?: (raw: any) => void } = {};
@@ -100,11 +104,20 @@ async function upload() {
     const t0 = Date.now();
     const mark = markNow();
     const dump = exportLibrary();
-    if (!dump) return;
+    if (!dump) {
+      dirty = true; // DB not ready yet: keep the pending save instead of swallowing it
+      return;
+    }
     // Ảnh bìa playlist tự chọn đang là file trong máy → đưa lên server (mỗi ảnh một lần) để máy khác / lần cài sau còn thấy
     const { coverUrl } = require('./sharedSync') as typeof import('./sharedSync');
     for (const p of dump.playlists) {
       if (p[5] && !p[5].startsWith('http')) p[5] = await coverUrl(me, p[0], p[5]).catch(() => null);
+    }
+    // The account may have changed while the covers were uploading: never write with another account's session
+    if (currentAccount()?.id !== me) {
+      dirty = true;
+      log('ui', 'sao lưu thư viện: tài khoản đã đổi giữa chừng → thôi');
+      return;
     }
     const data = { ...dump, theme: themeBridge.get?.() ?? null, collection: collectionBridge.get?.() ?? null };
     const json = JSON.stringify(data);
@@ -114,21 +127,69 @@ async function upload() {
       cacheSet(MARK(me), mark);
       return;
     }
-    const { error } = await sb().from('library_backups').upsert({ data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    // Multi-device guard: look at the cloud copy's updated_at before overwriting it. If another phone saved after
+    // this phone's last sync (or this phone has never recorded one), merge the cloud copy into the phone first and
+    // send the merged library afterwards, so an older phone never silently replaces a newer backup.
+    const { data: cloud, error: checkError } = await sb().from('library_backups').select('updated_at').eq('user_id', me).maybeSingle();
+    if (checkError) throw checkError;
+    if (currentAccount()?.id !== me) {
+      dirty = true;
+      log('ui', 'sao lưu thư viện: tài khoản đã đổi giữa chừng → thôi');
+      return;
+    }
+    const cloudAt = cloud?.updated_at ? String(cloud.updated_at) : '';
+    const seen = cacheGet<string>(SYNCED(me))?.value;
+    const sameCloud = seen !== undefined && (cloudAt ? Date.parse(seen) === Date.parse(cloudAt) : seen === '');
+    if (!sameCloud) {
+      if (!cloudAt) {
+        cacheSet(SYNCED(me), ''); // no backup on the server yet: this phone's copy becomes the first one
+      } else {
+        const { data: row, error: pullError } = await sb().from('library_backups').select('data').eq('user_id', me).maybeSingle();
+        if (pullError) throw pullError;
+        if (row?.data && !applyCloud(row.data as BackedUpDump)) throw new Error('không gộp được bản sao trên server vào máy');
+        cacheSet(SYNCED(me), cloudAt);
+        dirty = true;
+        forceSoon = true; // send the merged library right away
+        log('ui', `sao lưu thư viện: bản trên server mới hơn (${cloudAt.slice(0, 16)}) → gộp vào máy rồi gửi lại`);
+        return;
+      }
+    }
+    const newAt = new Date().toISOString();
+    const { data: saved, error } = await sb()
+      .from('library_backups')
+      .upsert({ data, updated_at: newAt }, { onConflict: 'user_id' })
+      .select('updated_at')
+      .maybeSingle();
     if (error) throw error;
+    cacheSet(SYNCED(me), String(saved?.updated_at ?? newAt));
     cacheSet(HASH(me), h);
     cacheSet(MARK(me), mark);
     log('ui', `sao lưu thư viện: ${dump.playlists.length} playlist, ${dump.liked.length} bài thích, ${dump.history.length} lượt nghe (${Math.round(json.length / 1024)}KB, prep ${prep}ms)`);
   } catch (e: any) {
     dirty = true;
     const m = String(e?.message ?? e);
-    if (m.includes('library_backups')) noTable = true;
+    // Only an explicit missing table (PostgREST PGRST205 / Postgres 42P01) turns backup off for this session;
+    // an RLS error, timeout or network blip must keep retrying.
+    const code = String(e?.code ?? '');
+    if (code === 'PGRST205' || code === '42P01') noTable = true;
     log('error', `sao lưu thư viện lỗi: ${noTable ? 'server chưa có bảng library_backups (chạy file supabase/008_library_backup.sql)' : m}`);
   } finally {
     lastAt = Date.now();
     busy = false;
     if (dirty) schedule(forceSoon);
   }
+}
+
+// Put a cloud backup into the phone (merge; nothing already here is removed). Restoring into an empty phone also
+// applies the theme and My Collection that came with it; the merge before an upload takes only the library, so this
+// phone's newer theme choice is not reverted to an older cloud copy.
+function applyCloud(dump: BackedUpDump, restoreTheme = false): boolean {
+  const ok = importLibrary(dump);
+  if (restoreTheme) {
+    if (dump.theme) themeBridge.set?.(dump.theme);
+    if (dump.collection) collectionBridge.set?.(dump.collection);
+  }
+  return ok;
 }
 
 async function restore(me: string) {
@@ -139,13 +200,13 @@ async function restore(me: string) {
     throw error;
   }
   if (data?.data) {
-    const dump = data.data as LibraryDump & { theme?: unknown; collection?: unknown };
-    importLibrary(dump);
-    if (dump.theme) themeBridge.set?.(dump.theme);
-    if (dump.collection) collectionBridge.set?.(dump.collection);
+    const dump = data.data as BackedUpDump;
+    if (!applyCloud(dump, true)) throw new Error('không gộp được bản sao thư viện vào máy');
+    cacheSet(SYNCED(me), String(data.updated_at ?? ''));
     log('ui', `khôi phục thư viện từ bản sao ${String(data.updated_at).slice(0, 16)}: ${dump.playlists?.length ?? 0} playlist, ${dump.liked?.length ?? 0} bài thích`);
     return;
   }
+  cacheSet(SYNCED(me), '');
   await restoreShared(me);
 }
 

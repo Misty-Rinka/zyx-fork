@@ -1037,8 +1037,28 @@ export function importLibrary(dump: LibraryDump): boolean {
         d.runSync('INSERT OR IGNORE INTO tracks (id, title, artist, album, duration, thumb) VALUES (?, ?, ?, ?, ?, ?)', t);
       for (const p of dump.playlists ?? [])
         d.runSync('INSERT OR IGNORE INTO playlists (id, title, is_public, created_at, updated_at, cover, description) VALUES (?, ?, ?, ?, ?, ?, ?)', p);
-      for (const r of dump.items ?? [])
-        d.runSync('INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position, added_at) VALUES (?, ?, ?, ?)', r);
+      // playlist_tracks has PRIMARY KEY (playlist_id, position): a plain INSERT OR IGNORE silently dropped every song
+      // whose position already existed on this phone (e.g. a second device restoring a playlist that is already here).
+      // Merge by (playlist, track) instead: keep what is already on the phone, append the rest after it in the order
+      // they had in the backup (position = max + 1), so no track is lost and none is added twice.
+      const slots = new Map<string, { next: number; ids: Set<string> }>();
+      const slot = (pid: string) => {
+        let s = slots.get(pid);
+        if (!s) {
+          const max = d.getFirstSync<{ n: number | null }>('SELECT MAX(position) AS n FROM playlist_tracks WHERE playlist_id = ?', [pid])?.n ?? -1;
+          const ids = new Set(d.getAllSync<{ track_id: string }>('SELECT track_id FROM playlist_tracks WHERE playlist_id = ?', [pid]).map((x) => x.track_id));
+          s = { next: max + 1, ids };
+          slots.set(pid, s);
+        }
+        return s;
+      };
+      const items = [...(dump.items ?? [])].sort((a, b) => (a[0] === b[0] ? a[2] - b[2] : a[0] < b[0] ? -1 : 1));
+      for (const [pid, tid, , addedAt] of items) {
+        const s = slot(pid);
+        if (s.ids.has(tid)) continue; // the song is already in this playlist on the phone
+        s.ids.add(tid);
+        d.runSync('INSERT INTO playlist_tracks (playlist_id, track_id, position, added_at) VALUES (?, ?, ?, ?)', [pid, tid, s.next++, addedAt]);
+      }
       for (const r of dump.liked ?? []) d.runSync('INSERT OR IGNORE INTO liked (track_id, liked_at) VALUES (?, ?)', r);
       for (const r of dump.saved ?? [])
         d.runSync('INSERT OR IGNORE INTO saved (kind, id, title, subtitle, thumb, saved_at) VALUES (?, ?, ?, ?, ?, ?)', r);

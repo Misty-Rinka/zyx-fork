@@ -23,14 +23,18 @@ function placeholders(value: string) {
   return [...value.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1]).sort();
 }
 
-// Leftover mask tokens from machine translation: XX, XXX, XX0, XX1X, X1X, and Cyrillic ХХ.
-// These tables have no legitimate word that contains those tokens.
+// Leftover mask tokens from machine translation: XX, XXX, XX0, XX1X, and Cyrillic ХХ.
+// en and the existing vi / zh / ja / ko / th tables contain no [XХ]{2,} run.
 function hasMtArtifact(value: string) {
-  return /(?:^|[^A-Za-z])XX+(?:\d|[A-Z]|$|[^a-z])/.test(value) || /XX\d/.test(value) || /X\dX/.test(value) || /ХХ/.test(value);
+  return /[XХ]{2,}/.test(value) || /X\dX/.test(value);
 }
 
 function hasRepeatRun(value: string) {
-  return /(.)\1{7,}/.test(value) || /(\b\S+\b)(?:\s+\1){4,}/.test(value) || /(.{2,16})\1{5,}/.test(value);
+  return /(.)\1{7,}/.test(value) || /(\b\S+\b)(?:\s+\1){2,}/.test(value) || /(.{2,16})\1{4,}/.test(value);
+}
+
+function letters(value: string) {
+  return (value.match(/\p{L}/gu) ?? []).length;
 }
 
 describe('normalizeLanguage', () => {
@@ -150,9 +154,19 @@ describe('locale tables', () => {
       for (const key of keys) {
         const source = en[key];
         const value = table[key];
-        const limit = Math.max(96, source.length * 5);
+        const limit = Math.max(source.length * 3, source.length + 80);
         assert.ok(value.length <= limit, `${name} ${key} length ${value.length} > ${limit}`);
         assert.equal(hasRepeatRun(value) && !hasRepeatRun(source), false, `${name} ${key}: ${value.slice(0, 80)}`);
+      }
+    }
+  });
+
+  it('rejects punctuation-only labels where English has a real word', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      if (name === 'en') continue;
+      for (const key of keys) {
+        if (letters(en[key]) < 2) continue;
+        assert.ok(letters(table[key]) >= 1, `${name} ${key}: ${table[key]}`);
       }
     }
   });

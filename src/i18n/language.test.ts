@@ -37,6 +37,46 @@ function letters(value: string) {
   return (value.match(/\p{L}/gu) ?? []).length;
 }
 
+// Legitimate lowercase openers that can precede a capitalised word.
+const PREFIX_OK: Record<string, ReadonlySet<string>> = {
+  en: new Set(['a', 'an', 'the', 'of', 'to', 'in', 'on', 'at', 'for', 'or', 'and', 'by', 'from', 'with']),
+  vi: new Set(),
+  zhHans: new Set(),
+  zhHant: new Set(),
+  ja: new Set(),
+  ko: new Set(),
+  th: new Set(),
+  ru: new Set(),
+  fr: new Set([
+    'le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'au', 'aux', 'en', 'et', 'ou',
+    'ce', 'cet', 'cette', 'ces', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses',
+    'nos', 'vos', 'leur', 'leurs', 'pour', 'par', 'sur', 'dans', 'avec', 'sans', 'sous', 'chez', 'vers',
+  ]),
+  es: new Set([
+    'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas', 'de', 'del', 'al', 'en',
+    'y', 'o', 'a', 'con', 'por', 'para', 'sin', 'su', 'sus', 'mi', 'tu',
+  ]),
+};
+
+const BRANDS = ['ColorOS', 'HarmonyOS Sans', 'GitHub', 'YouTube Music'] as const;
+
+function leadingFragment(name: string, value: string) {
+  const match = value.match(/^([a-zà-ÿ]{2,})\s+\p{Lu}/u);
+  if (!match) return false;
+  return !PREFIX_OK[name]?.has(match[1]);
+}
+
+function fusedUpperSuffix(value: string) {
+  const stripped = value
+    .replaceAll('ColorOS', '')
+    .replaceAll('HarmonyOS', '')
+    .replaceAll('YouTube', '')
+    .replaceAll('GitHub', '')
+    .replaceAll('SoundCloud', '')
+    .replaceAll('iOS', '');
+  return /[A-Za-zÀ-ÿ][a-zà-ÿ]+[A-Z]{2,}/.test(stripped);
+}
+
 describe('normalizeLanguage', () => {
   it('keeps every supported app language id', () => {
     for (const lang of APP_LANGUAGES) assert.equal(normalizeLanguage(lang), lang);
@@ -167,6 +207,36 @@ describe('locale tables', () => {
       for (const key of keys) {
         if (letters(en[key]) < 2) continue;
         assert.ok(letters(table[key]) >= 1, `${name} ${key}: ${table[key]}`);
+      }
+    }
+  });
+
+  it('rejects leftover translation fragments and fused uppercase suffixes', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      for (const key of keys) {
+        const value = table[key];
+        assert.equal(leadingFragment(name, value), false, `${name} ${key}: ${value}`);
+        assert.equal(fusedUpperSuffix(value), false, `${name} ${key}: ${value}`);
+      }
+    }
+  });
+
+  it('rejects literal backslash-n instead of a real newline', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      for (const key of keys) {
+        assert.equal(table[key].includes('\\n'), false, `${name} ${key}: ${JSON.stringify(table[key])}`);
+      }
+    }
+  });
+
+  it('keeps ColorOS and other product names untranslated', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      for (const key of keys) {
+        for (const brand of BRANDS) {
+          if (!en[key].includes(brand)) continue;
+          assert.ok(table[key].includes(brand), `${name} ${key} missing ${brand}: ${table[key]}`);
+        }
+        assert.equal(table[key].includes('CouleurOS'), false, `${name} ${key}: ${table[key]}`);
       }
     }
   });

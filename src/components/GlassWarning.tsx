@@ -79,7 +79,6 @@ export function GlassWarningHost() {
 
 const PICKS = [
   { id: 'minimal', light: require('../../assets/themes/minimal-light.webp'), dark: require('../../assets/themes/minimal-dark.webp') },
-  { id: 'dot', light: require('../../assets/themes/dot-light.webp'), dark: require('../../assets/themes/dot-dark.webp') },
   { id: 'material', light: require('../../assets/themes/material-light.webp'), dark: require('../../assets/themes/material-dark.webp') },
 ] as const;
 const RATIO = 1039 / 480;
@@ -90,8 +89,8 @@ function Sheet({ ask, onClose }: { ask: Ask; onClose: () => void }) {
   const { setStyle } = useTheme();
   const { width: W, height: H } = useScreenSize();
   const [on, setOn] = useState(0);
-  const nameOf = (i: number) => (PICKS[i].id === 'minimal' ? t('settings.playerMinimal') : PICKS[i].id === 'dot' ? 'Dot' : 'Material');
-  const w = W > H ? 62 : Math.min(100, Math.floor((W - 16 - 48 - 28) / 3));
+  const nameOf = (i: number) => (PICKS[i].id === 'minimal' ? t('settings.playerMinimal') : 'Material');
+  const w = W > H ? 62 : Math.min(100, Math.floor((W - 16 - 48 - 28) / 2));
   const h = Math.round(w * Math.min(RATIO, 1.92));
   return (
     <PopupSheet name="GlassWarning" onClose={onClose} head={<PopTitle look={look} title={t('glassWarn.title')} sub={t('glassWarn.sub')} style={{ paddingTop: W > H ? 28 : 36 }} />}>

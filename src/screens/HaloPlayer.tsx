@@ -14,7 +14,7 @@ import { ActivityIndicator, Image, Pressable, StatusBar, StyleSheet, View } from
 import Animated, { Easing, interpolate, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
-import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from '../components/vibrate';
@@ -46,10 +46,9 @@ import type { HaloBg } from '../theme/types';
 // The library's types do not match React 19 yet (same cast as in NowPlayingScreen)
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 
-export const HALO_BGS: HaloBg[] = ['album', 'dot', 'material', 'pop', 'black', 'white'];
+export const HALO_BGS: HaloBg[] = ['album', 'material', 'pop', 'black', 'white'];
 
 const MOVE = { duration: 520, easing: Easing.bezier(0.32, 0.72, 0, 1) };
-const DOT_RED = '#D71921';
 const POP_LIME = '#D4F25A';
 const fmt = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
@@ -76,10 +75,6 @@ function usePal(kind: HaloBg, trackColor: string | undefined): Pal {
     const darkBase = (bg: string): Pal => ({ bg, fg: '#FFFFFF', soft: 'rgba(255,255,255,0.66)', track: 'rgba(255,255,255,0.22)', ring: '#FFFFFF', tonal: 'rgba(255,255,255,0.14)', on: theme.style === 'minimal' ? '#FFFFFF' : theme.colors.accent, light: false, pop: false, head: null, onBg: '#FFFFFF', onInk: '#111111' });
     if (kind === 'black') return darkBase('#000000');
     if (kind === 'white') return { bg: '#FFFFFF', fg: '#111111', soft: 'rgba(17,17,17,0.6)', track: 'rgba(17,17,17,0.14)', ring: '#111111', tonal: 'rgba(17,17,17,0.07)', on: theme.colors.accentText, light: true, pop: false, head: null, onBg: '#111111', onInk: '#FFFFFF' };
-    if (kind === 'dot') {
-      const d = skinPalette('dot', theme.dot.dark, '');
-      return { bg: d.colors.bg, fg: d.colors.text, soft: d.colors.textSecondary, track: d.look.dn, ring: d.colors.text, tonal: d.look.up, on: DOT_RED, light: !theme.dot.dark, pop: false, head: DOT_RED, onBg: d.look.up, onInk: DOT_RED, raise: d.look.upShadow };
-    }
     if (kind === 'material') {
       const d = skinPalette('material', theme.material.dark, ACCENTS[theme.material.accent].dark.accent);
       return { bg: d.colors.bg, fg: d.colors.text, soft: d.colors.textSecondary, track: d.look.dn, ring: d.colors.accent, tonal: d.look.tonal, on: d.colors.accent, light: !theme.material.dark, pop: false, head: null, onBg: d.colors.accent, onInk: d.colors.onAccent };
@@ -90,7 +85,7 @@ function usePal(kind: HaloBg, trackColor: string | undefined): Pal {
       return { bg: tint?.pop.bg ?? '#A98BF5', fg: ink, soft: dark ? 'rgba(255,255,255,0.7)' : 'rgba(17,17,17,0.62)', track: '#FFFFFF', ring: '#111111', tonal: '#FFFFFF', on: POP_LIME, light: !dark, pop: true, head: POP_LIME, onBg: POP_LIME, onInk: '#111111' };
     }
     return darkBase(trackColor || '#1A1626');
-  }, [kind, trackColor, theme.colors.accent, theme.colors.accentText, theme.dot.dark, theme.material.dark, theme.material.accent, tint]);
+  }, [kind, trackColor, theme.colors.accent, theme.colors.accentText, theme.material.dark, theme.material.accent, tint]);
 }
 
 // ---- the ring: a rounded square of side s, inset o, corner radius r, drawn from the top centre, clockwise
@@ -231,20 +226,6 @@ const Volume = React.memo(function Volume({ pal }: { pal: Pal }) {
     </View>
   );
 });
-
-// A dot grid for the Dot background
-function DotGrid({ color }: { color: string }) {
-  return (
-    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Defs>
-        <Pattern id="halo-dots" width={13} height={13} patternUnits="userSpaceOnUse">
-          <Circle cx={2} cy={2} r={1.1} fill={color} />
-        </Pattern>
-      </Defs>
-      <Rect width="100%" height="100%" fill="url(#halo-dots)" />
-    </Svg>
-  );
-}
 
 export function HaloNowPlaying({
   onClose, lyricsIcon, queueIcon, shuffleIcon, repeatIcon,
@@ -431,8 +412,6 @@ export function HaloNowPlaying({
           <Image source={{ uri: smallThumb }} blurRadius={70} resizeMode="cover" style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.6 }] }]} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.38)' }]} />
         </View>
-      ) : kind === 'dot' ? (
-        <DotGrid color={pal.light ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,255,0.13)'} />
       ) : null}
 
       {/* space lyrics: fades in over the background as the lyrics open */}

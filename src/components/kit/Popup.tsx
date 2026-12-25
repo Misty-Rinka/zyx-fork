@@ -63,9 +63,8 @@ export function usePopLook(force?: boolean): PopLook {
     return { ...base, dark: false, ink: '#111111', soft: '#5A5A5A', sheet: '#FFFFFF', fill: '#F1F1EC', danger: '#C62F38', radius: 28, btnR: 16, edge: { borderWidth: line, borderColor: '#111111' }, frame: { borderWidth: line, borderColor: '#111111', boxShadow: '4px 4px 0px #111111' } };
   }
   // black and white styles: on a dark popup over a light theme the ink button turns white
-  if (over && (id === 'dot' || id === 'minimal')) return { ...base, sheet: L.panelDark, fill: '#2E2E2E', accent: '#F4F4F4', onAccent: '#111111' };
+  if (over && id === 'minimal') return { ...base, sheet: L.panelDark, fill: '#2E2E2E', accent: '#F4F4F4', onAccent: '#111111' };
   if (over && id) return { ...base, sheet: L.panelDark, fill: '#34343A' };
-  if (id === 'dot') return { ...base, sheet: L.float, fill: dark ? '#2B2B2B' : L.dn, radius: 40 };
   if (id === 'material') return { ...base, sheet: L.float, fill: L.tonal, radius: 34 };
   if (id === 'minimal') return { ...base, sheet: dark ? '#1A1A1A' : '#FFFFFF', fill: dark ? '#303030' : '#E6E6E6' };
   if (id === 'cartoon') return { ...base, sheet: L.up, fill: L.dn, radius: 36, btnR: 20, frame: { boxShadow: `0px 6px 0px ${L.lip ?? 'rgba(60,70,100,0.18)'}, 0px -6px 40px rgba(0,0,0,${dark ? 0.4 : 0.18})` } };

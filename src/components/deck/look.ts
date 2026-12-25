@@ -11,7 +11,7 @@ import { popMode } from '../../theme/pop';
 import { skinMode } from '../../theme/skin';
 
 export interface DeckLook {
-  id: 'default' | 'dot' | 'material' | 'pop' | 'cartoon' | 'minimal';
+  id: 'default' | 'material' | 'pop' | 'cartoon' | 'minimal';
   sheet: ViewStyle;
   ink: string; // text on the sheet
   screen: ViewStyle;
@@ -83,26 +83,6 @@ export function deckLook(C: Palette, style: Theme['style']): DeckLook {
       lamp: (_, lit) => ({ ...bar(), backgroundColor: ink, opacity: lit ? 1 : 0.18 }),
       tape: { shell: '#A98BF5', raised: '#8463DE', metal: ink, label: '#FFFFFF', stripes: ['#FFD23F', '#FF7A59', '#FF9BD0'], ink, pack: '#5A3AA8', edge: ink },
       sea: { swells: ['#BDE3FB', '#7CC8F8', '#45A5E6', '#1F7FC4'], deep: '#0B3560', foam: '#FFFFFF', phones: '#FFD23F', edge: ink },
-    };
-  }
-  if (style === 'dot') {
-    const T = C.text;
-    return {
-      id: 'dot', ink: T, on: T, soft: dark ? '#9A9A94' : '#62625E', bold: '700',
-      sheet: { backgroundColor: L.float, borderRadius: 34, boxShadow: L.floatShadow },
-      screen: { borderRadius: 16, boxShadow: L.dnShadow }, screenBg: L.dn,
-      line: T, lineW: 5, dotted: true, dot: { r: 6, fill: T },
-      grid: dark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.09)', rail: dark ? '#262626' : '#C6C6C2', railW: 4, knob: T, knobInk: C.bg,
-      tick: dark ? '#5C5C58' : '#A8A8A3', tickBig: T, needle: '#FF453A',
-      tray: { gap: 8 },
-      key: (on) => ({ height: 88, borderRadius: 18, backgroundColor: on ? (dark ? '#343434' : '#E3E3DF') : dark ? '#1F1F1F' : L.up, boxShadow: on ? L.dnShadow : L.upShadow, transform: on ? [{ translateY: 3 }] : [] }),
-      keyInk: () => T,
-      side: { bg: dark ? '#2C2C2C' : '#EAEAE6', bgOn: T, ink: T, inkOn: C.bg },
-      lamp: (_, lit) => ({ width: 8, height: 8, borderRadius: 4, backgroundColor: lit ? '#FF453A' : dark ? '#050505' : '#CFCFCB' }),
-      tape: { shell: dark ? '#1D1D1D' : '#2B2B2B', raised: dark ? '#333333' : '#414141', metal: '#6A6A66', label: '#F2F2EE', stripes: ['#C9C9C4', '#8C8C87', '#FF453A'], ink: '#0A0A0A', pack: '#575754' },
-      sea: dark
-        ? { swells: ['#5B5B58', '#40403E', '#2B2B2A', '#1C1C1B'], deep: '#000000', foam: '#F2F2EE', phones: '#F2F2EE' }
-        : { swells: ['#8F8F8B', '#6B6B67', '#4A4A47', '#333331'], deep: '#0A0A0A', foam: '#FFFFFF', phones: '#FFFFFF' },
     };
   }
   // Minimal: one grey sheet, darker grey keys, ink for what is on; no colour and no shadow

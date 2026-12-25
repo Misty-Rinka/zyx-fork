@@ -13,7 +13,7 @@ import Animated, { cancelAnimation, Easing, useAnimatedReaction, useAnimatedStyl
 import { Canvas, Fill, ImageShader, Shader, Skia, useImage } from '@shopify/react-native-skia';
 import { scheduleOnRN } from 'react-native-worklets';
 import { skinMode } from '../theme/skin';
-import { Alex2D, AlexPixel } from './AlexFlat';
+import { Alex2D } from './AlexFlat';
 import { alexScroll, useAlexReaction, type AlexReaction } from '../data/alexEyes';
 import { TabFadeCtx } from './tabFade';
 import { alexGlow, alexLayers, effectiveLook, useAlexLook, type AlexLook, type AlexMood } from '../data/alex';
@@ -63,8 +63,7 @@ const HOLD: Record<AlexReaction, number> = { heart: 1500, repost: 1500, note: 15
 export function Alex(props: Parameters<typeof AlexLive>[0]) {
   const perf = usePerfFlags();
   if (!perf.alex) return <View style={[{ width: props.size, height: props.size, borderRadius: props.size / 2, backgroundColor: '#C8352E' }, props.style]} />;
-  // Dot: the dot-grid Alex. Material: the flat one, which looks about like the 3D ball. Neither uses Skia
-  if (skinMode.id === 'dot') return <AlexPixel size={props.size} mood={props.mood} dark={skinMode.dark} style={props.style} />;
+  // Material: the flat one, which looks about like the 3D ball. It does not use Skia
   if (skinMode.id === 'material') return <Alex2D size={props.size} mood={props.mood} style={props.style} />;
   return <AlexChoice {...props} />;
 }

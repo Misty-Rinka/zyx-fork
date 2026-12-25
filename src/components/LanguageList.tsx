@@ -7,6 +7,7 @@ import { hapticTick } from './haptics';
 import { FrostFill } from './kit/FrostFill';
 import { popMode } from '../theme/pop';
 import { skinMode } from '../theme/skin';
+import { LangFlag } from './LangFlag';
 
 // Grouped language card: flag, native name, localized name in the current UI language, radio on the right.
 export function LanguageList({ value, onSelect }: { value: Language; onSelect: (lang: Language) => void }) {
@@ -41,7 +42,7 @@ export function LanguageList({ value, onSelect }: { value: Language; onSelect: (
             accessibilityLabel={`${lang.native}, ${t(lang.nameKey)}`}
             style={({ pressed }) => [styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: pop ? popMode.ink : border }, pressed && { opacity: 0.7 }]}
           >
-            <Text style={styles.flag}>{lang.flag}</Text>
+            <LangFlag id={lang.id} />
             <View style={styles.copy}>
               <Text numberOfLines={1} style={{ color: text, fontSize: 17, fontWeight: '600' }}>
                 {lang.native}
@@ -63,7 +64,6 @@ export function LanguageList({ value, onSelect }: { value: Language; onSelect: (
 const styles = StyleSheet.create({
   card: { borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden' },
   row: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 14 },
-  flag: { fontSize: 28, width: 36, textAlign: 'center' },
   copy: { flex: 1, minWidth: 0 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   radioOn: { width: 12, height: 12, borderRadius: 6 },

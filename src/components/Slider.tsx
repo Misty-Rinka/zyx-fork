@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Svg, { Path, Line } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { skinMode } from '../theme/skin';
 import { View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
@@ -173,15 +173,7 @@ export function Slider({
   const backStyle = useAnimatedStyle(() => ({ transform: [{ translateX: (1 - v.value) * len.value }] }));
   const restStyle = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * len.value + 8 }] }));
   const headStyle = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * len.value - 2 }, { scaleY: 1 + 0.25 * grow.value }] }));
-  // Dot: the bar is a row of dots. Played dots take the fill colour, the head is the style's one red dot
-  const dotted = skinMode.id === 'dot' && !vertical && !plain;
-  const dotHead = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * len.value - 6 }, { scale: 1 + 0.3 * grow.value }] }));
   const knobStyle = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * len.value - 7 }, { scale: 1 + 0.2 * grow.value }] }));
-  const dots = (color: string) => (
-    <Svg width={w} height={32}>
-      <Line x1={2} y1={16} x2={Math.max(2, w - 2)} y2={16} stroke={color} strokeWidth={4} strokeLinecap="round" strokeDasharray="0.01 8" />
-    </Svg>
-  );
   const bar = { borderRadius: thickness / 2, backgroundColor: track, overflow: 'hidden' as const };
   const fillBox = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0, backgroundColor: fill };
 
@@ -196,22 +188,6 @@ export function Slider({
           >
             <Animated.View style={[fillBox, fillStyle]} />
           </Animated.View>
-        </View>
-      ) : dotted ? (
-        <View
-          collapsable={false}
-          style={{ height: 32, justifyContent: 'center' }}
-          onLayout={(e) => {
-            const x = Math.max(1, e.nativeEvent.layout.width);
-            len.value = x;
-            setW(Math.round(x));
-          }}
-        >
-          <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }}>{w > 1 && dots(track)}</View>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden' }, clipStyle]}>
-            <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: w, height: 32 }, backStyle]}>{w > 1 && dots(fill)}</Animated.View>
-          </Animated.View>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 10, width: 12, height: 12, borderRadius: 6, backgroundColor: skinMode.dark ? '#FF453A' : '#D42E24' }, dotHead]} />
         </View>
       ) : wavy ? (
         <View

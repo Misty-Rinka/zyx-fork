@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
-import { skinPalette } from '../theme/skin';
 import { SmartImage } from '../components/Cover';
 import { hapticSnap, hapticTick } from '../components/haptics';
 import { getWrapData, type WrapData } from '../data/db';
@@ -48,8 +47,10 @@ type Pal = { bg: string; ink: string; up: string; dn: string; t2: string; red: s
 const PalCtx = createContext<Pal>(null as unknown as Pal);
 const usePal = () => useContext(PalCtx);
 function makePal(dark: boolean): Pal {
-  const { colors, look } = skinPalette('dot', dark, '');
-  return { bg: colors.bg, ink: colors.text, up: look.up, dn: look.dn, t2: colors.textSecondary, red: colors.accentText, well: look.dnShadow, raise: look.upShadow, dark };
+  // Wrap keeps its own monochrome story look, independent of the theme shelf
+  return dark
+    ? { bg: '#0A0A0A', ink: '#F2F2EE', up: '#1A1A1A', dn: '#030303', t2: '#8C8C87', red: '#FF453A', well: 'inset 0px 2px 6px #000000, inset 0px -1px 0px rgba(255,255,255,0.07)', raise: 'inset 0px 1px 0px rgba(255,255,255,0.10), 0px 0px 0px 1px rgba(0,0,0,0.6), 0px 8px 16px rgba(0,0,0,0.7)', dark }
+    : { bg: '#ECECEA', ink: '#0E0E0E', up: '#FBFBFA', dn: '#DFDFDC', t2: '#6F6F6A', red: '#D42E24', well: 'inset 0px 2px 5px rgba(0,0,0,0.14), inset 0px -1px 0px rgba(255,255,255,0.9)', raise: 'inset 0px 1px 0px #FFFFFF, 0px 1px 2px rgba(0,0,0,0.07), 0px 8px 16px rgba(0,0,0,0.09)', dark };
 }
 const EASE = Easing.bezier(0.23, 1, 0.32, 1);
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -1790,7 +1791,7 @@ export function WrapHost() {
   const t = useT();
   const copy = useMemo(() => ({ t, locale: localeTag(theme.language) }), [t, theme.language]);
   const reduced = useReducedMotion();
-  const dark = theme.style === 'dot' ? theme.dot.dark : theme.colors.glassTint === 'dark';
+  const dark = theme.colors.glassTint === 'dark';
   const pal = useMemo(() => makePal(dark), [dark]);
   const [data, setData] = useState<WrapData | null>(null);
   const [shown, setShown] = useState(false); // the story is mounted (under the flood)

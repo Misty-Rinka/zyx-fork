@@ -354,7 +354,7 @@ mine.top && (
         {/* Dot / Material (11/12, Tyson): the page is a sheet with round top corners lying over the photo; the name and
             the buttons sit on the sheet, not on the picture */}
         {flat && (
-          <View style={toon ? { paddingHorizontal: PAD + 4, paddingTop: 26 } : { marginTop: -40, borderTopLeftRadius: 36, borderTopRightRadius: 36, borderCurve: 'continuous', backgroundColor: theme.colors.bg, paddingHorizontal: PAD + 4, paddingTop: 26, boxShadow: skinMode.id === 'dot' ? '0px -10px 24px rgba(0,0,0,0.18)' : undefined }}>
+          <View style={toon ? { paddingHorizontal: PAD + 4, paddingTop: 26 } : { marginTop: -40, borderTopLeftRadius: 36, borderTopRightRadius: 36, borderCurve: 'continuous', backgroundColor: theme.colors.bg, paddingHorizontal: PAD + 4, paddingTop: 26 }}>
             <Text numberOfLines={2} style={[styles.name, { color: text }]}>{name}</Text>
             <Text numberOfLines={1} style={[styles.heroSub, { color: textSecondary }]}>
               {mine.plays ? t('artist.playedTimes', { n: mine.plays }) : t('kind.artist')}

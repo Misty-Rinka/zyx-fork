@@ -221,6 +221,13 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
           right={<Chevron value={LANGUAGES.find((l) => l.id === theme.language)?.native} />}
           onPress={() => push({ type: 'language' })}
         />
+        <Row
+          left={<IconTile name="text" />}
+          title={t('settings.font')}
+          hint={t('settings.fontHint')}
+          right={<Chevron value={t(theme.font.kind === 'custom' ? 'font.custom' : theme.font.kind === 'sans' ? 'font.sans' : theme.font.kind === 'serif' ? 'font.serif' : theme.font.kind === 'mono' ? 'font.mono' : theme.font.kind === 'rounded' ? 'font.rounded' : 'font.system')} />}
+          onPress={() => push({ type: 'font' })}
+        />
       </Group>
     </View>
   );

@@ -12,7 +12,8 @@ import { CoverTint, useCoverTint } from './coverTint';
 import { smokePalette, SMOKE_TONES, type SmokeTone } from './smokeTones';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_ORDER, POP_THEMES, popSystemTheme, setPopMode, shapeMode, type PopSettings } from './pop';
 import { isSkin, setSkinMode, skinPalette, TOON_BANDS, toonDark, toonSeed } from './skin';
-import { fontEpoch } from './fonts';
+import { applyFontChoice, fontEpoch } from './fonts';
+import { fontAfterCloudRestore, migrateRemovedStyle, sanitizeFont, DEFAULT_FONT, type FontChoice } from './fontChoice';
 import { log as appLog } from '../data/applog';
 import { setAutoLensHandler, setAutoLensState } from '../components/glass/autoLens';
 import { Edge, HomeSection, LibraryLayout, MiniAnchor, Position, TabId, Theme, TrendingRange } from './types';
@@ -53,11 +54,11 @@ function derive(t: Theme): Theme {
     const pop = POP_THEMES[t.pop.theme] ?? POP_THEMES.paper;
     return { ...t, preset, colors: pop, background: { ...t.background, color: pop.bg } };
   }
-  // Dot / Material: a flat palette too. Light or dark follows the Glass theme the user has; Material grows its whole
+  // Material: a flat palette too. Light or dark follows the Glass theme the user has; Material grows its whole
   // palette from the button colour picked in Appearance (green when a cover theme has no fixed colour)
   if (isSkin(t.style)) {
     const seed = ACCENTS[isAccentId(t.material?.accent) ? t.material.accent : 'green'].dark.accent;
-    const skin = t.style === 'haze' ? skinPalette('haze', hazeDark(preset), hazeSeed(t, hazeDark(preset))) : t.style === 'cartoon' ? skinPalette('cartoon', toonDark(t.cartoon), toonSeed(t.cartoon)) : skinPalette(t.style, t.style === 'dot' ? t.dot?.dark === true : t.style === 'minimal' ? t.minimal?.dark === true : t.material?.dark === true, seed);
+    const skin = t.style === 'haze' ? skinPalette('haze', hazeDark(preset), hazeSeed(t, hazeDark(preset))) : t.style === 'cartoon' ? skinPalette('cartoon', toonDark(t.cartoon), toonSeed(t.cartoon)) : skinPalette(t.style, t.style === 'minimal' ? t.minimal?.dark === true : t.material?.dark === true, seed);
     // Cartoon on a colour band: the page colour is the band's (light or dark)
     const band = t.style === 'cartoon' && t.cartoon?.bg === 'palette' ? TOON_BANDS[t.cartoon.tone ?? 2]?.[toonDark(t.cartoon) ? 1 : 0] : undefined;
     // on the light ice the page's grey second line was lost in the blue: a deep navy instead
@@ -108,6 +109,9 @@ function migrate(saved: unknown): unknown {
   }
   // A save from before the styles existed was the glass Default: it stays that, not the new default (23/12)
   if (isPlainObject(saved) && typeof saved.style !== 'string') saved = { ...saved, style: 'glass' };
+  // Dot left the theme shelf: a local save or an upstream cloud backup that still names it opens on the default style
+  if (isPlainObject(saved) && saved.style === 'dot') saved = { ...saved, style: 'haze' };
+  if (isPlainObject(saved) && isPlainObject(saved.player) && saved.player.haloBg === 'dot') saved = { ...saved, player: { ...saved.player, haloBg: 'album' } };
   // The same for the player: a save that never named one was on the classic player, not on the new default
   if (isPlainObject(saved) && !(isPlainObject(saved.player) && typeof saved.player.look === 'string')) saved = { ...saved, player: { ...(isPlainObject(saved.player) ? saved.player : {}), look: 'classic' } };
   if (!isPlainObject(saved) || !isPlainObject(saved.miniPlayer)) return saved;
@@ -195,9 +199,13 @@ function sanitize(t: Theme): Theme {
       uri: typeof t.background.uri === 'string' ? rebaseAppFile(t.background.uri) : '',
       dim: clampN(t.background.dim, 0, 0.8, d.background.dim),
     },
-    style: t.style === 'pop' || isSkin(t.style) ? t.style : 'glass',
+    style: (() => {
+      const s = migrateRemovedStyle(t.style) ?? t.style;
+      return s === 'pop' || isSkin(s) ? s : 'glass';
+    })(),
     pop: sanitizePop(t.pop),
     dot: { dark: t.dot?.dark === true },
+    font: sanitizeFont(t.font, rebaseAppFile),
     minimal: { dark: t.minimal?.dark === true },
     cartoon: { bg: (['plain', 'ice', 'night', 'palette', 'image', 'video'] as const).includes(t.cartoon?.bg as never) ? t.cartoon!.bg : 'plain', dark: t.cartoon?.dark === true, tone: typeof t.cartoon?.tone === 'number' ? clampN(t.cartoon.tone, 0, 5, 2) : 2, accent: typeof t.cartoon?.accent === 'string' ? t.cartoon.accent : 'purple' },
     material: { dark: t.material?.dark === true, accent: isAccentId(t.material?.accent) ? t.material.accent : 'green' },
@@ -240,7 +248,7 @@ function sanitize(t: Theme): Theme {
       lyricLook: (['glow', 'karaoke', 'bounce', 'space'] as const).includes(t.player.lyricLook) ? t.player.lyricLook : 'glow',
       look: isLook(t.player.look) ? t.player.look : 'classic',
       before: isLook(t.player.before) ? t.player.before : 'frame',
-      haloBg: (['album', 'dot', 'material', 'pop', 'black', 'white'] as const).includes(t.player.haloBg as never) ? t.player.haloBg : 'album',
+      haloBg: (['album', 'material', 'pop', 'black', 'white'] as const).includes(t.player.haloBg as never) ? t.player.haloBg : 'album',
     },
     library: {
       ...t.library,
@@ -288,8 +296,8 @@ interface ThemeContextValue {
   setGlassNeon: (c: string) => void; // màu đèn neon ('' = màu nhấn theme)
   setStyle: (s: Theme['style']) => void; // Glass or Pop
   setPop: (patch: Partial<PopSettings>) => void; // Pop theme / look options
-  setDotDark: (dark: boolean) => void; // Dot: light or dark
   setMinimalDark: (dark: boolean) => void;
+  setFont: (font: FontChoice) => Promise<boolean>;
   setCartoon: (patch: Partial<NonNullable<Theme['cartoon']>>) => void; // Cartoon: background, light / dark, band, accent
   setMaterial: (patch: Partial<Theme['material']>) => void; // Material: light / dark, seed colour
   setAmbient: (preset: AmbientPresetId, on: boolean) => void;
@@ -355,6 +363,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           if (storedLang || savedLang) languageChosenRef.current = true;
           appLog('ui', `device country: ${deviceCountry() ?? '?'} → trending ${t.home.trendingRegion}`);
           setThemeState(t);
+          void applyFontChoice(t.font).then((ok) => {
+            if (!ok && t.font.kind === 'custom') setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
+          });
           if (!storedLang && savedLang) AsyncStorage.setItem(LANGUAGE_KEY, savedLang).catch(() => {});
         } else if (storedLang) {
           languageChosenRef.current = true;
@@ -415,7 +426,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         const local = languageChosenRef.current ? themeRef.current.language : null;
         const language = languageAfterCloudRestore(local, restored.language) ?? restored.language;
         languageChosenRef.current = true;
-        setThemeState({ ...restored, language });
+        // Custom font files stay on this phone, like photo backgrounds. Keep the local face when the
+        // backup has no font (upstream) or only a file:// URI from another device.
+        const font = fontAfterCloudRestore(themeRef.current.font, raw?.font);
+        const next = { ...restored, language, font };
+        setThemeState(next);
+        void applyFontChoice(next.font).then((ok) => {
+          if (!ok && next.font.kind === 'custom') setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
+        });
         AsyncStorage.setItem(LANGUAGE_KEY, language).catch(() => {});
       } catch {}
     };
@@ -459,7 +477,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       theme: orient(withCover(theme, coverTint), landscape),
       landscape,
       setTheme: setThemeState,
-      resetTheme: () => setThemeState((t) => ({ ...defaultTheme, language: t.language })), // giữ ngôn ngữ đang chọn
+      resetTheme: () => {
+        setThemeState((t) => ({ ...defaultTheme, language: t.language })); // giữ ngôn ngữ đang chọn
+        void applyFontChoice(defaultTheme.font);
+      },
       setDockPosition: (position) =>
         setThemeState((t) => ({ ...t, dock: { ...t.dock, position } })),
       setDockLabels: (labels) => setThemeState((t) => ({ ...t, dock: { ...t.dock, labels } })),
@@ -509,9 +530,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         appLog('ui', `minimal → ${dark ? 'dark' : 'light'}`);
         setThemeState((t) => derive({ ...t, minimal: { dark } }));
       },
-      setDotDark: (dark) => {
-        appLog('ui', `dot → ${dark ? 'dark' : 'light'}`);
-        setThemeState((t) => derive({ ...t, dot: { dark } }));
+      setFont: async (font) => {
+        const next = sanitizeFont(font, rebaseAppFile);
+        appLog('ui', `font → ${next.kind}${next.name ? ` ${next.name}` : ''}`);
+        const ok = await applyFontChoice(next);
+        setThemeState((t) => ({ ...t, font: ok ? next : { ...DEFAULT_FONT } }));
+        return ok;
       },
       setPop: (patch) => {
         appLog('ui', `pop → ${JSON.stringify(patch)}`);

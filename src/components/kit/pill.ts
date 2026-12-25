@@ -18,7 +18,7 @@ export function onImageText() {
 // Trial (13/12, branch dot-sunken): in Dot a cover card is pressed INTO the page like the Song / Feed switch, where it
 // used to be lifted by a drop shadow. coverEdgeSunk() drops the outer shadow; coverWell() is the inner shadow, drawn
 // by one extra view on top of the picture (null in every other style)
-export const dotSunk = () => skinMode.id === 'dot';
+export const dotSunk = () => false;
 export function coverEdgeSunk(radius: number) {
   return dotSunk() ? { borderWidth: 0, borderRadius: radius, boxShadow: undefined } : coverEdge(radius);
 }

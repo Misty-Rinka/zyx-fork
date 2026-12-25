@@ -568,20 +568,16 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
 
 // The player's colours in the flat styles (11/12): the player lies on the palette's own background, so it follows the
 // style's light / dark switch like every other screen. The vinyl player keeps its dark stage.
-type PlayerTheme = { style: string; player: { look?: string }; dot: { dark: boolean }; material: { dark: boolean; accent: keyof typeof ACCENTS } };
+type PlayerTheme = { style: string; player: { look?: string }; material: { dark: boolean; accent: keyof typeof ACCENTS } };
 function playerSkinDark(theme: PlayerTheme) {
   if (theme.player.look === 'vinyl') return true;
-  return theme.style === 'material' ? theme.material.dark : theme.style === 'dot' ? theme.dot.dark : true;
+  return theme.style === 'material' ? theme.material.dark : true;
 }
 function playerSkin(theme: PlayerTheme) {
   const dark = playerSkinDark(theme);
   if (theme.style === 'material') {
     const d = skinPalette('material', dark, ACCENTS[theme.material.accent].dark.accent);
     return { bg: d.colors.bg, key: d.colors.accent, onKey: d.colors.onAccent, tonal: d.look.tonal, track: d.look.dn, ink: d.colors.text, soft: d.colors.textSecondary };
-  }
-  if (theme.style === 'dot' && !dark) {
-    const d = skinPalette('dot', false, '');
-    return { bg: d.colors.bg, key: d.colors.text, onKey: d.colors.bg, tonal: d.look.up, track: d.look.dn, ink: d.colors.text, soft: d.colors.textSecondary };
   }
   return { bg: '#0A0A0A', key: '#F2F2EE', onKey: '#0A0A0A', tonal: 'rgba(255,255,255,0.14)', track: 'rgba(255,255,255,0.22)', ink: '#FFFFFF', soft: 'rgba(255,255,255,0.65)' };
 }

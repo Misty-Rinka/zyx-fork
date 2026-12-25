@@ -209,10 +209,9 @@ export function DiscoverSide({ d }: { d: Discover }) {
   const t = useT();
   const { text, textSecondary } = theme.colors;
   const L = skinMode.look;
-  const dot = skinMode.id === 'dot';
   const mat = skinMode.id === 'material';
-  const track = dot ? { backgroundColor: L.dn, boxShadow: L.dnShadow } : mat ? { backgroundColor: L.tonal } : { backgroundColor: theme.colors.surface };
-  const knob = dot ? { backgroundColor: L.knob, boxShadow: L.knobShadow } : mat ? { backgroundColor: theme.colors.accent } : { backgroundColor: theme.colors.skeleton };
+  const track = mat ? { backgroundColor: L.tonal } : { backgroundColor: theme.colors.surface };
+  const knob = mat ? { backgroundColor: theme.colors.accent } : { backgroundColor: theme.colors.skeleton };
   const rest = d.items.slice(GRID, GRID + 12);
   return (
     <View style={{ marginTop: 12 }}>

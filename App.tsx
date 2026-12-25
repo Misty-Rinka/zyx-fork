@@ -93,6 +93,7 @@ import { AlexMessageHost } from './src/components/AlexMessage';
 import { RoomSync } from './src/components/RoomSync';
 import { loadFonts } from './src/theme/fonts';
 import { installDeviceReport } from './src/data/deviceReport';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 
 // Pop title font: start loading as soon as the bundle runs (does not block the first screen)
 import { lazyScreen } from './src/nav/lazyScreen';
@@ -1073,27 +1074,29 @@ setTimeout(() => void reportPreviousRun(previousSession), 4000);
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }} {...rootTouch}>
-      <SafeAreaProvider>
-        <ScreenSizeProvider>
-        <ThemeProvider>
-          <PlayerProvider>
-            <NavProvider>
-              {/* Đổi bộ màu mượt cho cả app (chụp màn hình rồi tan dần) */}
-              <Boot>
-                {/* Chưa đăng nhập: màn đăng nhập (Khách / Tài khoản ZYX / Google) */}
-                <AuthGate>
-                  <ThemeTransition>
-                    <Root />
-                  </ThemeTransition>
-                </AuthGate>
-                {/* Remote lock switch: covers everything when this build is below the minimum in Supabase (app_gate) */}
-                <AppGateLock />
-              </Boot>
-            </NavProvider>
-          </PlayerProvider>
-        </ThemeProvider>
-        </ScreenSizeProvider>
-      </SafeAreaProvider>
+      <ErrorBoundary>
+        <SafeAreaProvider>
+          <ScreenSizeProvider>
+          <ThemeProvider>
+            <PlayerProvider>
+              <NavProvider>
+                {/* Đổi bộ màu mượt cho cả app (chụp màn hình rồi tan dần) */}
+                <Boot>
+                  {/* Chưa đăng nhập: màn đăng nhập (Khách / Tài khoản ZYX / Google) */}
+                  <AuthGate>
+                    <ThemeTransition>
+                      <Root />
+                    </ThemeTransition>
+                  </AuthGate>
+                  {/* Remote lock switch: covers everything when this build is below the minimum in Supabase (app_gate) */}
+                  <AppGateLock />
+                </Boot>
+              </NavProvider>
+            </PlayerProvider>
+          </ThemeProvider>
+          </ScreenSizeProvider>
+        </SafeAreaProvider>
+      </ErrorBoundary>
     </GestureHandlerRootView>
   );
 }

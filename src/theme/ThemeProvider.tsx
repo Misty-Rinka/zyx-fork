@@ -365,8 +365,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           if (storedLang || savedLang) languageChosenRef.current = true;
           appLog('ui', `device country: ${deviceCountry() ?? '?'} → trending ${t.home.trendingRegion}`);
           setThemeState(t);
-          void applyFontChoice(t.font).then((ok) => {
-            if (!ok) setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
+          void applyFontChoice(t.font).then((r) => {
+            if (r === 'failed') setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
           });
           if (!storedLang && savedLang) AsyncStorage.setItem(LANGUAGE_KEY, savedLang).catch(() => {});
         } else if (storedLang) {
@@ -433,8 +433,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         const font = fontAfterCloudRestore(themeRef.current.font, raw?.font);
         const next = { ...restored, language, font };
         setThemeState(next);
-        void applyFontChoice(next.font).then((ok) => {
-          if (!ok) setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
+        void applyFontChoice(next.font).then((r) => {
+          if (r === 'failed') setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
         });
         AsyncStorage.setItem(LANGUAGE_KEY, language).catch(() => {});
       } catch {}
@@ -536,9 +536,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setFont: async (font) => {
         const next = sanitizeFont(font, rebaseAppFile);
         appLog('ui', `font → ${next.kind}${next.name ? ` ${next.name}` : ''}`);
-        const ok = await applyFontChoice(next);
-        setThemeState((t) => ({ ...t, font: ok ? next : { ...DEFAULT_FONT } }));
-        return ok;
+        const r = await applyFontChoice(next);
+        if (r === 'stale') return true; // a newer pick took over: that call updates the theme state itself
+        setThemeState((t) => ({ ...t, font: r === 'applied' ? next : { ...DEFAULT_FONT } }));
+        return r === 'applied';
       },
       setPop: (patch) => {
         appLog('ui', `pop → ${JSON.stringify(patch)}`);

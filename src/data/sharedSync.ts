@@ -11,6 +11,23 @@ const COVERS = (uid: string) => `shared:covers:${uid}`; // file ảnh bìa trong
 
 let running = false;
 let again = false;
+let retryDelay = 0; // ms until the next retry after a failure (2s → 4s → 8s → cap 60s), reset on success
+let nextAllowedAt = 0; // timestamp (ms): no sync may hit the server before it, so external debounced calls also back off
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+const RETRY_MIN = 2000;
+const RETRY_MAX = 60_000;
+
+function scheduleSync(delay: number) {
+  if (retryTimer) return; // one pending timer is enough; it reads the latest gate when it fires
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (Date.now() < nextAllowedAt) {
+      scheduleSync(nextAllowedAt - Date.now());
+      return;
+    }
+    syncSharedPlaylists();
+  }, Math.max(0, delay));
+}
 
 const hashOf = (s: string) => {
   let h = 5381;
@@ -28,6 +45,8 @@ export async function coverUrl(uid: string, localId: string, cover?: string, fal
   const ext = (cover.split('?')[0].split('.').pop() || 'jpg').toLowerCase();
   const path = `${uid}/playlist-${localId}-${Date.now()}.${ext}`;
   const body = await new File(cover).arrayBuffer();
+  // The account may have changed while the file was being read: never upload with another account's session
+  if (currentAccount()?.id !== uid) throw new Error('account changed');
   const { error } = await sb().storage.from('profiles').upload(path, body, { contentType: ext === 'png' ? 'image/png' : 'image/jpeg', upsert: true });
   if (error) throw error;
   const url = sb().storage.from('profiles').getPublicUrl(path).data.publicUrl;
@@ -40,6 +59,12 @@ const SHARED_MAX = 1000; // same limit as the shared_playlists_tracks_check cons
 export async function syncSharedPlaylists() {
   const uid = currentAccount()?.id;
   if (!uid) return;
+  // Backoff gate: a sync that failed just now must not be retried by every external trigger (e.g. the 2.5s db change
+  // debounce in App.tsx) while offline. Wait for the gate instead and run once it opens.
+  if (Date.now() < nextAllowedAt) {
+    scheduleSync(nextAllowedAt - Date.now());
+    return;
+  }
   if (running) {
     again = true;
     return;
@@ -57,6 +82,8 @@ export async function syncSharedPlaylists() {
       const h = hashOf(JSON.stringify([p.title, p.description ?? '', p.cover ?? '', tracks.map((t) => t.id)]));
       if (hashes[p.id] === h) continue;
       const cover_url = await coverUrl(uid, p.id, p.cover, tracks[0]?.thumb).catch(() => null);
+      // The account may have changed while the cover was uploading: stop before writing with another account's session
+      if (currentAccount()?.id !== uid) return;
       const { error } = await sb()
         .from('shared_playlists')
         .upsert(
@@ -74,6 +101,7 @@ export async function syncSharedPlaylists() {
     const keep = new Set(pub.map((p) => p.id));
     const gone = Object.keys(hashes).filter((id) => !keep.has(id));
     if (gone.length) {
+      if (currentAccount()?.id !== uid) return;
       const { error } = await sb().from('shared_playlists').delete().eq('user_id', uid).in('local_id', gone);
       if (error) throw error;
       for (const id of gone) delete hashes[id];
@@ -81,13 +109,17 @@ export async function syncSharedPlaylists() {
     // Chỉ ghi khi có thay đổi (ghi vào bộ nhớ làm cả app tưởng dữ liệu đổi → lại gọi đồng bộ → lặp mãi)
     if (JSON.stringify(saved) !== JSON.stringify(hashes)) kvSet(HASHES(uid), hashes);
     if (failed) throw failed;
+    retryDelay = 0; // success: the next request after a change is immediate again
+    nextAllowedAt = 0;
   } catch (e) {
+    retryDelay = retryDelay ? Math.min(RETRY_MAX, retryDelay * 2) : RETRY_MIN;
+    nextAllowedAt = Date.now() + retryDelay;
     console.warn('[shared] sync', e);
   } finally {
     running = false;
     if (again) {
       again = false;
-      setTimeout(syncSharedPlaylists, 1000);
+      scheduleSync(retryDelay || 1000);
     }
   }
 }

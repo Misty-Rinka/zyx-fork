@@ -42,7 +42,10 @@ function skipReport(reason: string): boolean {
 export function scrubLog(text: string): string {
   return text
     .replace(/(https?:\/\/[^\s?]*googlevideo\.com[^\s?]*)\?\S*/g, '$1?…') // stream URLs carry ip=, signatures, tokens
-    .replace(/([?&](?:ip|ipbits|sig|signature|lsig|key|token|pot)=)[^&\s]*/gi, '$1•')
+    .replace(/([?&#](?:ip|ipbits|sig|signature|lsig|key|token|pot|access_token|refresh_token|id_token|apikey|code)=)[^&\s]*/gi, '$1•')
+    .replace(/(?:zyxfork(?:-beta|-lab)?|zyx(?:-beta|-lab)?):\/\/[^\s"'<>]*/gi, 'zyx://…') // share / profile deep links
+    .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1•') // Authorization headers
+    .replace(/"(token|granted_token|access_token|refresh_token|client_token|id_token|secret|api_key|password)"\s*:\s*"[^"]*"/gi, '"$1":"•"') // token-like fields in JSON bodies
     .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '•.•.•.•') // IPv4
     .replace(/\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b/gi, '•:•:•'); // IPv6
 }

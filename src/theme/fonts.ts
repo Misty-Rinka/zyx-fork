@@ -80,25 +80,34 @@ async function faceReady(name: string | undefined): Promise<boolean> {
   return loadPresetFace(name);
 }
 
-// Apply a saved choice. A custom file that fails to load falls back to the system font and reports false.
-export async function applyFontChoice(next: FontChoice): Promise<boolean> {
-  choice = next;
+// Apply a saved choice. A custom file that fails to load falls back to the system font and reports 'failed'.
+// Each call takes a sequence number: switching font quickly starts overlapping loads, and only the newest call
+// may set the face (a slower earlier load finishing late must not overwrite the newer choice: it reports 'stale').
+export type FontApplyResult = 'applied' | 'failed' | 'stale';
+let seq = 0;
+export async function applyFontChoice(next: FontChoice): Promise<FontApplyResult> {
+  const mine = ++seq;
   if (next.kind === 'custom') {
     const loaded = await loadCustom(next.uri);
+    if (mine !== seq) return 'stale'; // a newer choice took over meanwhile
+    choice = loaded ? next : { ...DEFAULT_FONT }; // a custom file that failed to load must not stay as the current choice
     family = loaded ?? undefined;
     bump();
-    return !!loaded;
+    return loaded ? 'applied' : 'failed';
   }
   const face = builtinFamily(next.kind, Platform.OS);
-  if (face && !(await faceReady(face))) {
+  const ok = await faceReady(face);
+  if (mine !== seq) return 'stale';
+  if (face && !ok) {
     family = undefined;
     choice = { ...DEFAULT_FONT };
     bump();
-    return next.kind === 'system';
+    return 'failed';
   }
+  choice = next;
   family = face;
   bump();
-  return true;
+  return 'applied';
 }
 
 export function loadFonts() {

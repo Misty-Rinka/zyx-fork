@@ -44,7 +44,11 @@ export function initSentry() {
         } catch {}
         try {
           const L = require('./data/applog') as typeof import('./data/applog');
-          event.extra = { ...(event.extra ?? {}), applog: L.logToText(L.getLog().slice(-40)).slice(-8000) };
+          const B = require('./data/blackbox') as typeof import('./data/blackbox');
+          // scrubLog drops deep links, IP addresses and stream URLs / tokens before anything leaves the phone
+          event.extra = { ...(event.extra ?? {}), applog: B.scrubLog(L.logToText(L.getLog().slice(-40))).slice(-8000) };
+          if (event.message) event.message = B.scrubLog(event.message);
+          for (const ex of event.exception?.values ?? []) if (ex.value) ex.value = B.scrubLog(ex.value);
         } catch {}
         return event;
       },

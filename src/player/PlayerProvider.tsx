@@ -657,8 +657,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     })();
   };
   useEffect(() => {
-    if (!musicSupported || !curQid) return;
+    if (!musicSupported) return;
+    if (!curQid) {
+      // queue emptied: drop any pending prefetch request so it cannot put the removed songs back into the player
+      lastQueueReq.current = { key: '', at: 0 };
+      return;
+    }
     if (!nextItem || !nextTrackId) {
+      lastQueueReq.current = { key: '', at: 0 };
       audio().setNext(null);
       return;
     }

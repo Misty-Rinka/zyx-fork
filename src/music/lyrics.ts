@@ -40,14 +40,18 @@ function fromItem(it: any): Lyrics | null {
   return null;
 }
 
-async function getJson(url: string): Promise<any | null> {
+type JsonAnswer = { ok: true; data: any } | { ok: false; retry: boolean };
+
+async function getJson(url: string): Promise<JsonAnswer> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetch(url, { signal: ctrl.signal });
-    return res.ok ? await res.json() : null;
+    if (res.ok) return { ok: true, data: await res.json() };
+    // 404 = this source has no lyrics for it; 5xx / 429 = a server problem worth asking again later
+    return { ok: false, retry: res.status >= 500 || res.status === 429 };
   } catch {
-    return null;
+    return { ok: false, retry: true }; // network error / timeout
   } finally {
     clearTimeout(timer);
   }
@@ -65,8 +69,17 @@ async function getJson(url: string): Promise<any | null> {
 //  5. Không có lời chạy theo thời gian thì hiện lời thường (ưu tiên lời của YouTube Music)
 export async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | null> {
   let plainFallback: Lyrics | null = null;
+  let transient = false; // a source could not be reached: "no lyrics" is not really known, don't remember it for good
   const keepPlain = (l: Lyrics) => {
     if (!plainFallback && l.lines.some((x) => x.text)) plainFallback = { ...l, synced: false, lines: l.lines.map((x) => ({ t: null, text: x.text })) };
+  };
+  const read = async (url: string): Promise<any | null> => {
+    const r = await getJson(url);
+    if (!r.ok) {
+      if (r.retry) transient = true;
+      return null;
+    }
+    return r.data;
   };
 
   // 1. YouTube Music
@@ -82,7 +95,7 @@ export async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | 
   }
 
   // 2. SimpMusic
-  const sm = await getJson(`${SIMP}/${encodeURIComponent(t.id)}`);
+  const sm = await read(`${SIMP}/${encodeURIComponent(t.id)}`);
   const item = Array.isArray(sm?.data) ? sm.data[0] : sm?.data ?? null;
   if (item?.syncedLyrics) {
     const lines = parseLrc(String(item.syncedLyrics));
@@ -97,12 +110,13 @@ export async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | 
   const artist = t.artist.split(',')[0].trim();
   const qs = `track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}`;
   const len = duration > 0 ? duration : t.duration;
-  const exact = await getJson(`${BASE}/get?${qs}${len ? `&duration=${Math.round(len)}` : ''}`);
+  const exact = await read(`${BASE}/get?${qs}${len ? `&duration=${Math.round(len)}` : ''}`);
   const a = fromItem(exact);
-  if (a?.synced && len && Math.abs((exact?.duration ?? len) - len) <= MAX_DURATION_DIFF) return { ...a, source: 'LRCLIB' };
+  // A missing duration on the answer must not count as a match (it used to default to len and pass every time)
+  if (a?.synced && len && typeof exact?.duration === 'number' && Math.abs(exact.duration - len) <= MAX_DURATION_DIFF) return { ...a, source: 'LRCLIB' };
   if (a) keepPlain({ ...a, source: 'LRCLIB' });
 
-  const list = await getJson(`${BASE}/search?${qs}`);
+  const list = await read(`${BASE}/search?${qs}`);
   if (Array.isArray(list)) {
     // Chỉ nhận bản có độ dài gần đúng bài đang phát. Lệch nhiều thường là bản khác (MV có intro, live, remix...)
     const diff = (x: any) => Math.abs((x.duration ?? 0) - len);
@@ -130,7 +144,9 @@ export async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | 
   }
 
   // 5. Lời thường
-  return plainFallback;
+  if (plainFallback) return plainFallback;
+  if (transient) throw new Error('lyrics lookup failed (network)'); // not a "no lyrics" answer: the caller must not cache it
+  return null;
 }
 
 // duration: độ dài thật của bài đang phát (từ trình phát). Chờ có độ dài rồi mới tìm lời (tối đa 4 giây)
@@ -166,14 +182,20 @@ export function useLyrics(track: Track, enabled: boolean, duration = 0) {
       if (!job) {
         const t0 = Date.now();
         crumb('tìm lời: bắt đầu');
-        job = fetchLyrics(track, duration)
-          .catch(() => null)
-          .then((l) => {
+        job = fetchLyrics(track, duration).then(
+          (l) => {
             crumb(`tìm lời: xong sau ${Date.now() - t0}ms`);
             cache.set(track.id, l);
             inflight.delete(track.id);
             return l;
-          });
+          },
+          (e) => {
+            // A failed lookup is not an answer: leave it out of the cache so the next open tries again
+            crumb(`tìm lời: lỗi sau ${Date.now() - t0}ms (${String((e as Error)?.message ?? e).slice(0, 60)})`);
+            inflight.delete(track.id);
+            return null;
+          }
+        );
         inflight.set(track.id, job);
       }
       job.then((l) => {

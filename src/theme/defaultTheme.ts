@@ -27,6 +27,7 @@ export const defaultTheme: Theme = {
     items: ['home', 'search', 'library', 'live'],
     labels: true,
     rimLight: true,
+    showLive: true,
     mode: 'apple', // the dock of the approved Haze mock; whoever has a saved theme keeps their own
     style: { background: '#242424F2', radius: 28, margin: 12 },
   },

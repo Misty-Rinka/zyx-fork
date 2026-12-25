@@ -1015,7 +1015,6 @@ export function HomeScreen() {
 
   // Portrait: the Live / Song / Feed bar floats over the list (HomeSwitcher); the header keeps an empty slot for it and
   // tells it where that slot is. Landscape: the bar sits in the left column like any other row
-  const openSupport = useCallback(() => push({ type: 'support' }), [push]);
   const header = (from: 'up' | 'left') => (
     <Animated.View
       entering={enter(0, from)}
@@ -1025,7 +1024,7 @@ export function HomeScreen() {
         if (!landscape) swAnchor.value = e.nativeEvent.layout.y + rowTop;
       }}
     >
-      <HomeBento noGreeting greeting={t(greetingKey())} landscape={landscape} onDonate={openSupport} fontStyle={df} />
+      <HomeBento noGreeting greeting={t(greetingKey())} landscape={landscape} fontStyle={df} />
       {/* room for Alex's speech bubble, which floats over this spot (AlexBubble below) */}
       {!landscape && bubbleOn && <View style={{ height: bubbleH + 6 }} />}
       {!offline && landscape && (

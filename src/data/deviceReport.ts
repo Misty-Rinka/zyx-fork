@@ -1,4 +1,4 @@
-// Device health for the admin dashboard (27/11). With "Send diagnostics" on (the default), the app sends a small
+// Device health for the admin dashboard (27/11). With "Send diagnostics" on (off until the user opts in), the app sends a small
 // summary per day — counts only, no song names, no username or email — and uploads a full day's log when the
 // admin asked for that day from the dashboard, or by itself for a day with a crash or a freeze (kept 7 days). Server side: supabase functions report_device / upload_device_log;
 // only the admin account can read the data.

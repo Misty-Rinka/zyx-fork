@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { useGlassEngine } from './glass/engine';
 import { log } from '../data/applog';
 import { BlurTargetCtx, InsideBlurTargetCtx } from './glass/blurTarget';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -284,7 +283,6 @@ export function GlassFill({ sunk,
   const glassRgb = forceDark ? '22,22,26' : theme.colors.glassRgb;
   const glassTint = forceDark ? 'dark' : theme.colors.glassTint;
   const g = useGlass();
-  const engine = useGlassEngine();
   const blurTarget = useContext(BlurTargetCtx);
   const insideTarget = useContext(InsideBlurTargetCtx);
   const picked: GlassMaterial = forceMaterial ?? theme.glass.material ?? 'glow';
@@ -297,6 +295,7 @@ export function GlassFill({ sunk,
   const appleOk = !!AG && real && !forceMaterial && !insideTarget && !skinMode.id && theme.style !== 'pop' && !a11y.reduceTransparency;
   const appleDock = appleOk && dock && chrome && picked === 'liquid';
   const appleAll = appleOk && picked === 'all'; // Glass for all: every glass (cards, buttons, dock) is Apple's
+  const androidBlur = Platform.OS === 'android' && Number(Platform.Version) >= 31 && !!blurTarget && !insideTarget;
   const liquidEpoch = useLiquidEpochIf(appleDock || appleAll, chrome);
   // Which glass the dock really draws, written to the log once per change (16/12: "iOS glass on the dock" was switched
   // on and the dock looked the same; from a screenshot nobody can tell real iOS glass from the blurred fill)
@@ -351,7 +350,14 @@ export function GlassFill({ sunk,
     return (
       <>
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, overflow: 'hidden' }]}>
-          {real && <BlurView intensity={Math.round(10 + 30 * g.level)} tint="dark" style={StyleSheet.absoluteFill} />}
+          {real && (
+            <BlurView
+              intensity={Math.round(10 + 30 * g.level)}
+              tint="dark"
+              style={StyleSheet.absoluteFill}
+              {...(androidBlur ? { blurTarget, blurMethod: 'dimezisBlurViewSdk31Plus' as const, blurReductionFactor: 2 } : null)}
+            />
+          )}
           <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(8,8,20,${(0.22 + 0.4 * g.level + solid * 0.1 + (Platform.OS === 'android' ? 0.15 : 0)).toFixed(2)})` }]} />
         </View>
         <View
@@ -385,8 +391,9 @@ export function GlassFill({ sunk,
   // refraction only knows the app background — the dock looked like a solid lid. On iOS they are see-through instead:
   // the system's live blur of whatever is really behind (cheap there), kept light, under the same wash and soft rim.
   // Android keeps the refracted background (its live blur is redrawn every frame).
-  // Android 12+, Test glass "see-through dock": floating glass outside the pages blurs what is really behind it
-  const androidSee = Platform.OS === 'android' && Number(Platform.Version) >= 31 && engine.dockBlur && !!blurTarget && !insideTarget && (dock || chrome);
+  // Android 12+: floating glass outside the pages blurs what is really behind it. The Test glass switch that used to
+  // gate this is gone, and without a blur target expo-blur paints only a translucent wash (blurMethod defaults to none).
+  const androidSee = androidBlur && (dock || chrome);
   // 16/12 evening (Tyson): the iOS dock is see-through again (bending only the app background made it a flat grey lid),
   // but with a heavier live blur than before, so the cards under it melt into soft colour instead of the streaks he
   // disliked; the cushion edge is still drawn over its rim. Cards keep their refraction, drawn by the page's layer.
@@ -407,12 +414,12 @@ export function GlassFill({ sunk,
       ) : (
         // 07/12: refraction switched off on Android (weak-phone mode) = clear glass with no live blur either (Android's
         // blur re-renders every frame); iOS keeps its blur, which the system draws cheaply
-        real && (androidSee || !(theme.glass.lens === false && !ios)) && (
+        real && (androidSee || androidBlur || !(theme.glass.lens === false && !ios)) && (
           <BlurView
-            intensity={seeThrough ? (androidSee ? Math.round(10 + 16 * g.level) : Math.round(38 + 20 * g.level)) : Math.round(Math.min(100, (ios ? 10 : 6) + frost * 7))}
+            intensity={seeThrough ? (androidSee ? Math.round(18 + 22 * g.level) : Math.round(38 + 20 * g.level)) : Math.round(Math.min(100, (ios ? 10 : 6) + frost * 7))}
             tint={dark ? 'dark' : 'light'}
             style={StyleSheet.absoluteFill}
-            {...(androidSee ? { blurTarget, blurMethod: 'dimezisBlurViewSdk31Plus' as const, blurReductionFactor: 2 } : null)}
+            {...(androidBlur ? { blurTarget, blurMethod: 'dimezisBlurViewSdk31Plus' as const, blurReductionFactor: 2 } : null)}
           />
         )
       )}
@@ -421,7 +428,7 @@ export function GlassFill({ sunk,
       {/* ColorOS 17: the sheet is a touch lighter towards the bottom */}
       {look.pillow && <LinearGradient colors={['rgba(255,255,255,0)', dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.14)']} style={StyleSheet.absoluteFill} />}
       {/* solid: things that must stay readable over anything (dock, mini player, popups) get a little more of the theme colour */}
-      {solid > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(${glassRgb},${(solid * (seeThrough ? 0.1 : img ? 0.16 : 0.3) + (Platform.OS === 'android' && !img ? 0.15 : 0)).toFixed(2)})` }]} />}
+      {solid > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(${glassRgb},${(solid * (seeThrough ? 0.1 : img ? 0.16 : 0.3) + (Platform.OS === 'android' && !img && !androidBlur ? 0.28 : Platform.OS === 'android' && !img ? 0.12 : 0)).toFixed(2)})` }]} />}
       {!!rimShadow(look.rim, dark) && <View style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, boxShadow: rimShadow(look.rim, dark) }]} />}
       {/* Increase Contrast: a little more of the theme colour under the text and a clear edge */}
       {a11y.moreContrast && <View style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, backgroundColor: `rgba(${glassRgb},0.35)`, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.4)' }]} />}

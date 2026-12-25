@@ -50,6 +50,29 @@ async function loadCustom(uri: string): Promise<string | null> {
   }
 }
 
+let presetsReady: Promise<void> | null = null;
+
+// HarmonyOS Sans (SC covers Latin, Cyrillic and CJK), Noto Serif, and a Papyrus-compatible OFL face for Android.
+export function loadPresetFonts(): Promise<void> {
+  if (!presetsReady) {
+    presetsReady = Font.loadAsync({
+      HarmonyOSSans: require('../../assets/fonts/HarmonyOS_SansSC_Regular.ttf'),
+      ZyxSerif: require('../../assets/fonts/NotoSerif-Regular.ttf'),
+      ZyxPapyrus: require('../../assets/fonts/UncialAntiqua-Regular.ttf'),
+    }).catch(() => {
+      presetsReady = null;
+    });
+  }
+  return presetsReady;
+}
+
+async function faceReady(name: string | undefined): Promise<boolean> {
+  if (!name) return true;
+  if (name === 'Papyrus' && Platform.OS === 'ios') return true;
+  await loadPresetFonts();
+  return Font.isLoaded(name);
+}
+
 // Apply a saved choice. A custom file that fails to load falls back to the system font and reports false.
 export async function applyFontChoice(next: FontChoice): Promise<boolean> {
   choice = next;
@@ -59,13 +82,20 @@ export async function applyFontChoice(next: FontChoice): Promise<boolean> {
     bump();
     return !!loaded;
   }
-  family = builtinFamily(next.kind, Platform.OS);
+  const face = builtinFamily(next.kind, Platform.OS);
+  if (face && !(await faceReady(face))) {
+    family = undefined;
+    choice = { ...DEFAULT_FONT };
+    bump();
+    return next.kind === 'system';
+  }
+  family = face;
   bump();
   return true;
 }
 
 export function loadFonts() {
-  // Custom files are applied once ThemeProvider has read the saved theme
+  void loadPresetFonts();
 }
 
 export function useDisplayFont(): { fontFamily?: string; fontWeight?: 'normal' } {

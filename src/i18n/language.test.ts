@@ -27,12 +27,15 @@ describe('normalizeLanguage', () => {
     assert.equal(normalizeLanguage('th-TH'), 'th');
     assert.equal(normalizeLanguage('vi-VN'), 'vi');
     assert.equal(normalizeLanguage('en-US'), 'en');
+    assert.equal(normalizeLanguage('ru-RU'), 'ru');
+    assert.equal(normalizeLanguage('fr-FR'), 'fr');
+    assert.equal(normalizeLanguage('es-MX'), 'es');
   });
 
   it('returns null for empty or unknown values instead of inventing English', () => {
     assert.equal(normalizeLanguage(null), null);
     assert.equal(normalizeLanguage(''), null);
-    assert.equal(normalizeLanguage('fr-FR'), null);
+    assert.equal(normalizeLanguage('de-DE'), null);
     assert.equal(normalizeLanguage(1), null);
   });
 });
@@ -84,5 +87,8 @@ describe('languageForSharedAbout', () => {
     assert.equal(languageForSharedAbout('ko'), null);
     assert.equal(languageForSharedAbout('th'), null);
     assert.equal(languageForSharedAbout('zh-Hans'), null);
+    assert.equal(languageForSharedAbout('ru'), null);
+    assert.equal(languageForSharedAbout('fr'), null);
+    assert.equal(languageForSharedAbout('es'), null);
   });
 });

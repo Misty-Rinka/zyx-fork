@@ -173,7 +173,7 @@ const safe = <T>(fallback: T, fn: (d: DB) => T): T => {
 // ---------------- Lịch sử nghe ----------------
 export function recordPlay(t: Track, ctx: PlayContext) {
   if (t.id === 'none') return;
-  if (historyPaused()) return; // Settings › Pause listening history (data/historyPause.ts)
+  if (historyPaused()) return; // Settings › Incognito Mode (data/historyPause.ts)
   safe(undefined, (d) => {
     d.withTransactionSync(() => {
       saveTrack(d, t);
@@ -417,6 +417,15 @@ export function setLastPlaySecs(trackId: string, secs: number) {
 
 export function historyCount(): number {
   return safe(0, (d) => d.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM play_history')?.n ?? 0);
+}
+
+// Wipe local listening history (Recently played, Museum, stats, Wrap, streak). Cloud backup picks this up on the next save.
+export function clearPlayHistory() {
+  safe(undefined, (d) => d.runSync('DELETE FROM play_history'));
+  changed();
+  try {
+    (require('./backup') as typeof import('./backup')).markBackupDirty();
+  } catch {}
 }
 
 // ---------------- Bài đã thích ----------------

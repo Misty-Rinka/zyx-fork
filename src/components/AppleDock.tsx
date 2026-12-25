@@ -99,7 +99,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const bottom = amBottom(insets.bottom);
   const labels = theme.dock.labels;
 
-  const items = theme.dock.items.filter((i): i is Tab => i !== 'player');
+  const items = theme.dock.items.filter((i): i is Tab => i !== 'player' && (i !== 'live' || theme.dock.showLive !== false));
   const tabs: Tab[] = items.filter((i) => i !== 'search');
   const hasSearch = items.includes('search');
   const n = Math.max(1, tabs.length);

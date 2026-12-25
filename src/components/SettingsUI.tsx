@@ -10,6 +10,7 @@ import { POP_ACCENTS, popMode } from '../theme/pop';
 import { FrostFill } from './kit/FrostFill';
 import { GlassFill, glassShadow } from './Glass';
 import { Tap } from './Tap';
+import { hapticTick } from './haptics';
 
 // Building blocks for grouped settings pages (Settings, Dock, Theme Studio), from the approved 27/11 mockup:
 // a group = a label + one card holding rows; each row = title (+ hint) on the left, a control on the right.
@@ -86,7 +87,7 @@ export function Row({
     ? { borderTopWidth: 1.5, borderStyle: 'dashed' as const, borderTopColor: `${theme.colors.border}44` }
     : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border };
   return onPress ? (
-    <Tap kind="row" radius={12} onPress={onPress} style={[styles.row, sep, block]}>
+    <Tap kind="row" radius={12} haptic="select" onPress={onPress} style={[styles.row, sep, block]}>
       {body}
     </Tap>
   ) : (
@@ -165,7 +166,10 @@ export function Toggle({ value, onChange }: { value: boolean; onChange: (v: bool
   return (
     <Switch
       value={value}
-      onValueChange={onChange}
+      onValueChange={(v) => {
+        hapticTick();
+        onChange(v);
+      }}
       trackColor={{ true: pop ? POP_ACCENTS.mint : theme.colors.accent, false: theme.colors.switchOff }}
       thumbColor={pop ? '#111111' : undefined}
       ios_backgroundColor={theme.colors.switchOff}

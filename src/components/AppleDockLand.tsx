@@ -49,7 +49,7 @@ export function AppleDockLand({ active, onChange, onOpenPlayer, hidden, square }
   // nằm giữa dải bên phải mà vùng nội dung đã chừa cho dock (ContentArea trong App.tsx)
   const right = insets.right + theme.dock.style.margin + (landDockStrip(theme.dock.mode) - COL) / 2;
 
-  const items = theme.dock.items.filter((i): i is Tab => i !== 'player');
+  const items = theme.dock.items.filter((i): i is Tab => i !== 'player' && (i !== 'live' || theme.dock.showLive !== false));
   const tabs: Tab[] = items.filter((i) => i !== 'search');
   const hasSearch = items.includes('search');
   const { track } = usePlayerPick('track');

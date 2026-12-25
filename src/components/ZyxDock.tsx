@@ -64,7 +64,7 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
   const labels = theme.dock.labels;
   const { text, accent, accentText } = theme.colors;
 
-  const tabs = theme.dock.items.filter((i): i is Tab => i !== 'player');
+  const tabs = theme.dock.items.filter((i): i is Tab => i !== 'player' && (i !== 'live' || theme.dock.showLive !== false));
   const n = Math.max(1, tabs.length);
   const dockW = W - M * 2;
   const PAD = 6;

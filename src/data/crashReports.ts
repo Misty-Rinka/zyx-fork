@@ -1,5 +1,5 @@
-// Settings › "Send crash reports" (on by default). Off: nothing goes to Sentry — no crash reports, no black-box logs.
-// JS errors stop at once; native crash reports are switched off by closing Sentry now and not starting it next launch.
+// Settings › "Send diagnostic data" (off by default). Off or unset: nothing goes to Sentry — no crash reports, no
+// black-box logs, no daily device health. JS errors stop at once; native crash reports stay off until the user opts in.
 import { useSyncExternalStore } from 'react';
 import { kvGet, kvSet } from './db';
 
@@ -10,9 +10,9 @@ let cached: boolean | null = null;
 export function crashReportsOn(): boolean {
   if (cached === null) {
     try {
-      cached = kvGet<boolean>(KEY) !== false;
+      cached = kvGet<boolean>(KEY) === true;
     } catch {
-      return true; // database not ready yet: keep the default
+      return false; // database not ready yet: stay off until the saved choice can be read
     }
   }
   return cached;
@@ -24,6 +24,10 @@ export function setCrashReports(on: boolean) {
   if (!on) {
     try {
       void (require('@sentry/react-native') as typeof import('@sentry/react-native')).close();
+    } catch {}
+  } else {
+    try {
+      (require('../sentry') as typeof import('../sentry')).initSentry();
     } catch {}
   }
   subs.forEach((f) => f());

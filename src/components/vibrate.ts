@@ -1,6 +1,9 @@
 // Every vibration in the app goes through here (23/12), so one switch (Settings › Playback › Haptics) turns them all off.
 // Same names as expo-haptics: import this file instead of the library. Kept on this phone only, on by default.
+// Android: impact / selection / notification go through the Vibrator and need VIBRATE. Many OEMs ignore those
+// simulated pulses, so this file uses performAndroidHapticsAsync (the device haptic engine) on Android.
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Lib from 'expo-haptics';
 
@@ -20,6 +23,7 @@ AsyncStorage.getItem(KEY)
 export function setHaptics(on: boolean) {
   apply(!on);
   AsyncStorage.setItem(KEY, on ? '0' : '1').catch(() => {});
+  if (on) void selectionAsync();
 }
 export const useHaptics = () =>
   useSyncExternalStore(
@@ -29,9 +33,42 @@ export const useHaptics = () =>
 
 export const ImpactFeedbackStyle = Lib.ImpactFeedbackStyle;
 export const NotificationFeedbackType = Lib.NotificationFeedbackType;
+export const AndroidHaptics = Lib.AndroidHaptics;
+
 const run = async (f: () => Promise<void>) => {
   if (!off) await f();
 };
-export const selectionAsync = () => run(() => Lib.selectionAsync());
-export const impactAsync = (s?: Lib.ImpactFeedbackStyle) => run(() => Lib.impactAsync(s));
-export const notificationAsync = (t?: Lib.NotificationFeedbackType) => run(() => Lib.notificationAsync(t));
+
+async function androidOr(type: Lib.AndroidHaptics, fallback: () => Promise<void>) {
+  if (Platform.OS === 'android') {
+    try {
+      await Lib.performAndroidHapticsAsync(type);
+      return;
+    } catch {
+      // fall through to the Vibrator path
+    }
+  }
+  await fallback();
+}
+
+export const selectionAsync = () =>
+  run(() => androidOr(Lib.AndroidHaptics.Segment_Tick, () => Lib.selectionAsync()));
+
+export const impactAsync = (s?: Lib.ImpactFeedbackStyle) =>
+  run(() => {
+    const style = s ?? Lib.ImpactFeedbackStyle.Medium;
+    const android =
+      style === Lib.ImpactFeedbackStyle.Heavy || style === Lib.ImpactFeedbackStyle.Rigid
+        ? Lib.AndroidHaptics.Long_Press
+        : style === Lib.ImpactFeedbackStyle.Medium
+          ? Lib.AndroidHaptics.Confirm
+          : Lib.AndroidHaptics.Virtual_Key;
+    return androidOr(android, () => Lib.impactAsync(style));
+  });
+
+export const notificationAsync = (t?: Lib.NotificationFeedbackType) =>
+  run(() => {
+    const type = t ?? Lib.NotificationFeedbackType.Success;
+    const android = type === Lib.NotificationFeedbackType.Error || type === Lib.NotificationFeedbackType.Warning ? Lib.AndroidHaptics.Reject : Lib.AndroidHaptics.Confirm;
+    return androidOr(android, () => Lib.notificationAsync(type));
+  });

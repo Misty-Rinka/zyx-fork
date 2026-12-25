@@ -12,7 +12,10 @@ export function localeTag(lang: Language): string {
   if (lang === 'ja') return 'ja-JP';
   if (lang === 'ko') return 'ko-KR';
   if (lang === 'th') return 'th-TH';
-  return 'en-US';
+  if (lang === 'ru') return 'ru-RU';
+  if (lang === 'fr') return 'fr-FR';
+  if (lang === 'es') return 'es-ES';
+  return 'en-GB';
 }
 
 export function isChinese(lang: Language): boolean {

@@ -22,6 +22,8 @@ import { LANGUAGES, useT } from '../i18n';
 import { useNav } from '../nav/Nav';
 import { signOut, useSession } from '../data/auth';
 import { setHistoryPaused, useHistoryPaused } from '../data/historyPause';
+import { clearPlayHistory } from '../data/db';
+import { showToast } from '../components/toastBridge';
 import { setCrashReports, useCrashReports } from '../data/crashReports';
 import { FrostFill } from '../components/kit/FrostFill';
 import { GlassFill, glassShadow, solidShadow } from '../components/Glass';
@@ -35,9 +37,8 @@ import { appIconsAvailable } from '../data/appIcons';
 import { setHaptics, useHaptics } from '../components/vibrate';
 import { Tap } from '../components/Tap';
 import { Ionicons } from '@expo/vector-icons';
-import { LookTiles, ProfileHero, SupportCard } from '../components/SettingsLook';
+import { LookTiles, ProfileHero } from '../components/SettingsLook';
 import { useStreak } from '../data/streak';
-import { fetchFunding, readFundingCache, type Funding } from '../data/donations';
 import { requestTab } from '../nav/homeEvents';
 import { popMode } from '../theme/pop';
 
@@ -50,21 +51,6 @@ function IconTile({ name, danger }: { name: React.ComponentProps<typeof Ionicons
       <Ionicons name={`${name}-outline` as React.ComponentProps<typeof Ionicons>['name']} size={20} color={danger ? '#E5484D' : theme.colors.textSecondary} />
     </View>
   );
-}
-
-// Settings' Support card: progress toward the next milestone (cached copy first, then a quiet refresh)
-function useFunding(): Funding | null {
-  const [f, setF] = React.useState<Funding | null>(() => readFundingCache());
-  React.useEffect(() => {
-    let alive = true;
-    fetchFunding()
-      .then((x) => alive && setF(x))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return f;
 }
 
 // "1.2.0 · production · update 01a223b6 · 29/11 02:51 · installed 1.1.0": which app version and which over-the-air update this phone runs (29/11)
@@ -139,6 +125,17 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const sheet = useActionSheet();
   const confirmReset = () =>
     sheet.openConfirm({ title: t('settings.reset'), sub: t('settings.resetConfirm'), ok: t('popup.resetOk'), danger: true, onOk: resetTheme });
+  const confirmClearHistory = () =>
+    sheet.openConfirm({
+      title: t('settings.historyClearQ'),
+      sub: t('settings.historyClearMsg'),
+      ok: t('settings.historyClearOk'),
+      danger: true,
+      onOk: () => {
+        clearPlayHistory();
+        showToast('settings.historyCleared');
+      },
+    });
 
   const avatar = profile.avatar ? (
     <Image source={{ uri: profile.avatar }} style={styles.avatar} />
@@ -147,13 +144,6 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
       <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '700' }}>{(profile.name || '?').slice(0, 1).toUpperCase()}</Text>
     </View>
   );
-
-  const funding = useFunding();
-  const total = funding?.totalUsd ?? 0;
-  const ms = funding?.milestones ?? [];
-  const next = ms.find((m) => total < m.amountUsd) ?? ms[ms.length - 1];
-  const pct = next ? Math.min(1, total / next.amountUsd) : 0;
-  const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
   // 1. Profile at the top (design B, 10/12): avatar, name, #tag and the listening streak; Edit profile on the right.
   // Tapping the avatar or name opens my profile (Library tab), like the old account card did.
@@ -186,16 +176,6 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     </>
   );
 
-  // 2. Support ZYX: a plain card like the others (the pink–violet gradient is gone), thin bar toward the next milestone
-  const supportCard = (
-    <SupportCard
-      hint={next ? t('settings.supportNext', { name: theme.language === 'vi' ? next.titleVi : next.titleEn }) : t('settings.supportHint')}
-      pct={next ? pct : null}
-      amount={next ? `${usd(total)} / ${usd(next.amountUsd)}` : ''}
-      onPress={() => push({ type: 'support' })}
-    />
-  );
-
   // Appearance (design B): four live previews (theme, player, dock, icon), then Language as a plain row
   const appearance = (
     <View style={{ marginTop: pop ? 30 : 26 }}>
@@ -225,7 +205,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
           left={<IconTile name="text" />}
           title={t('settings.font')}
           hint={t('settings.fontHint')}
-          right={<Chevron value={t(theme.font.kind === 'custom' ? 'font.custom' : theme.font.kind === 'sans' ? 'font.sans' : theme.font.kind === 'serif' ? 'font.serif' : theme.font.kind === 'mono' ? 'font.mono' : theme.font.kind === 'rounded' ? 'font.rounded' : 'font.system')} />}
+          right={<Chevron value={t(theme.font.kind === 'custom' ? 'font.custom' : theme.font.kind === 'harmony' ? 'font.harmony' : theme.font.kind === 'serif' ? 'font.serif' : theme.font.kind === 'papyrus' ? 'font.papyrus' : 'font.system')} />}
           onPress={() => push({ type: 'font' })}
         />
       </Group>
@@ -239,6 +219,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
       {/* Crossfade moved to the Audio mode sheet (23/12) */}
       <Row first left={<IconTile name="phone-portrait" />} title={t('settings.haptics')} hint={t('settings.hapticsHint')} right={<Toggle value={haptics} onChange={setHaptics} />} />
       <Row left={<IconTile name="eye-off" />} title={t('settings.historyPause')} hint={t('settings.historyPauseHint')} right={<Toggle value={historyOff} onChange={setHistoryPaused} />} />
+      <Row left={<IconTile name="trash" />} title={t('settings.historyClear')} hint={t('settings.historyClearHint')} onPress={confirmClearHistory} right={<Chevron />} />
       <Row left={<IconTile name="time" />} title={t('museum.rowTitle')} right={<Chevron />} onPress={() => push({ type: 'stats' })} />
       {/* Import playlists from other apps (28/11): Spotify first */}
       <Row left={<IconTile name="download" />} title={t('settings.importSpotify')} right={<Chevron />} onPress={() => push({ type: 'import' })} />
@@ -250,7 +231,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     <Group label={t('settings.group.privacy')} color={GROUP_COLORS.lime}>
       {/* Profile: let others see the song I'm playing (on by default) */}
       <Row first left={<IconTile name="radio" />} title={t('settings.showListening')} hint={t('settings.showListeningHint')} right={<Toggle value={showListening} onChange={setShowListening} />} />
-      {/* Crash reports (on by default): crash + black-box log go to the developer automatically */}
+      {/* Diagnostic data (off by default): crash + black-box log go to the developer only after the user opts in */}
       <Row left={<IconTile name="bug" />} title={t('settings.crashReports')} hint={t('settings.crashReportsHint')} right={<Toggle value={crashReports} onChange={setCrashReports} />} />
     </Group>
   );
@@ -310,7 +291,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     </>
   );
 
-  // Landscape (design B): left = profile + Appearance, right = Support, Playback, Privacy, Help. Each side scrolls on its own
+  // Landscape (design B): left = profile + Appearance, right = Playback, Privacy, Help. Each side scrolls on its own
   if (landscape) {
     return (
       <SplitPane
@@ -325,7 +306,6 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
         }
         right={
           <>
-            {supportCard}
             {playback}
             {privacy}
             {help}
@@ -356,7 +336,6 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
         {accountCard}
         {syncRow}
         {appearance}
-        {supportCard}
         {playback}
         {/* below the first screen: built once the page has slid in, so it starts to move sooner (23/12) */}
         {entered && privacy}

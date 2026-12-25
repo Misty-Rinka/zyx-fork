@@ -21,8 +21,10 @@ import { deviceCountry, deviceTrendingRegion } from './deviceRegion';
 import { useCountry } from '../data/country';
 import { rebaseAppFile } from '../data/files';
 import type { PlayerLook, TrendingRegion } from './types';
+import { languageAfterCloudRestore, normalizeLanguage } from '../i18n/language';
 
 const STORAGE_KEY = 'zyx:theme';
+const LANGUAGE_KEY = 'zyx:language';
 
 const POSITIONS: Position[] = [
   'bottom', 'top', 'left', 'right',
@@ -32,7 +34,6 @@ const EDGES: Edge[] = ['top', 'bottom', 'left', 'right'];
 const TABS: TabId[] = ['home', 'search', 'library', 'live'];
 const SECTIONS: HomeSection[] = ['myPlaylists', 'recent', 'moments', 'trending', 'topArtists', 'recommended', 'playlistPicks']; // saved 'feed' is dropped: it is Home's Community tab now
 const RANGES: TrendingRange[] = ['week', 'month', 'year'];
-const LANGS = ['vi', 'en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'th'] as const;
 const BG_TYPES = ['preset', 'image', 'video'] as const;
 const clampN = (v: number, lo: number, hi: number, d: number) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
 
@@ -228,7 +229,7 @@ function sanitize(t: Theme): Theme {
       smokeTone: SMOKE_TONES.includes(t.effects.smokeTone as SmokeTone) ? t.effects.smokeTone : 'coffee',
       smokeSpeed: clampN(t.effects.smokeSpeed ?? 1, 0.3, 2, 1),
     },
-    language: (LANGS as readonly string[]).includes(t.language) ? t.language : d.language,
+    language: normalizeLanguage(t.language) ?? d.language,
     dock: {
       ...t.dock,
       position: POSITIONS.includes(t.dock.position) ? t.dock.position : d.dock.position,
@@ -330,6 +331,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     derive({ ...defaultTheme, preset: systemPreset(Appearance.getColorScheme()), home: { ...defaultTheme.home, trendingRegion: deviceTrendingRegion() } })
   );
   const [ready, setReady] = useState(false);
+  // Default theme language is always `en`, so restore must not treat that seed as a choice.
+  // A stored key, a saved theme language, or setLanguage() (onboarding / Settings) counts.
+  const languageChosenRef = useRef(false);
 
   // 09/12 (Tyson): Trending follows the listener's country (data/country.ts) — no region picker any more. A country
   // YouTube Music has no chart for shows the global chart (the loader falls back, data/homeData.ts).
@@ -340,21 +344,33 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeState((t) => (t.home.trendingRegion === region ? t : { ...t, home: { ...t.home, trendingRegion: region } }));
   }, [country, ready]);
 
-  // Đọc theme đã lưu khi mở app
+  // Đọc theme đã lưu khi mở app. Language is also kept in its own key so a Google login / cloud
+  // theme restore cannot put the UI back to English after onboarding or Settings picked another one.
   useEffect(() => {
     let alive = true;
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (!raw || !alive) return;
-        const saved = JSON.parse(raw);
-        const t = sanitize(merge(defaultTheme, migrate(saved)));
-        // Never picked a Trending region (saved before this setting existed): use the phone's country
-        if (!saved?.home?.trendingRegion) t.home = { ...t.home, trendingRegion: deviceTrendingRegion() };
-        appLog('ui', `device country: ${deviceCountry() ?? '?'} → trending ${t.home.trendingRegion}`);
-        setThemeState(t);
-        void applyFontChoice(t.font).then((ok) => {
-          if (!ok && t.font.kind === 'custom') setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
-        });
+    AsyncStorage.multiGet([STORAGE_KEY, LANGUAGE_KEY])
+      .then((pairs) => {
+        if (!alive) return;
+        const raw = pairs[0]?.[1];
+        const storedLang = normalizeLanguage(pairs[1]?.[1]);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          const t = sanitize(merge(defaultTheme, migrate(saved)));
+          // Never picked a Trending region (saved before this setting existed): use the phone's country
+          if (!saved?.home?.trendingRegion) t.home = { ...t.home, trendingRegion: deviceTrendingRegion() };
+          const savedLang = normalizeLanguage(saved?.language);
+          if (storedLang) t.language = storedLang;
+          if (storedLang || savedLang) languageChosenRef.current = true;
+          appLog('ui', `device country: ${deviceCountry() ?? '?'} → trending ${t.home.trendingRegion}`);
+          setThemeState(t);
+          void applyFontChoice(t.font).then((ok) => {
+            if (!ok && t.font.kind === 'custom') setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
+          });
+          if (!storedLang && savedLang) AsyncStorage.setItem(LANGUAGE_KEY, savedLang).catch(() => {});
+        } else if (storedLang) {
+          languageChosenRef.current = true;
+          setThemeState((t) => ({ ...t, language: storedLang }));
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -403,11 +419,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       try {
         const bg = raw?.background;
         if (bg && bg.type !== 'preset' && !(typeof bg.uri === 'string' && bg.uri.startsWith('http'))) raw = { ...raw, background: { ...bg, type: 'preset', uri: '' } };
-        const next = sanitize(merge(defaultTheme, migrate(raw)));
+        const restored = sanitize(merge(defaultTheme, migrate(raw)));
+        // Shared Zyx backups store the upstream theme, whose language is only `en` or `vi`. Keep the
+        // language already chosen on this phone so Google sign-in does not snap the UI back to English.
+        // Pass null when this phone has never stored or chosen a language, so a cloud `en`/`vi` can apply.
+        const local = languageChosenRef.current ? themeRef.current.language : null;
+        const language = languageAfterCloudRestore(local, restored.language) ?? restored.language;
+        languageChosenRef.current = true;
+        const next = { ...restored, language };
         setThemeState(next);
         void applyFontChoice(next.font).then((ok) => {
           if (!ok && next.font.kind === 'custom') setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
         });
+        AsyncStorage.setItem(LANGUAGE_KEY, language).catch(() => {});
       } catch {}
     };
   }, []);
@@ -471,7 +495,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setLibraryOrder: (order) =>
         setThemeState((t) => ({ ...t, library: { ...t.library, order } })),
       setHome: (patch) => setThemeState((t) => ({ ...t, home: { ...t.home, ...patch } })),
-      setLanguage: (language) => setThemeState((t) => ({ ...t, language })),
+      setLanguage: (language) => {
+        const next = normalizeLanguage(language) ?? language;
+        languageChosenRef.current = true;
+        setThemeState((t) => ({ ...t, language: next }));
+        AsyncStorage.setItem(LANGUAGE_KEY, next).catch(() => {});
+      },
       // Chọn một bộ màu cụ thể thì thôi theo hệ thống; chọn "Theo hệ thống" thì followSystem = true
       setPreset: (preset, followSystem = false) => {
         appLog('ui', `đổi theme → ${preset}${followSystem ? ' (theo hệ thống)' : ''}`);

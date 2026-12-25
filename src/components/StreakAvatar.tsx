@@ -2,8 +2,7 @@
 // wear (streak rewards), a small 🔥 badge with the streak count, a red dot for unread notifications. Tap opens the
 // account drawer.
 import React from 'react';
-import { skinMode, mono } from '../theme/skin';
-import { DOT_RED } from './kit/DotMark';
+import { mono } from '../theme/skin';
 import { StyleSheet, View } from 'react-native';
 import { Image } from './kit/Img';
 import { Text } from './T';
@@ -78,7 +77,7 @@ export function StreakAvatar({ size = 44, badge = true }: { size?: number; badge
           <Count value={s.current} prefix="🔥" style={[styles.badgeText, { color: theme.colors.text, opacity: s.listenedToday ? 1 : 0.7 }]} />
         </View>
       )}
-      {unread > 0 && <View style={[styles.dot, { borderColor: theme.colors.bg }, skinMode.id === 'dot' && { backgroundColor: DOT_RED() }]} />}
+      {unread > 0 && <View style={[styles.dot, { borderColor: theme.colors.bg }]} />}
     </Tap>
   );
 }

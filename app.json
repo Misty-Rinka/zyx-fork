@@ -468,7 +468,8 @@
             "backgroundColor": "#0B0B0F"
           }
         }
-      ]
+      ],
+      "expo-font"
     ],
     "runtimeVersion": "1.5.0",
     "updates": {

@@ -131,7 +131,7 @@ function MediaTile({ kind, selected, size, uri, busy, onPress }: { kind: 'image'
 const NEON_COLORS = ['', '#7EF0FF', '#FF5FD2', '#B78CFF', '#6CFF9E', '#FFD15C', '#FF8A3D', '#FF4D6D'];
 
 export function ThemeStudioScreen() {
-  const { theme, setCartoon, setDotDark, setMinimalDark, setMaterial, setAccent, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setGlassCardLook, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
+  const { theme, setCartoon, setMinimalDark, setMaterial, setAccent, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setGlassCardLook, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
   const { changePreset } = useThemeTransition();
   const scheme = useColorScheme();
   const t = useT();
@@ -226,11 +226,6 @@ export function ThemeStudioScreen() {
           <PopPane />
         ) : theme.style === 'cartoon' ? (
           <CartoonPane onMedia={setMediaMenu} picking={picking} />
-        ) : theme.style === 'dot' ? (
-          // Dot has its own light / dark and nothing else to pick: no background, no glass, one red accent
-          <View style={{ marginTop: 18 }}>
-            <Row title="Dark" hint="Dot keeps its own light or dark look, apart from the Default themes" right={<Toggle value={theme.dot.dark} onChange={setDotDark} />} />
-          </View>
         ) : theme.style === 'minimal' ? (
           // Minimal: light or dark, nothing else to pick
           <View style={{ marginTop: 18 }}>

@@ -56,7 +56,7 @@ function BaseCell({ i, tw, lensX, lensOn, children }: { i: number; tw: number; l
 export function Cell({ id, on, labels, width, height = AM.H, icon }: { id: Tab; on: boolean; labels: boolean; width: number; height?: number; icon?: number }) {
   const { theme } = useTheme();
   const t = useT();
-  const color = on ? (skinMode.id === 'material' || skinMode.id === 'cartoon' ? theme.colors.onAccent : skinMode.id === 'dot' ? theme.colors.text : theme.colors.accentText) : theme.colors.text;
+  const color = on ? (skinMode.id === 'material' || skinMode.id === 'cartoon' ? theme.colors.onAccent : theme.colors.accentText) : theme.colors.text;
   return (
     <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
       <DockGlyph id={id} size={icon ?? (labels ? 26 : 28)} color={color} />
@@ -485,7 +485,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
                 // no keyboard on arrival (08/12): Search opens on its discover page; tap the field to type
                 void requestSearchFocus;
               }} {...squish(searchPress, 1.12)} style={[StyleSheet.absoluteFill, styles.center]}>
-              <DockGlyph id="search" size={27} color={active === 'search' ? (skinMode.id === 'material' || skinMode.id === 'cartoon' ? theme.colors.onAccent : skinMode.id === 'dot' ? theme.colors.text : theme.colors.accentText) : theme.colors.text} />
+              <DockGlyph id="search" size={27} color={active === 'search' ? (skinMode.id === 'material' || skinMode.id === 'cartoon' ? theme.colors.onAccent : theme.colors.accentText) : theme.colors.text} />
             </Pressable>
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, snowShort]}><SnowLayer depth={0.7} /></Animated.View>
           </Animated.View>

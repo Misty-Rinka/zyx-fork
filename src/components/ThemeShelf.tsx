@@ -24,7 +24,6 @@ const SHELF: { id: Style; name: string; light: number; dark: number }[] = [
   { id: 'minimal', name: '', light: require('../../assets/themes/minimal-light.webp'), dark: require('../../assets/themes/minimal-dark.webp') },
   { id: 'cartoon', name: 'Cartoon', light: require('../../assets/themes/cartoon-light.webp'), dark: require('../../assets/themes/cartoon-dark.webp') },
   { id: 'pop', name: 'Pop', light: require('../../assets/themes/pop-light.webp'), dark: require('../../assets/themes/pop-dark.webp') },
-  { id: 'dot', name: 'Dot', light: require('../../assets/themes/dot-light.webp'), dark: require('../../assets/themes/dot-dark.webp') },
   { id: 'material', name: 'Material', light: require('../../assets/themes/material-light.webp'), dark: require('../../assets/themes/material-dark.webp') },
   { id: 'glass', name: 'Glass', light: require('../../assets/themes/glass-light.webp'), dark: require('../../assets/themes/glass-dark.webp') },
 ];

@@ -254,7 +254,7 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
                 );
               }
               // Material: the chosen tab lies on the accent-tinted well, so its glyph takes the on-accent colour
-              const color = isActive ? (skinMode.id === 'material' ? theme.colors.onAccent : skinMode.id === 'dot' ? theme.colors.text : theme.colors.accentText) : theme.colors.text;
+              const color = isActive ? (skinMode.id === 'material' ? theme.colors.onAccent : theme.colors.accentText) : theme.colors.text;
               return (
                 <Pressable
                   key={id}

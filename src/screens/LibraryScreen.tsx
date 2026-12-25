@@ -776,8 +776,8 @@ export function LibraryScreen() {
     const flat = isMinimal(); // no button around the icon; the picked one stands on a grey block
     const r = popMode.on ? squareRadius(40) : flat ? 13 : 20; // Pop: Theme Studio → Button shape decides square or round
     // the picked one: Pop = accent with its ink outline, Dot = black / white (no accent colour there), else the accent
-    const onFill = popMode.on ? { backgroundColor: theme.colors.accent, borderWidth: popMode.line, borderColor: popMode.ink } : skinMode.id === 'dot' ? { backgroundColor: text } : { backgroundColor: flat ? skinMode.look.tonal : theme.colors.accent };
-    const fg = !on || flat ? text : popMode.on ? popMode.ink : skinMode.id === 'dot' ? theme.colors.bg : theme.colors.onAccent;
+    const onFill = popMode.on ? { backgroundColor: theme.colors.accent, borderWidth: popMode.line, borderColor: popMode.ink } : { backgroundColor: flat ? skinMode.look.tonal : theme.colors.accent };
+    const fg = !on || flat ? text : popMode.on ? popMode.ink : theme.colors.onAccent;
     return (
       <Tap
         key={f}
@@ -846,7 +846,7 @@ export function LibraryScreen() {
       <View style={{ paddingHorizontal: H_PAD, marginTop: skinMode.id === 'cartoon' ? 22 : 14, flexDirection: 'row', alignItems: 'center', gap: popMode.on ? 14 : 8, marginBottom: popMode.on ? 6 : 0 }}>
         <View style={[styles.field2, { flex: 1, minWidth: 0, height: 40, borderRadius: isMinimal() ? 13 : 20, paddingRight: 4 }]}>
           {/* Dot: a field is pressed in, the round buttons beside it are raised */}
-          <GlassFill radius={isMinimal() ? 13 : 20} solid={0.5} slab sunk={skinMode.id === 'dot' || isMinimal()} />
+          <GlassFill radius={isMinimal() ? 13 : 20} solid={0.5} slab sunk={isMinimal()} />
           <Ionicons name="search" size={17} color={textSecondary} />
           <TextInput
             value={query}

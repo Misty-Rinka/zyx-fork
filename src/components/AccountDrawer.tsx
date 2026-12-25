@@ -51,9 +51,6 @@ export function openAccountDrawer() {
 const ROW_H = 42; // Country, Language, Settings
 const SPRING = SPRING_SETTLE; // shared: comes to rest with no overshoot (theme/motion.ts)
 const RED = '#FF453A';
-// Dot wells in the panel. Dark: a step lighter than the panel (#0A0A0A) with a deeper inner shadow and a lit lower
-// edge, so the depth reads (Tyson 16/12: the app's #030303 well was too dark to see). Light: the app's own well.
-const DOT_WELL_DARK = { backgroundColor: '#151515', boxShadow: 'inset 0px 3px 7px #000000, inset 0px -1px 0px rgba(255,255,255,0.12)' };
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
 
 // The light that crosses Support ZYX now and then
@@ -87,7 +84,7 @@ export function DrawerPush({ children }: { children: React.ReactNode }) {
     return () => void pushSubs.delete(setOn);
   }, []);
   const dark = theme.colors.glassTint === 'dark';
-  const flat = theme.style === 'dot' || theme.style === 'material' || theme.style === 'cartoon' || theme.style === 'pop' || theme.style === 'minimal';
+  const flat = theme.style === 'material' || theme.style === 'cartoon' || theme.style === 'pop' || theme.style === 'minimal';
   const moved = useAnimatedStyle(() => {
     const d = drawerShift.get();
     const r = interpolate(d, [0, 40], [0, 34], 'clamp');
@@ -136,11 +133,10 @@ export function AccountDrawer() {
   const frame = useFrame();
   const dark = theme.colors.glassTint === 'dark';
   const style = theme.style;
-  const dot = style === 'dot';
   const mat = style === 'material';
   const pop = style === 'pop';
   const toon = style === 'cartoon';
-  const flat = dot || mat || pop || toon || style === 'minimal'; // a solid panel; Glass keeps the frosted one
+  const flat = mat || pop || toon || style === 'minimal'; // a solid panel; Glass keeps the frosted one
   const text = flat ? theme.colors.text : dark ? '#F2F3F5' : '#15171B';
   const soft = flat ? theme.colors.textSecondary : dark ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.55)';
   const [open, setOpen] = useState(false);
@@ -220,11 +216,7 @@ export function AccountDrawer() {
   // ---- the look of one tile in each style ----
   const R = mat ? 20 : pop ? 18 : 22;
   const card = (): ViewStyle =>
-    toon ? {} : dot
-      ? dark
-        ? DOT_WELL_DARK
-        : { backgroundColor: skinMode.look.dn, boxShadow: skinMode.look.dnShadow }
-      : pop
+    toon ? {} : pop
         ? { backgroundColor: theme.colors.surface, borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink }
         : mat
           ? { backgroundColor: skinMode.look.float }
@@ -241,7 +233,7 @@ export function AccountDrawer() {
   const room = height - insets.top - insets.bottom;
   const colH = toon ? 108 : 100;
   const rowH = Math.max(toon ? (land ? 82 : 88) : 76, Math.min(120, Math.floor((land ? room - 26 - colH - 58 - GAP * 2 - GRID_GAP : room - (small ? 28 : 36) - 58 - 48 - colH - (toon ? 64 : 58) - 3 * ROW_H - GAP * 5 - GRID_GAP - (toon ? 34 : 12)) / 2)));
-  const words = dot ? 40 : 35; // the two lines under a drawing
+  const words = 35; // the two lines under a drawing
   const k = Math.max(0.4, Math.min(1, (rowH - PAD_T - PAD_B - words - 6) / 52));
   let order = 0;
   const fade = () => (reduced || apple ? undefined : FadeIn.duration(220).delay(90 + order++ * 35));
@@ -253,7 +245,7 @@ export function AccountDrawer() {
         {toon ? <ToonFill /> : null}
         {visual}
         <View>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: text, fontSize: 15, lineHeight: dot ? 22 : 19, fontWeight: '600' }}>{label}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: text, fontSize: 15, lineHeight: 19, fontWeight: '600' }}>{label}</Text>
           <Text numberOfLines={1} style={{ color: soft, fontSize: 12, lineHeight: 16 }}>{sub}</Text>
         </View>
       </Tap>
@@ -273,12 +265,12 @@ export function AccountDrawer() {
 
   if (!open) return null;
 
-  const styleName = style === 'haze' ? t('studio.kind.default') : style === 'glass' ? 'In development' : style === 'pop' ? 'Pop' : style === 'dot' ? 'Dot' : toon ? 'Cartoon' : style === 'minimal' ? t('settings.playerMinimal') : 'Material';
+  const styleName = style === 'haze' ? t('studio.kind.default') : style === 'glass' ? 'In development' : style === 'pop' ? 'Pop' : toon ? 'Cartoon' : style === 'minimal' ? t('settings.playerMinimal') : 'Material';
   const meEl = (
     <View style={styles.me}>
       <Tap kind="card" radius={30} onPress={go(() => requestTab('library'))} accessibilityLabel={profile.name}>
         {/* avatar frames are hidden in Dot and Material (11/12) */}
-        <RingAvatar size={small ? 52 : 58} ring={streak.border} frame={dot || mat ? null : frame} animated uri={profile.avatar} color={profile.avatarColor} initial={profile.name.slice(0, 1).toUpperCase()} />
+        <RingAvatar size={small ? 52 : 58} ring={streak.border} frame={mat ? null : frame} animated uri={profile.avatar} color={profile.avatarColor} initial={profile.name.slice(0, 1).toUpperCase()} />
       </Tap>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '700' }}>
@@ -308,11 +300,11 @@ export function AccountDrawer() {
   const C = theme.colors;
   const see = (a: number) => (dark ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`);
   const look: VisualLook = {
-    tile: dot ? (dark ? DOT_WELL_DARK.backgroundColor : skinMode.look.dn) : pop ? C.surface : mat ? skinMode.look.float : toon || style === 'minimal' ? skinMode.look.up : dark ? '#26272C' : '#F1F1F3',
+    tile: pop ? C.surface : mat ? skinMode.look.float : toon || style === 'minimal' ? skinMode.look.up : dark ? '#26272C' : '#F1F1F3',
     solid: text,
     mid: pop ? '#CFCFC9' : see(0.32),
     low: pop ? '#FFFFFF' : see(0.17),
-    accent: dot ? RED : C.accent,
+    accent: C.accent,
     bg: C.bg,
     card: style === 'minimal' ? skinMode.look.tonal : dark ? '#3A3B42' : pop ? '#111111' : '#D9DADF',
     ink: pop ? '#111111' : undefined,
@@ -350,8 +342,8 @@ export function AccountDrawer() {
   );
 
   // Dot has no accent colour: black on white, white on black
-  const supBg = dot ? text : C.accent;
-  const supFg = dot ? C.bg : C.onAccent;
+  const supBg = C.accent;
+  const supFg = C.onAccent;
   const supR = toon ? 20 : mat ? 28 : pop ? 18 : 20;
   const supportEl = (
     <Animated.View entering={fade()}>

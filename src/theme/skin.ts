@@ -1,17 +1,16 @@
 import { argbFromHex, hexFromArgb, Hct, MaterialDynamicColors as M, SchemeTonalSpot } from '@material/material-color-utilities';
 import type { Palette } from './presets';
 
-// Dot and Material (11/12): two flat styles next to Glass and Pop. No background photo, no blur, no refraction — every
+// Material (11/12): a flat style next to Glass and Pop. No background photo, no blur, no refraction — every
 // surface is a solid colour, so nothing is redrawn while a page scrolls.
-//   Dot       monochrome, one red accent; depth from raised (light top edge + soft shadow) and recessed (inner shadow) surfaces
 //   Material  tonal surfaces generated from the user's button colour with Google's colour algorithm (Material 3)
 // Like Pop, the look is kept in a plain object for the fills and shadow helpers that are not components.
 // Cartoon (22/12): chunky white cards with a thick bottom edge, snow lying on their tops, Nunito, snow falling behind
 // Haze (23/12): the app's default. Flat cards on a plain page; only what floats is blurred (kit/HazeFill.tsx)
 // Minimal (23/12): white or black, one grey for whatever is chosen, no cards, no shadows, no blur; pictures lose their
 // colour (kit/Img.tsx). Made to go with the Minimal player
-export type SkinId = 'dot' | 'material' | 'cartoon' | 'haze' | 'minimal';
-export const isSkin = (s: string | undefined): s is SkinId => s === 'dot' || s === 'material' || s === 'cartoon' || s === 'haze' || s === 'minimal';
+export type SkinId = 'material' | 'cartoon' | 'haze' | 'minimal';
+export const isSkin = (s: string | undefined): s is SkinId => s === 'material' || s === 'cartoon' || s === 'haze' || s === 'minimal';
 export const isHaze = () => skinMode.id === 'haze';
 // the styles whose chrome is a solid block (their buttons on it are filled); Haze keeps bare icons on its blur
 export const solidChrome = () => !!skinMode.id && skinMode.id !== 'haze';
@@ -47,73 +46,6 @@ export const skinMode: { id: SkinId | null; dark: boolean; look: SkinLook } = {
   id: null,
   dark: false,
   look: { up: '#FFFFFF', dn: '#E0E0E0', float: '#FFFFFF', floatShadow: '', onImage: 'rgba(0,0,0,0.4)', well: '#E0E0E0', knob: '#FFFFFF', tint: '#FFFFFF', tonal: '#FFFFFF', panelDark: '#161616' },
-};
-
-const DOT_LIGHT: Palette = {
-  bg: '#ECECEA',
-  surface: '#FBFBFA',
-  card: '#FBFBFA',
-  text: '#0E0E0E',
-  textSecondary: '#6F6F6A',
-  accent: '#0E0E0E',
-  accentText: '#D42E24',
-  onAccent: '#F4F4F2',
-  border: '#D4D4D0',
-  skeleton: 'rgba(14,14,14,0.08)',
-  glass: '#FBFBFA',
-  glassRgb: '251,251,250',
-  glassTint: 'light',
-  statusBar: 'dark-content',
-  switchOff: '#DFDFDC',
-};
-const DOT_DARK: Palette = {
-  bg: '#0A0A0A',
-  surface: '#1A1A1A',
-  card: '#1A1A1A',
-  text: '#F2F2EE',
-  textSecondary: '#8C8C87',
-  accent: '#F2F2EE',
-  accentText: '#FF453A',
-  onAccent: '#0A0A0A',
-  border: '#262626',
-  skeleton: 'rgba(242,242,238,0.08)',
-  glass: '#1A1A1A',
-  glassRgb: '26,26,26',
-  glassTint: 'dark',
-  statusBar: 'light-content',
-  switchOff: '#030303',
-};
-const DOT_LOOK_LIGHT: SkinLook = {
-  up: '#FBFBFA',
-  upShadow: 'inset 0px 1px 0px #FFFFFF, 0px 1px 2px rgba(0,0,0,0.07), 0px 8px 16px rgba(0,0,0,0.09)',
-  dn: '#DFDFDC',
-  dnShadow: 'inset 0px 2px 5px rgba(0,0,0,0.14), inset 0px -1px 0px rgba(255,255,255,0.9)',
-  float: '#FBFBFA',
-  floatShadow: 'inset 0px 1px 0px #FFFFFF, 0px 1px 2px rgba(0,0,0,0.07), 0px 12px 26px rgba(0,0,0,0.16)',
-  onImage: 'rgba(0,0,0,0.4)',
-  panelDark: '#161616',
-  tint: '#FBFBFA',
-  tonal: '#FBFBFA',
-  knob: '#FBFBFA',
-  knobShadow: 'inset 0px 1px 0px #FFFFFF, 0px 1px 2px rgba(0,0,0,0.10), 0px 3px 8px rgba(0,0,0,0.10)',
-  well: '#DFDFDC',
-  wellShadow: 'inset 0px 2px 5px rgba(0,0,0,0.14), inset 0px -1px 0px rgba(255,255,255,0.9)',
-};
-const DOT_LOOK_DARK: SkinLook = {
-  up: '#1A1A1A',
-  upShadow: 'inset 0px 1px 0px rgba(255,255,255,0.10), 0px 0px 0px 1px rgba(0,0,0,0.6), 0px 8px 16px rgba(0,0,0,0.7)',
-  dn: '#030303',
-  dnShadow: 'inset 0px 2px 6px #000000, inset 0px -1px 0px rgba(255,255,255,0.07)',
-  float: '#1C1C1C',
-  floatShadow: 'inset 0px 1px 0px rgba(255,255,255,0.10), 0px 0px 0px 1px rgba(0,0,0,0.6), 0px 12px 26px rgba(0,0,0,0.8)',
-  onImage: 'rgba(0,0,0,0.5)',
-  panelDark: '#161616',
-  tint: '#1A1A1A',
-  tonal: '#1A1A1A',
-  knob: '#242424',
-  knobShadow: 'inset 0px 1px 0px rgba(255,255,255,0.12), 0px 3px 8px rgba(0,0,0,0.7)',
-  well: '#030303',
-  wellShadow: 'inset 0px 2px 6px #000000, inset 0px -1px 0px rgba(255,255,255,0.07)',
 };
 
 const rgb = (hex: string) => `${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)}`;
@@ -235,7 +167,6 @@ export function skinPalette(id: SkinId, dark: boolean, seed: string): { colors: 
   if (id === 'cartoon') return cartoon(dark, seed);
   if (id === 'haze') return haze(dark, seed);
   if (id === 'minimal') return dark ? MINIMAL_DARK : MINIMAL_LIGHT;
-  if (id === 'dot') return dark ? { colors: DOT_DARK, look: DOT_LOOK_DARK } : { colors: DOT_LIGHT, look: DOT_LOOK_LIGHT };
   return material(seed, dark);
 }
 export function setSkinMode(id: SkinId | null, dark: boolean, look: SkinLook | null) {

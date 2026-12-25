@@ -1,82 +1,122 @@
 <div align="center">
 
-<img src="assets/icon.png" width="128" alt="ZYX app icon" />
+<img src="assets/icon.png" width="128" alt="Zyx Fork 應用程式圖示" />
 
-# ZYX
+# Zyx Fork
 
-**A music player for iPhone and Android that cares how your music looks as much as how it sounds.**
+**以原版 [Zyx](https://github.com/henrywizzrd/zyx) 為基礎的 iPhone 與 Android 音樂播放器分叉。**  
+保留原版的播放器、動態主題與離線收聽，並加入多語言介面、自訂字體，以及可與原版並存的獨立安裝身分。
 
-[![Download](https://img.shields.io/github/v/release/henrywizzrd/zyx?label=Download&style=for-the-badge&color=8B5A2B)](https://github.com/henrywizzrd/zyx/releases/latest)
-[![Discord](https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/stmhyUDurQ)
-![Platforms](https://img.shields.io/badge/iOS%20%7C%20Android-1f1f1f?style=for-the-badge)
-[![License: MIT](https://img.shields.io/badge/License-MIT-3d3d3d?style=for-the-badge)](LICENSE)
+[![下載](https://img.shields.io/github/v/release/Misty-Rinka/zyx-fork?include_prereleases&label=Download&style=for-the-badge&color=8B5A2B)](https://github.com/Misty-Rinka/zyx-fork/releases)
+![平台](https://img.shields.io/badge/iOS%20%7C%20Android-1f1f1f?style=for-the-badge)
+[![授權：MIT](https://img.shields.io/badge/License-MIT-3d3d3d?style=for-the-badge)](LICENSE)
 
 </div>
 
 <p align="center">
-  <img src="docs/donate.png" width="100%" alt="Enjoying ZYX? Buy me a coffee: Vietcombank QR code for Vietnam, PayPal QR code for everywhere else" />
+  <img src="docs/screenshots/portrait.png" width="100%" alt="原版 Zyx 的音樂庫、黑膠播放器與同步歌詞" />
 </p>
 <p align="center">
-  <a href="https://paypal.me/Tysonneee"><img src="https://img.shields.io/badge/Donate-PayPal-0070BA?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate with PayPal" /></a>
+  <img src="docs/screenshots/landscape-player.png" width="80%" alt="橫向黑膠播放器與同步歌詞" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/landscape-home.png" width="49%" alt="橫向首頁與直向底部欄" />
+  <img src="docs/screenshots/landscape-lyrics.png" width="49%" alt="橫向 Pop 播放器與同步歌詞" />
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/portrait.png" width="100%" alt="ZYX library in Pop, vinyl player and synced lyrics" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/landscape-player.png" width="80%" alt="Vinyl player with synced lyrics in landscape" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/landscape-home.png" width="49%" alt="Home screen in landscape with the vertical dock" />
-  <img src="docs/screenshots/landscape-lyrics.png" width="49%" alt="Pop player with synced lyrics in landscape" />
-</p>
+原版專案：[henrywizzrd/zyx](https://github.com/henrywizzrd/zyx)。本倉庫是獨立維護的分叉，安裝檔請從 [Zyx Fork Releases](https://github.com/Misty-Rinka/zyx-fork/releases) 下載。
 
 ---
 
-## Features
+## 原版 Zyx 主要功能
 
-- **Vinyl player** — the album spins on a record, with a curved time bar around it and a smoke background tinted by the album art.
-- **Live themes** — Smoke, Snow, Sakura, Aurora, Rain, Neon, Starry and more, each with its own moving background.
-- **Apple Music–style dock** — a glass tab bar with a sliding highlight, and a vertical dock with a pill-shaped mini player when you turn your phone sideways.
-- **Lyrics** while you listen.
-- **Offline listening** — download a whole album or playlist with one tap. The button turns green once everything is saved.
-- **Built-in log** — send a bug report in a few taps.
+原版 Zyx 是給 iPhone 與 Android 使用的音樂播放器，重視畫面與聽感。目前這個分叉仍建立在上游 `v1.5.0` 之上，因此下列能力都還在：
 
-## Install
+- **黑膠與可更換的播放器** — 黑膠播放器會讓專輯在唱片上旋轉，外圈有弧形進度條，背景煙霧會跟著封面配色。也可以改用經典、相框、海灘、壁爐、極簡等播放器樣式。
+- **動態主題** — 彩色煙霧、雪、櫻花、極光、海洋、星空、流星雨等主題，各自帶有持續變化的背景。也可以使用 Pop、Haze 等外觀風格。
+- **Apple Music 風格底部欄** — 玻璃質感分頁列，選取時有滑動高亮。手機轉成橫向時，會改成直向底部欄，並搭配膠囊形迷你播放器。
+- **同步歌詞** — 播放時可跟著歌曲顯示歌詞，並可選擇發光、卡拉 OK、彈跳等歌詞樣式。
+- **離線收聽** — 可一次下載整張專輯或整份播放清單。全部存好後，下載按鈕會變成綠色。
+- **音效與播放控制** — 進階模式提供 10 段均衡器；另有 8D 環繞、音樂廳混響、交叉淡化（crossfade），以及卡帶造型的音效模式介面。
+- **匯入播放清單** — 可貼上 Zyx、SoundCloud、Spotify 或 YouTube Music 的公開播放清單或專輯連結，依原順序重建清單。
+- **跨平台** — 同一套應用程式可安裝在 iPhone 與 Android。
 
-Get the files from the [latest release](https://github.com/henrywizzrd/zyx/releases/latest).
+## 相比原版，Zyx Fork 的主要變化
+
+這個分叉在原版功能之上，另外做了這些調整：
+
+### 七種介面語言
+
+介面支援英文、越南文、簡體中文、繁體中文（國語）、日文、韓文、泰文。設定、帳戶側欄與首次使用導覽共用同一套分組語言列表。每一列有旗幟、該語言的本地名稱、以目前介面語言顯示的名稱，以及單選標記。
+
+旗幟改用應用程式內建的 SVG 圖標，部分手機廠商即使依地區規則隱藏旗幟 emoji，列表仍會顯示旗幟。
+
+第一次開啟時，會依系統語言自動選擇介面語言；無法對應時使用英文。
+
+### 系統預設字體與自訂字體
+
+整個應用程式改以系統預設字體顯示，中文、日文、韓文與泰文可以穩定排出。設定裡新增「自訂字體」頁面，可選系統預設、無襯線、襯線、等寬、圓體，也可以從本機匯入 `.ttf` 或 `.otf` 字體檔。頁面上有即時預覽；選擇會在重啟後保留；匯入的檔案可以移除。字體檔若載入失敗，會自動回到系統預設字體。
+
+### 移除 Dot 主題
+
+已移除 `dot` 主題。舊的本機設定或雲端備份若仍指向 Dot，會自動改用預設 Haze 主題；Halo 播放器若背景為 Dot，會改回 `album` 專輯封面。
+
+### 與原版並存，並共用雲端音樂庫
+
+這個分叉使用獨立的應用程式身分，可以和原版 Zyx 裝在同一支手機上：
+
+- 應用程式名稱：`Zyx Fork`
+- Android 套件名稱與 iOS Bundle ID：`com.mistyrinka.zyxfork`
+
+Google 登入仍回到原有的 `zyx://auth-callback`，因此可以繼續使用原本的後端，雲端音樂庫也能共用。從雲端還原主題時，這支手機已選的語言與字體會保留，避免被上游備份裡的 `en`／`vi` 或缺少字體欄位的資料覆蓋。
+
+兩套應用程式都使用 `zyx://`。同時安裝時，若系統跳出選擇視窗，請選 `Zyx Fork`。
+
+### 更新方式
+
+已關閉原作者的 Expo 線上更新，安裝後的程式內容以該次建置為準。應用程式內的更新檢查也已拿掉。之後若要換成新版本，請重新下載安裝檔並覆蓋安裝。
+
+### 獨立版本與發行
+
+分叉版本號依 [VERSIONING.md](VERSIONING.md) 管理，例如 `1.5.0-fork.1-pre.2`。GitHub 發行說明使用繁體中文。Android 安裝檔使用本分叉自己的發行簽署金鑰，之後的分叉版本可以互相覆蓋升級。
+
+## 下載與安裝
+
+請從 [Zyx Fork Releases](https://github.com/Misty-Rinka/zyx-fork/releases) 取得安裝檔。預發布也會出現在同一頁。
 
 ### Android
-1. Download `Zyx.apk` on your phone.
-2. Open it and tap **Install**. If Android asks, allow your browser to install apps.
+
+1. 下載 `Zyx.apk`，在手機上開啟後安裝。
+2. 若系統詢問，請允許瀏覽器或檔案應用程式安裝未知來源的應用程式。
+3. 較舊的 32 位元手機若無法安裝 `Zyx.apk`，請改用 `Zyx-32bit.apk`。
 
 ### iPhone
-ZYX isn't on the App Store yet, so you sign the app yourself:
-1. Download `Zyx-unsigned.ipa`.
-2. Sign and install it with ESign, [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io).
 
-After the first install, updates arrive inside the app — close and reopen it to apply them.
+這個應用程式尚未上架 App Store，需要自行簽署後安裝：
 
-> Used a test build before v1.1.0? Uninstall it first, then install the new version.
+1. 下載 `Zyx-unsigned.ipa`。
+2. 使用 [Sideloadly](https://sideloadly.io)、[AltStore](https://altstore.io)、SideStore、ESign 或 TrollStore 簽署並安裝。
 
-## Report a bug
+## 回報問題
 
-1. In the app, open **Settings › Log**.
-2. Tap share and post the log with a short description of what happened in our [Discord](https://discord.gg/stmhyUDurQ).
+1. 在應用程式中開啟 **設定 › 日誌**。
+2. 分享日誌，並附上簡短說明，回報到本倉庫的 Issue。
 
-## Build from source
+原版 Zyx 的社群與 Discord 仍由上游維護：[henrywizzrd/zyx](https://github.com/henrywizzrd/zyx)。
 
-You'll need Node.js 22. iOS builds need a Mac with Xcode; Android builds need JDK 17 and the Android SDK.
+## 從原始碼建置
+
+需要 Node.js 22。iOS 建置需要安裝 Xcode 的 Mac；Android 建置需要 JDK 17 與 Android SDK。
 
 ```bash
-git clone https://github.com/henrywizzrd/zyx.git
-cd zyx
+git clone https://github.com/Misty-Rinka/zyx-fork.git
+cd zyx-fork
 npm ci
-npx expo run:ios       # or: npx expo run:android
+npx expo run:ios       # 或：npx expo run:android
 ```
 
-ZYX is built with Expo and React Native. Pull requests are welcome — for big changes, please open an issue first so we can talk it through.
+本專案以 Expo 與 React Native 建置。版本號規則見 [VERSIONING.md](VERSIONING.md)。
 
-## License
+## 授權
 
-[MIT](LICENSE) © Henry Wizzrd. You're free to use and change the code, as long as you keep the copyright notice.
+[MIT](LICENSE) © Henry Wizzrd。你可以自由使用與修改程式碼，但需保留著作權聲明。本分叉沿用同一份 MIT 授權，並向上游 [henrywizzrd/zyx](https://github.com/henrywizzrd/zyx) 致謝。

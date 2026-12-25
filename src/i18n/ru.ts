@@ -1397,7 +1397,7 @@ export const ru: Record<StringKey, string> = {
   'live.closedTitle': 'Live пока закрыт',
   'live.closedMsg': 'Мы восстанавливаем комнаты для прослушивания. Они вернутся позже.',
   'live.open': 'Откройте комнату',
-  'room.cover.album': 'Обложка альбома Saved',
+  'room.cover.album': 'Сохранённая обложка альбома',
   'room.cover.file': 'Фотография из файлов',
   'room.src.playlist': 'Плейлист',
   'room.src.album': 'Альбом',

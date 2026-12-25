@@ -492,7 +492,7 @@
       "checkAutomatically": "NEVER"
     },
     "extra": {
-      "forkVersion": "1.5.0-fork.1-pre.2"
+      "forkVersion": "1.5.0-fork.1"
     },
     "scheme": "zyx"
   }

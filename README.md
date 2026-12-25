@@ -78,7 +78,7 @@ Google 登入仍回到原有的 `zyx://auth-callback`，因此可以繼續使用
 
 ### 獨立版本與發行
 
-分叉版本號依 [VERSIONING.md](VERSIONING.md) 管理，例如 `1.5.0-fork.1-pre.2`。GitHub 發行說明使用繁體中文。Android 安裝檔使用本分叉自己的發行簽署金鑰，之後的分叉版本可以互相覆蓋升級。
+分叉版本號依 [VERSIONING.md](VERSIONING.md) 管理，例如 `1.5.0-fork.1`。GitHub 發行說明使用繁體中文。Android 安裝檔使用本分叉自己的發行簽署金鑰，之後的分叉版本可以互相覆蓋升級。
 
 ### Android 系統需求與安裝檔校驗
 

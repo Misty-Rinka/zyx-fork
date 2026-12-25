@@ -78,7 +78,7 @@ Expo over-the-air updates from the original author are turned off. Installed con
 
 ### Independent versioning and releases
 
-Fork versions follow [VERSIONING.md](VERSIONING.md), for example `1.5.0-fork.1-pre.2`. GitHub release notes are written in Traditional Chinese. Android installers are signed with this fork’s own release key, so later fork versions can upgrade in place.
+Fork versions follow [VERSIONING.md](VERSIONING.md), for example `1.5.0-fork.1`. GitHub release notes are written in Traditional Chinese. Android installers are signed with this fork’s own release key, so later fork versions can upgrade in place.
 
 ### Android requirements and installer verification
 

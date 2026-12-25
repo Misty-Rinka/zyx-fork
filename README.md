@@ -1,3 +1,5 @@
+<p align="center">繁體中文 | [English](./README.en.md)</p>
+
 <div align="center">
 
 <img src="assets/icon.png" width="128" alt="Zyx Fork 應用程式圖示" />
@@ -47,9 +49,7 @@
 
 ### 七種介面語言
 
-介面支援英文、越南文、簡體中文、繁體中文（國語）、日文、韓文、泰文。設定、帳戶側欄與首次使用導覽共用同一套分組語言列表。每一列有旗幟、該語言的本地名稱、以目前介面語言顯示的名稱，以及單選標記。
-
-旗幟改用應用程式內建的 SVG 圖標，部分手機廠商即使依地區規則隱藏旗幟 emoji，列表仍會顯示旗幟。
+介面支援英文、越南文、簡體中文、繁體中文（國語）、日文、韓文、泰文。設定、帳戶側欄與首次使用導覽共用同一套分組語言列表。每一列有該語言的本地名稱、以目前介面語言顯示的名稱，以及單選標記。
 
 第一次開啟時，會依系統語言自動選擇介面語言；無法對應時使用英文。
 
@@ -78,7 +78,11 @@ Google 登入仍回到原有的 `zyx://auth-callback`，因此可以繼續使用
 
 ### 獨立版本與發行
 
-分叉版本號依 [VERSIONING.md](VERSIONING.md) 管理，例如 `1.5.0-fork.1-pre.2`。GitHub 發行說明使用繁體中文。Android 安裝檔使用本分叉自己的發行簽署金鑰，之後的分叉版本可以互相覆蓋升級。
+分叉版本號依 [VERSIONING.md](VERSIONING.md) 管理，例如 `1.5.0-fork.1`。GitHub 發行說明使用繁體中文。Android 安裝檔使用本分叉自己的發行簽署金鑰，之後的分叉版本可以互相覆蓋升級。
+
+### Android 系統需求與安裝檔校驗
+
+Android 需要 Android 12 以上，且為 64 位元（`arm64-v8a`）裝置。發行頁只提供 `Zyx-arm64-v8a.apk`。每個 GitHub Release 都會附上 `SHA256SUMS.txt`，發行說明裡也有 SHA-256 校驗碼，下載後可用來確認安裝檔完整、未被竄改。
 
 ## 下載與安裝
 
@@ -86,9 +90,10 @@ Google 登入仍回到原有的 `zyx://auth-callback`，因此可以繼續使用
 
 ### Android
 
-1. 下載 `Zyx.apk`，在手機上開啟後安裝。
+需要 Android 12 以上，且為 64 位元（`arm64-v8a`）裝置。安裝檔為 `Zyx-arm64-v8a.apk`。
+
+1. 下載 `Zyx-arm64-v8a.apk`，在手機上開啟後安裝。
 2. 若系統詢問，請允許瀏覽器或檔案應用程式安裝未知來源的應用程式。
-3. 較舊的 32 位元手機若無法安裝 `Zyx.apk`，請改用 `Zyx-32bit.apk`。
 
 ### iPhone
 
@@ -96,6 +101,10 @@ Google 登入仍回到原有的 `zyx://auth-callback`，因此可以繼續使用
 
 1. 下載 `Zyx-unsigned.ipa`。
 2. 使用 [Sideloadly](https://sideloadly.io)、[AltStore](https://altstore.io)、SideStore、ESign 或 TrollStore 簽署並安裝。
+
+### 核對 SHA-256
+
+每個 GitHub Release 都會附上 `SHA256SUMS.txt`，發行說明裡也有 `## SHA-256 校驗碼`。下載後請核對校驗碼，確認安裝檔完整、未被竄改。在電腦上可於同一資料夾執行 `sha256sum -c SHA256SUMS.txt`。
 
 ## 回報問題
 

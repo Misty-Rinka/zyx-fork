@@ -469,7 +469,22 @@
           }
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 31,
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "useLegacyPackaging": true,
+            "gifEnabled": false
+          }
+        }
+      ]
     ],
     "runtimeVersion": "1.5.0",
     "updates": {
@@ -477,7 +492,7 @@
       "checkAutomatically": "NEVER"
     },
     "extra": {
-      "forkVersion": "1.5.0-fork.1-pre.2"
+      "forkVersion": "1.5.0-fork.1"
     },
     "scheme": "zyx"
   }

@@ -10,6 +10,7 @@ import { th } from './th';
 export type { Language, StringKey } from './strings';
 export { LANGUAGES } from './strings';
 export { detectLanguage, isChinese, languageFromLocale, localeTag } from './locale';
+export { languageAfterCloudRestore, languageForSharedAbout, normalizeLanguage } from './language';
 
 const TABLES: Record<Language, Record<StringKey, string>> = { vi, en, 'zh-Hans': zhHans, 'zh-Hant': zhHant, ja, ko, th };
 

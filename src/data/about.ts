@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { kvGet, kvSet, useDbVersion } from './db';
 import { currentAccount } from './auth';
 import { getCountry, setCountry } from './country';
+import { languageForSharedAbout } from '../i18n/language';
 
 export type AgeGroup = 'u18' | '18_24' | '25_34' | '35p';
 export type Occupation = 'student' | 'working' | 'between' | 'na';
@@ -34,7 +35,7 @@ export async function pushAbout() {
   const acc = currentAccount();
   if (!a.done || !acc?.id || a.sent === acc.id) return;
   try {
-    const { error } = await sb().rpc('set_about', { p_country: a.country ?? getCountry(), p_age_group: a.age ?? null, p_occupation: a.job ?? null, p_language: a.language ?? null });
+    const { error } = await sb().rpc('set_about', { p_country: a.country ?? getCountry(), p_age_group: a.age ?? null, p_occupation: a.job ?? null, p_language: languageForSharedAbout(a.language) });
     if (!error) kvSet(KEY, { ...getAbout(), sent: acc.id });
   } catch {}
 }

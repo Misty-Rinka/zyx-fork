@@ -234,6 +234,7 @@ function sanitize(t: Theme): Theme {
       ...t.dock,
       position: POSITIONS.includes(t.dock.position) ? t.dock.position : d.dock.position,
       items: items.length ? items : d.dock.items,
+      showLive: t.dock.showLive !== false,
       // dock bubble đã bỏ: ai đang dùng bubble chuyển sang kiểu Apple Music (gần nhất: tab gọn ở đáy)
       mode: (t.dock.mode as string) === 'bubble' || t.dock.mode === 'apple' ? 'apple' : t.dock.mode === 'zyx' ? 'zyx' : 'bar',
     },
@@ -274,6 +275,7 @@ interface ThemeContextValue {
   setDockLabels: (on: boolean) => void;
   setDockRimLight: (on: boolean) => void;
   setDockMode: (m: Theme['dock']['mode']) => void;
+  setDockShowLive: (on: boolean) => void;
   setLyricLook: (l: Theme['player']['lyricLook']) => void;
   setPlayerLook: (l: NonNullable<Theme['player']['look']>) => void;
   setHaloBg: (b: NonNullable<Theme['player']['haloBg']>) => void;
@@ -364,7 +366,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           appLog('ui', `device country: ${deviceCountry() ?? '?'} → trending ${t.home.trendingRegion}`);
           setThemeState(t);
           void applyFontChoice(t.font).then((ok) => {
-            if (!ok && t.font.kind === 'custom') setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
+            if (!ok) setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
           });
           if (!storedLang && savedLang) AsyncStorage.setItem(LANGUAGE_KEY, savedLang).catch(() => {});
         } else if (storedLang) {
@@ -432,7 +434,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         const next = { ...restored, language, font };
         setThemeState(next);
         void applyFontChoice(next.font).then((ok) => {
-          if (!ok && next.font.kind === 'custom') setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
+          if (!ok) setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));
         });
         AsyncStorage.setItem(LANGUAGE_KEY, language).catch(() => {});
       } catch {}
@@ -487,6 +489,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setDockRimLight: (rimLight) => setThemeState((t) => ({ ...t, dock: { ...t.dock, rimLight } })),
       // Đổi sang Apple Music: mini player tách khỏi dock (dock đó có mini player riêng)
       setDockMode: (mode) => setThemeState((t) => ({ ...t, dock: { ...t.dock, mode }, miniPlayer: mode !== 'bar' ? { ...t.miniPlayer, merged: false } : t.miniPlayer })),
+      setDockShowLive: (showLive) => setThemeState((t) => ({ ...t, dock: { ...t.dock, showLive } })),
       setLyricLook: (lyricLook) => setThemeState((t) => ({ ...t, player: { ...t.player, lyricLook } })),
       setPlayerLook: (look) => setThemeState((t) => ({ ...t, player: { ...t.player, look } })),
       setHaloBg: (haloBg) => setThemeState((t) => ({ ...t, player: { ...t.player, haloBg } })),

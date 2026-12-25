@@ -75,7 +75,7 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   kind?: TapKind;
   radius?: number;
   shadow?: 'self' | 'fill' | 'none';
-  haptic?: TapHaptic | false;
+  haptic?: TapHaptic | false | 'auto';
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode | ((press: SharedValue<number>) => React.ReactNode);
   ref?: React.Ref<React.ComponentRef<typeof View>>; // React 19: a plain prop, e.g. for measureInWindow
@@ -84,7 +84,7 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   popColor?: string;
 };
 
-export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk = false, style, children, onPressIn, onPressOut, onPress, disabled, ref, popOffset, popColor, ...rest }: Props) {
+export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk = 'auto', style, children, onPressIn, onPressOut, onPress, disabled, ref, popOffset, popColor, ...rest }: Props) {
   const reduced = useReducedMotion();
   const p = useSharedValue(0);
   const pop = popMode.on;
@@ -149,7 +149,8 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
         onPressOut?.(e);
       }}
       onPress={(e) => {
-        if (hk) haptic(hk);
+        const kindHaptic = hk === 'auto' ? (kind === 'row' ? 'select' : 'light') : hk;
+        if (kindHaptic) haptic(kindHaptic);
         onPress?.(e);
       }}
       style={[ownShadow ? { boxShadow: `${o}px ${o}px 0px ${shadowColor}` } : null, style, face ? { backgroundColor: 'transparent', borderWidth: 0 } : null, animated]}

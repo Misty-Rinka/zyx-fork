@@ -1,6 +1,6 @@
 import type { Language } from './strings';
 
-export const APP_LANGUAGES = ['en', 'vi', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'th'] as const;
+export const APP_LANGUAGES = ['en', 'vi', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'th', 'ru', 'fr', 'es'] as const;
 
 export function isAppLanguage(v: unknown): v is Language {
   return typeof v === 'string' && (APP_LANGUAGES as readonly string[]).includes(v);
@@ -17,6 +17,9 @@ export function languageFromLocale(raw: string | undefined | null): Language | n
   if (lower === 'ja' || lower.startsWith('ja-')) return 'ja';
   if (lower === 'ko' || lower.startsWith('ko-')) return 'ko';
   if (lower === 'th' || lower.startsWith('th-')) return 'th';
+  if (lower === 'ru' || lower.startsWith('ru-')) return 'ru';
+  if (lower === 'fr' || lower.startsWith('fr-')) return 'fr';
+  if (lower === 'es' || lower.startsWith('es-')) return 'es';
   if (lower === 'zh' || lower.startsWith('zh-')) {
     const parts = lower.split('-');
     const script = parts.find((p) => p === 'hans' || p === 'hant');

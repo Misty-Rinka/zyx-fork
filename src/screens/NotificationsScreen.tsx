@@ -129,7 +129,7 @@ export function NotificationsScreen() {
     }
   };
   const open = (n: Noti) => {
-    if (n.kind === 'milestone') return push({ type: 'support' });
+    if (n.kind === 'milestone') return;
     if (n.kind === 'live' && n.roomLive) return join(n);
     if (n.actor) push({ type: 'user', id: n.actor.id });
   };

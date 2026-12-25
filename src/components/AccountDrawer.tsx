@@ -4,12 +4,12 @@ import { ToonFill } from './kit/ToonTile';
 //   Header: avatar, name #tag, then "View profile" with the streak beside it.
 //   Two small tiles: Notifications (red dot when unread) | My QR code (opens the QR popup).
 //   My Collection with one dot per place, then Theme (the app on a small screen) | History (the last covers and song),
-//   Import | Edit Home. Support ZYX in the accent colour, then plain rows: Country, Language, Settings.
+//   Import | Edit Home, then plain rows: Country, Language, Settings.
 //   The drawings are in ./drawer/visuals.tsx. Dot keeps its wells, Pop its outlines, Cartoon its blocks with snow.
 // Kept from before: swipe right or tap the page to close, sideways the panel splits in two.
 // 20/12: the panel pushes the app aside instead of covering it (DrawerPush below).
-// Motion: the panel slides in on a no-bounce spring (~300 ms); the tiles fade in one after another; a sheen
-// passes over Support (a transform, on the UI thread). Reduce Motion: plain fades, no shimmer.
+// Motion: the panel slides in on a no-bounce spring (~300 ms); the tiles fade in one after another.
+// Reduce Motion: plain fades.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Modal } from './kit/Modal';
@@ -17,7 +17,7 @@ import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from './kit/Blur';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, FadeIn, interpolate, makeMutable, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, cancelAnimation, withDelay, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, interpolate, makeMutable, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { PageBackdrop } from './AppBackground';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,20 +52,6 @@ const ROW_H = 42; // Country, Language, Settings
 const SPRING = SPRING_SETTLE; // shared: comes to rest with no overshoot (theme/motion.ts)
 const RED = '#FF453A';
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
-
-// The light that crosses Support ZYX now and then
-function Sweep({ width }: { width: number }) {
-  const reduced = useReducedMotion();
-  const at = useSharedValue(0);
-  useEffect(() => {
-    if (reduced) return;
-    at.set(withRepeat(withDelay(3000, withTiming(1, { duration: 1700, easing: Easing.bezier(0.45, 0, 0.55, 1) })), -1, false));
-    return () => cancelAnimation(at);
-  }, [reduced]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shine = useAnimatedStyle(() => ({ transform: [{ translateX: -90 + at.get() * (width + 180) }, { skewX: '-18deg' }] }));
-  if (reduced) return null;
-  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 64, backgroundColor: 'rgba(255,255,255,0.3)' }, shine]} />;
-}
 
 // 20/12 (Tyson, "like Spotify", his sketch): the panel no longer lies over the app. The whole app (background, tabs,
 // pages, dock, mini player) is pushed to the left by the panel's width and keeps a strip on screen with its two right
@@ -341,27 +327,6 @@ export function AccountDrawer() {
     </View>
   );
 
-  // Dot has no accent colour: black on white, white on black
-  const supBg = C.accent;
-  const supFg = C.onAccent;
-  const supR = toon ? 20 : mat ? 28 : pop ? 18 : 20;
-  const supportEl = (
-    <Animated.View entering={fade()}>
-      <Tap kind="card" radius={supR} shadow={tapShadow} onPress={go(() => push({ type: 'support' }))} accessibilityLabel={t('drawer.supportTitle')} style={[styles.support, { borderRadius: supR }, pop && { borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink }, toon ? { height: 64, paddingTop: 8 } : { backgroundColor: supBg }]}>
-        {toon ? <ToonFill color={C.accent} snow={0.7} /> : null}
-        {/* clipped on its own layer, so the hard shadow and the snow are not cut off */}
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: supR - (pop ? 2 : 0), borderCurve: 'continuous' }, toon && { top: 14 }]}>
-          <Sweep width={W - 32} />
-        </View>
-        <Ionicons name="heart-outline" size={22} color={supFg} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ color: supFg, fontSize: 15, fontWeight: '600' }}>{t('drawer.supportTitle')}</Text>
-          <Text numberOfLines={1} style={{ color: supFg, fontSize: 12 }}>{t('drawer.sub.support')}</Text>
-        </View>
-      </Tap>
-    </Animated.View>
-  );
-
   const row = (key: string, label: string, value: string | null, run: () => void) => (
     <Pressable key={key} onPress={run} accessibilityRole="button" accessibilityLabel={value ? `${label}: ${value}` : label} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
       <Text numberOfLines={1} style={{ color: text, fontSize: 15, fontWeight: '500', flexShrink: 0 }}>{label}</Text>
@@ -400,7 +365,6 @@ export function AccountDrawer() {
                 <ScrollView bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} style={{ flex: 0.56, margin: -12 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: GAP, padding: 12 }}>
                   {collectionEl}
                   {gridEl}
-                  {supportEl}
                 </ScrollView>
               </View>
             ) : (
@@ -412,7 +376,6 @@ export function AccountDrawer() {
                 </View>
                 {collectionEl}
                 {gridEl}
-                {supportEl}
                 {listEl}
               </ScrollView>
             )}
@@ -433,6 +396,5 @@ const styles = StyleSheet.create({
   tile: { borderCurve: 'continuous', padding: 14, justifyContent: 'space-between' },
   mini: { height: 46, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12 },
   alert: { position: 'absolute', top: 9, right: 10, width: 7, height: 7, borderRadius: 4, backgroundColor: RED },
-  support: { height: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderCurve: 'continuous' },
   row: { height: ROW_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
 });

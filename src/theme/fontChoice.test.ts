@@ -37,11 +37,16 @@ describe('builtinFamily', () => {
     assert.equal(builtinFamily('system', 'ios'), undefined);
     assert.equal(builtinFamily('system', 'android'), undefined);
   });
-  it('picks platform faces for sans, serif, mono and rounded', () => {
-    assert.equal(builtinFamily('sans', 'android'), 'sans-serif');
-    assert.equal(builtinFamily('serif', 'ios'), 'Georgia');
-    assert.equal(builtinFamily('mono', 'android'), 'monospace');
-    assert.equal(builtinFamily('rounded', 'ios'), 'ui-rounded');
+  it('picks HarmonyOS Sans, bundled serif, and Papyrus faces', () => {
+    assert.equal(builtinFamily('harmony', 'android'), 'HarmonyOSSans');
+    assert.equal(builtinFamily('serif', 'ios'), 'ZyxSerif');
+    assert.equal(builtinFamily('papyrus', 'ios'), 'Papyrus');
+    assert.equal(builtinFamily('papyrus', 'android'), 'ZyxPapyrus');
+  });
+  it('maps a removed preset onto the system default', () => {
+    assert.equal(sanitizeFont({ kind: 'sans' }).kind, 'system');
+    assert.equal(sanitizeFont({ kind: 'mono' }).kind, 'system');
+    assert.equal(sanitizeFont({ kind: 'rounded' }).kind, 'system');
   });
 });
 
@@ -54,7 +59,10 @@ describe('fontAfterCloudRestore', () => {
     assert.deepEqual(fontAfterCloudRestore(local, { kind: 'custom', uri: 'file:///other/Documents/fonts/a.ttf', name: 'a.ttf' }), local);
   });
   it('takes a built-in face from the backup', () => {
-    assert.deepEqual(fontAfterCloudRestore(local, { kind: 'mono', uri: '', name: '' }), { kind: 'mono', uri: '', name: '' });
+    assert.deepEqual(fontAfterCloudRestore(local, { kind: 'harmony', uri: '', name: '' }), { kind: 'harmony', uri: '', name: '' });
+  });
+  it('maps a removed backup face onto the system default', () => {
+    assert.deepEqual(fontAfterCloudRestore(local, { kind: 'mono', uri: '', name: '' }), { kind: 'system', uri: '', name: '' });
   });
 });
 

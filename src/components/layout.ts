@@ -1,7 +1,12 @@
 import { ViewStyle } from 'react-native';
 import { EdgeInsets } from 'react-native-safe-area-context';
 import { useScreenSize } from './ScreenSize';
-import { Edge, MiniAnchor, Position, Theme } from '../theme/types';
+import { Edge, MiniAnchor, Position, TabId, Theme } from '../theme/types';
+
+// Tabs the dock actually draws. Live can be hidden in Dock settings without dropping it from the saved order.
+export function visibleDockItems(dock: Theme['dock']): TabId[] {
+  return dock.items.filter((i) => i !== 'player' && (i !== 'live' || dock.showLive !== false));
+}
 
 // Kích thước và vị trí của "khung điện thoại" trong cửa sổ (đo thật, xem ScreenSize.tsx)
 export function useFrame() {
@@ -94,7 +99,7 @@ export function miniSize(edge: Edge, collapsed: boolean) {
 export function dockRect(theme: Theme, insets: EdgeInsets, W: number, H: number): Rect {
   const { dock, miniPlayer } = theme;
   const m = dock.style.margin;
-  const count = dock.items.length + (miniPlayer.merged ? 1 : 0);
+  const count = visibleDockItems(dock).length + (miniPlayer.merged ? 1 : 0);
   const { width: w, height: h } = dockSize(count, dock.position, dock.labels);
   const L = insets.left + m, R = W - insets.right - m, T = insets.top + m, B = H - insets.bottom - m;
   switch (dock.position) {

@@ -1,6 +1,6 @@
 // Font choices the user can pick in Settings → Custom font. Pure helpers so sanitize / tests stay free of native modules.
 
-export type FontKind = 'system' | 'sans' | 'serif' | 'mono' | 'rounded' | 'custom';
+export type FontKind = 'system' | 'harmony' | 'serif' | 'papyrus' | 'custom';
 
 export interface FontChoice {
   kind: FontKind;
@@ -10,28 +10,31 @@ export interface FontChoice {
 
 export const DEFAULT_FONT: FontChoice = { kind: 'system', uri: '', name: '' };
 
-export const FONT_KINDS: readonly FontKind[] = ['system', 'sans', 'serif', 'mono', 'rounded', 'custom'];
+export const FONT_KINDS: readonly FontKind[] = ['system', 'harmony', 'serif', 'papyrus', 'custom'];
 
 export const isFontKind = (v: unknown): v is FontKind => typeof v === 'string' && (FONT_KINDS as readonly string[]).includes(v);
+
+// Faces removed from the preset list. A saved sans / mono / rounded choice lands on System Default.
+const REMOVED_PRESETS = new Set(['sans', 'mono', 'rounded']);
 
 export function isFontFileName(name: string): boolean {
   return /\.(ttf|otf)$/i.test(name.split('?')[0] ?? '');
 }
 
 // Built-in faces. `undefined` means the platform system font (the app's current default).
+// HarmonyOS Sans, bundled serif and the Papyrus-compatible face are loaded from assets (theme/fonts.ts).
 export function builtinFamily(kind: FontKind, os: string): string | undefined {
-  if (kind === 'sans') return os === 'ios' ? 'System' : 'sans-serif';
-  if (kind === 'serif') return os === 'ios' ? 'Georgia' : 'serif';
-  if (kind === 'mono') return os === 'ios' ? 'Menlo' : 'monospace';
-  // iOS ships ui-rounded; Android has no matching system face, so rounded falls back to sans-serif there
-  if (kind === 'rounded') return os === 'ios' ? 'ui-rounded' : os === 'android' ? 'sans-serif' : 'sans-serif';
+  if (kind === 'harmony') return 'HarmonyOSSans';
+  if (kind === 'serif') return 'ZyxSerif';
+  if (kind === 'papyrus') return os === 'ios' ? 'Papyrus' : 'ZyxPapyrus';
   return undefined;
 }
 
 export function sanitizeFont(raw: unknown, rebase: (uri: string) => string = (u) => u): FontChoice {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...DEFAULT_FONT };
   const src = raw as Record<string, unknown>;
-  const kind = isFontKind(src.kind) ? src.kind : 'system';
+  const rawKind = typeof src.kind === 'string' ? src.kind : 'system';
+  const kind = isFontKind(rawKind) ? rawKind : REMOVED_PRESETS.has(rawKind) ? 'system' : 'system';
   const uri = typeof src.uri === 'string' ? rebase(src.uri) : '';
   const name = typeof src.name === 'string' ? src.name : '';
   if (kind === 'custom') {

@@ -5,9 +5,9 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
 import { useT } from '../i18n';
 import { Group, GROUP_COLORS, PageHeader, Row } from '../components/SettingsUI';
-import { hapticTick } from '../components/haptics';
 import { copyIntoApp, deleteAppFile } from '../data/files';
 import { builtinFamily, isFontFileName, type FontKind } from '../theme/fontChoice';
+import { loadPresetFace } from '../theme/fonts';
 import { showToast } from '../components/toastBridge';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import * as DocumentPicker from 'expo-document-picker';
@@ -15,12 +15,11 @@ import { Ionicons } from '@expo/vector-icons';
 
 const hasFiles = !!requireOptionalNativeModule('ExpoDocumentPicker');
 
-const BUILTIN: { kind: FontKind; title: 'font.system' | 'font.sans' | 'font.serif' | 'font.mono' | 'font.rounded'; hint: 'font.systemHint' | 'font.sansHint' | 'font.serifHint' | 'font.monoHint' | 'font.roundedHint' }[] = [
+const BUILTIN: { kind: FontKind; title: 'font.system' | 'font.harmony' | 'font.serif' | 'font.papyrus'; hint: 'font.systemHint' | 'font.harmonyHint' | 'font.serifHint' | 'font.papyrusHint' }[] = [
   { kind: 'system', title: 'font.system', hint: 'font.systemHint' },
-  { kind: 'sans', title: 'font.sans', hint: 'font.sansHint' },
+  { kind: 'harmony', title: 'font.harmony', hint: 'font.harmonyHint' },
   { kind: 'serif', title: 'font.serif', hint: 'font.serifHint' },
-  { kind: 'mono', title: 'font.mono', hint: 'font.monoHint' },
-  { kind: 'rounded', title: 'font.rounded', hint: 'font.roundedHint' },
+  { kind: 'papyrus', title: 'font.papyrus', hint: 'font.papyrusHint' },
 ];
 
 export function FontScreen() {
@@ -33,7 +32,6 @@ export function FontScreen() {
 
   const pickBuiltIn = (kind: FontKind) => {
     if (font.kind === kind) return;
-    hapticTick();
     void setFont({ kind, uri: '', name: '' });
   };
 
@@ -69,12 +67,14 @@ export function FontScreen() {
   };
 
   const removeCustom = () => {
-    hapticTick();
     if (font.uri) deleteAppFile(font.uri);
     void setFont({ kind: 'system', uri: '', name: '' });
   };
 
   const previewFamily = font.kind === 'custom' ? undefined : builtinFamily(font.kind, Platform.OS);
+  React.useEffect(() => {
+    if (previewFamily) void loadPresetFace(previewFamily);
+  }, [previewFamily]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -124,6 +124,9 @@ export function FontScreen() {
         ) : (
           <Text style={{ color: textSecondary, fontSize: 13, marginTop: 12, lineHeight: 18 }}>{t('font.note')}</Text>
         )}
+        {font.kind === 'harmony' ? (
+          <Text style={{ color: textSecondary, fontSize: 12, marginTop: 8, lineHeight: 17 }}>{t('font.harmonyNotice')}</Text>
+        ) : null}
       </ScrollView>
     </View>
   );

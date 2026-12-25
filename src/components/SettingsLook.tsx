@@ -1,7 +1,6 @@
 // Settings, design B (approved 10/12): the profile at the top, the Appearance group as four small live previews
 // (theme, player, dock, app icon), and the Support card as a plain card like the others. Every piece follows the
 // active theme: glass slab on Default, outlined card with a hard shadow on Pop.
-import { mono } from '../theme/skin';
 import { LOOK_NAME, lookOf } from '../player/looks';
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
@@ -10,7 +9,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode, POP_THEME_NAMES } from '../theme/pop';
 import { useT } from '../i18n';
-import { ToonBadge } from './kit/ToonTile';
 import { FrostFill } from './kit/FrostFill';
 import { GlassFill, glassShadow } from './Glass';
 import { Tap } from './Tap';
@@ -205,37 +203,6 @@ export function LookTiles({ onTheme, onDock, onIcon, onPlayer }: { onTheme: () =
   );
 }
 
-// Support ZYX: the same card as the others, only the heart keeps a colour; a thin bar toward the next milestone
-export function SupportCard({ hint, pct, amount, onPress }: { hint: string; pct: number | null; amount: string; onPress: () => void }) {
-  const { theme } = useTheme();
-  const t = useT();
-  const pop = theme.style === 'pop';
-  const { text, textSecondary } = theme.colors;
-  return (
-    <Tap kind="button" radius={pop ? 14 : 20} onPress={onPress} style={[styles.support, { borderRadius: pop ? 14 : 20 }, theme.style === 'cartoon' && { marginTop: 28, paddingTop: 22 }, lookSkin(theme)]}>
-      {!pop && <FrostFill radius={20} />}
-      <View style={styles.supportTop}>
-        {theme.style === 'cartoon' ? <ToonBadge color="#FF6B8A"><Ionicons name="heart" size={18} color="#FFFFFF" /></ToonBadge> : <Ionicons name="heart" size={20} color={mono('#FF6B8B')} />}
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ color: text, fontSize: 15.5, fontWeight: '600' }}>{t('settings.support')}</Text>
-          <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>
-            {hint}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={textSecondary} />
-      </View>
-      {pct != null && (
-        <View style={styles.supportBottom}>
-          <View style={[styles.track, { backgroundColor: theme.colors.border }]}>
-            <View style={{ width: `${Math.round(pct * 100)}%`, height: '100%', borderRadius: 2, backgroundColor: text }} />
-          </View>
-          <Text style={{ color: textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] }}>{amount}</Text>
-        </View>
-      )}
-    </Tap>
-  );
-}
-
 const styles = StyleSheet.create({
   hero: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 },
@@ -256,8 +223,4 @@ const styles = StyleSheet.create({
   bubble: { position: 'absolute', right: 5, bottom: 4, width: 8, height: 8, borderRadius: 4 },
   iconRoom: { width: 44, height: 60, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 42, height: 42, borderRadius: 10, borderCurve: 'continuous' },
-  support: { marginTop: 14, padding: 14, borderCurve: 'continuous' },
-  supportTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  supportBottom: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingLeft: 32 },
-  track: { flex: 1, height: 3, borderRadius: 2, overflow: 'hidden' },
 });

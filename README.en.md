@@ -47,15 +47,15 @@ Original Zyx is a music player for iPhone and Android that puts the look and the
 
 This fork adds the following on top of the original features:
 
-### Seven interface languages
+### Ten interface languages
 
-The interface supports English, Vietnamese, Simplified Chinese, Traditional Chinese (Mandarin), Japanese, Korean, and Thai. Settings, the account sidebar, and first-run onboarding share one grouped language list. Each row shows the language’s native name, the name in the current interface language, and a selected mark.
+The interface supports English, Vietnamese, Simplified Chinese, Traditional Chinese (Mandarin), Japanese, Korean, Thai, Russian, French, and Spanish. Settings, the account sidebar, and first-run onboarding share one grouped language list. Each row shows the language’s native name, the name in the current interface language, and a selected mark.
 
-On first launch, the app picks an interface language from the system language. If there is no match, it uses English.
+On first launch, the app picks an interface language from the system language. If there is no match, it uses English. Signing in with Google or restoring from the cloud keeps the language already chosen on this phone.
 
-### System default font and custom fonts
+### Preset fonts and custom fonts
 
-The whole app now uses the system default font, so Chinese, Japanese, Korean, and Thai can be laid out reliably. Settings includes a Custom font page with system default, sans-serif, serif, monospace, and rounded options, and you can import a local `.ttf` or `.otf` file. The page has a live preview. The choice is kept after restart, and imported files can be removed. If a font file fails to load, text falls back to the system default font.
+The font page offers System Default, HarmonyOS Sans, Serif, and Papyrus, and you can import a local `.ttf` or `.otf` file. HarmonyOS Sans, Serif, and a Papyrus-compatible face for Android are bundled so those presets still render when the system does not include them. The page has a live preview. The choice is kept after restart, and imported files can be removed. An old sans-serif, monospace, or rounded choice falls back to System Default. If a font file fails to load, text falls back to the system default font.
 
 ### Dot theme removed
 

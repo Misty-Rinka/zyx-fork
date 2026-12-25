@@ -50,6 +50,36 @@ async function loadCustom(uri: string): Promise<string | null> {
   }
 }
 
+const PRESET_ASSETS: Record<string, number> = {
+  HarmonyOSSans: require('../../assets/fonts/HarmonyOS_SansSC_Regular.ttf'),
+  ZyxSerif: require('../../assets/fonts/NotoSerif-Regular.ttf'),
+  ZyxPapyrus: require('../../assets/fonts/UncialAntiqua-Regular.ttf'),
+};
+
+// Load only the face the user picked. HarmonyOS Sans SC is ~8.5 MB, so the other presets stay unloaded
+// until they are chosen or previewed.
+// Android 12+ (this app's minSdk): expo-font registers the face with ReactFontManager.addCustomFont.
+// Text that also sets fontWeight 600/700 then calls Typeface.create(customFace, weight), which
+// synthesizes bold on that face. It does not fall back to the system font. A real Bold file for
+// HarmonyOS Sans SC would add about 8 MB, so the bundled presets stay Regular only.
+export async function loadPresetFace(name: string): Promise<boolean> {
+  if (Font.isLoaded(name)) return true;
+  const asset = PRESET_ASSETS[name];
+  if (!asset) return false;
+  try {
+    await Font.loadAsync(name, asset);
+    return Font.isLoaded(name);
+  } catch {
+    return false;
+  }
+}
+
+async function faceReady(name: string | undefined): Promise<boolean> {
+  if (!name) return true;
+  if (name === 'Papyrus' && Platform.OS === 'ios') return true;
+  return loadPresetFace(name);
+}
+
 // Apply a saved choice. A custom file that fails to load falls back to the system font and reports false.
 export async function applyFontChoice(next: FontChoice): Promise<boolean> {
   choice = next;
@@ -59,13 +89,20 @@ export async function applyFontChoice(next: FontChoice): Promise<boolean> {
     bump();
     return !!loaded;
   }
-  family = builtinFamily(next.kind, Platform.OS);
+  const face = builtinFamily(next.kind, Platform.OS);
+  if (face && !(await faceReady(face))) {
+    family = undefined;
+    choice = { ...DEFAULT_FONT };
+    bump();
+    return next.kind === 'system';
+  }
+  family = face;
   bump();
   return true;
 }
 
 export function loadFonts() {
-  // Custom files are applied once ThemeProvider has read the saved theme
+  // Preset files load when a choice is applied, not at startup
 }
 
 export function useDisplayFont(): { fontFamily?: string; fontWeight?: 'normal' } {

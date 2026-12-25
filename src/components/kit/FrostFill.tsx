@@ -5,7 +5,7 @@
 // shaved along the bend (Glass.tsx explains the same bug). The edge is now the glass's own rim, an inset shadow on a
 // circular corner, so it reads as one even line and matches the glass beside it
 import { usePerfFlags } from '../../debug/perfFlags';
-import React from 'react';
+import React, { useContext } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -16,6 +16,7 @@ import { GlassFill } from '../Glass';
 import { skinMode } from '../../theme/skin';
 import { SkinFill } from './SkinFill';
 import { isLens, LENS, rimShadow } from '../glass/materials';
+import { BlurTargetCtx, InsideBlurTargetCtx } from '../glass/blurTarget';
 
 const EDGE = { borderCurve: 'circular' as const };
 
@@ -28,6 +29,9 @@ export function FrostFill({ radius, wash: washIn, dark, flat, sunk }: { radius: 
   const { theme } = useTheme();
   const a11y = useGlassA11y();
   const perf = usePerfFlags();
+  const blurTarget = useContext(BlurTargetCtx);
+  const insideTarget = useContext(InsideBlurTargetCtx);
+  const androidBlur = Platform.OS === 'android' && Number(Platform.Version) >= 31 && !!blurTarget && !insideTarget;
   // a heavy wash means a whole panel (sheets, popups): it floats, and one that is always dark gets the solid dark panel
   if (skinMode.id) {
     const panel = (washIn ?? 0) >= 0.6;
@@ -38,7 +42,7 @@ export function FrostFill({ radius, wash: washIn, dark, flat, sunk }: { radius: 
   // becomes the same glass as every other surface (Apple's glass on iOS 26+, ColorOS 17 elsewhere)
   if (theme.glass.material === 'all' && theme.style === 'glass' && !a11y.reduceTransparency) return <GlassFill radius={radius} solid={0.5} dark={dark} />;
   const light = !dark && isLightBg(theme.colors.bg);
-  const canBlur = Platform.OS === 'ios' && !a11y.reduceTransparency && perf.frostBlur && !flat; // perf: Lab fps hunt
+  const canBlur = (Platform.OS === 'ios' || androidBlur) && !a11y.reduceTransparency && perf.frostBlur && !flat; // perf: Lab fps hunt
   const wash = canBlur ? washIn ?? (light ? 0.34 : 0.16) : flat && !a11y.reduceTransparency ? washIn ?? (light ? 0.6 : 0.4) : light ? 0.9 : 0.8; // no blur: near solid so text stays readable
   const panelBlur = (washIn ?? 0) >= 0.6;
   const material = theme.glass.material ?? 'glow';
@@ -51,7 +55,14 @@ export function FrostFill({ radius, wash: washIn, dark, flat, sunk }: { radius: 
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, overflow: 'hidden' }]}>
       {/* 16/12 (Tyson, next to Apple's share sheet): a whole panel gets a heavy blur, so what lies behind melts into soft
           colour instead of showing as recognisable blotches through the light blur */}
-      {canBlur && <BlurView intensity={panelBlur ? 75 : 18} tint={light ? 'light' : 'dark'} style={StyleSheet.absoluteFill} />}
+      {canBlur && (
+        <BlurView
+          intensity={panelBlur ? 75 : 18}
+          tint={light ? 'light' : 'dark'}
+          style={StyleSheet.absoluteFill}
+          {...(androidBlur ? { blurTarget: blurTarget!, blurMethod: 'dimezisBlurViewSdk31Plus' as const, blurReductionFactor: 2 } : null)}
+        />
+      )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? `rgba(20,20,24,${wash})` : `rgba(${theme.colors.glassRgb},${wash})` }]} />
       <View style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, boxShadow: rim }]} />
     </View>

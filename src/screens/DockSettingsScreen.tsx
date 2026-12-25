@@ -8,7 +8,7 @@ import { Group, GROUP_COLORS, PageHeader, Row, Seg, Toggle } from '../components
 // Dock options, moved out of Settings (27/11) so Settings stays short: dock style, labels,
 // and (bar dock only) merging the mini player into the dock
 export function DockSettingsScreen() {
-  const { theme, setDockMode, setDockLabels, setMerged } = useTheme();
+  const { theme, setDockMode, setDockLabels, setMerged, setDockShowLive } = useTheme();
   const t = useT();
   const pad = useContentInsets();
   return (
@@ -24,6 +24,7 @@ export function DockSettingsScreen() {
             right={<Seg options={['apple', 'zyx', 'bar'] as const} value={theme.dock.mode} onSelect={setDockMode} labels={{ bar: t('settings.dockBar'), apple: 'Apple', zyx: 'ZYX' }} />}
           />
           <Row title={t('settings.dockLabels')} right={<Toggle value={theme.dock.labels} onChange={setDockLabels} />} />
+          <Row title={t('settings.dockLive')} hint={t('settings.dockLiveHint')} right={<Toggle value={theme.dock.showLive !== false} onChange={setDockShowLive} />} />
           {theme.dock.mode === 'bar' && <Row title={t('settings.merge')} right={<Toggle value={theme.miniPlayer.merged} onChange={setMerged} />} />}
         </Group>
       </ScrollView>

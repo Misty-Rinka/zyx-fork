@@ -7,6 +7,35 @@ import {
   languageFromLocale,
   normalizeLanguage,
 } from './language.ts';
+import { en, vi } from './strings.ts';
+import { es } from './es.ts';
+import { fr } from './fr.ts';
+import { ja } from './ja.ts';
+import { ko } from './ko.ts';
+import { ru } from './ru.ts';
+import { th } from './th.ts';
+import { zhHans } from './zhHans.ts';
+import { zhHant } from './zhHant.ts';
+
+const TABLES = { en, vi, zhHans, zhHant, ja, ko, th, ru, fr, es } as const;
+
+function placeholders(value: string) {
+  return [...value.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1]).sort();
+}
+
+// Leftover mask tokens from machine translation: XX, XXX, XX0, XX1X, and Cyrillic ХХ.
+// en and the existing vi / zh / ja / ko / th tables contain no [XХ]{2,} run.
+function hasMtArtifact(value: string) {
+  return /[XХ]{2,}/.test(value) || /X\dX/.test(value);
+}
+
+function hasRepeatRun(value: string) {
+  return /(.)\1{7,}/.test(value) || /(\b\S+\b)(?:\s+\1){2,}/.test(value) || /(.{2,16})\1{4,}/.test(value);
+}
+
+function letters(value: string) {
+  return (value.match(/\p{L}/gu) ?? []).length;
+}
 
 describe('normalizeLanguage', () => {
   it('keeps every supported app language id', () => {
@@ -27,12 +56,15 @@ describe('normalizeLanguage', () => {
     assert.equal(normalizeLanguage('th-TH'), 'th');
     assert.equal(normalizeLanguage('vi-VN'), 'vi');
     assert.equal(normalizeLanguage('en-US'), 'en');
+    assert.equal(normalizeLanguage('ru-RU'), 'ru');
+    assert.equal(normalizeLanguage('fr-FR'), 'fr');
+    assert.equal(normalizeLanguage('es-MX'), 'es');
   });
 
   it('returns null for empty or unknown values instead of inventing English', () => {
     assert.equal(normalizeLanguage(null), null);
     assert.equal(normalizeLanguage(''), null);
-    assert.equal(normalizeLanguage('fr-FR'), null);
+    assert.equal(normalizeLanguage('de-DE'), null);
     assert.equal(normalizeLanguage(1), null);
   });
 });
@@ -84,5 +116,58 @@ describe('languageForSharedAbout', () => {
     assert.equal(languageForSharedAbout('ko'), null);
     assert.equal(languageForSharedAbout('th'), null);
     assert.equal(languageForSharedAbout('zh-Hans'), null);
+    assert.equal(languageForSharedAbout('ru'), null);
+    assert.equal(languageForSharedAbout('fr'), null);
+    assert.equal(languageForSharedAbout('es'), null);
+  });
+});
+
+describe('locale tables', () => {
+  const keys = Object.keys(en) as (keyof typeof en)[];
+
+  it('keeps every locale on the same keys as English', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      assert.deepEqual(Object.keys(table).sort(), [...keys].sort(), name);
+    }
+  });
+
+  it('keeps every {var} placeholder name and count identical to English', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      if (name === 'en') continue;
+      for (const key of keys) {
+        assert.deepEqual(placeholders(table[key]), placeholders(en[key]), `${name} ${key}`);
+      }
+    }
+  });
+
+  it('rejects leftover machine-translation placeholder artifacts', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      for (const key of keys) {
+        assert.equal(hasMtArtifact(table[key]), false, `${name} ${key}: ${table[key]}`);
+      }
+    }
+  });
+
+  it('rejects hallucinated length blowups and long repeated runs', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      if (name === 'en') continue;
+      for (const key of keys) {
+        const source = en[key];
+        const value = table[key];
+        const limit = Math.max(source.length * 3, source.length + 80);
+        assert.ok(value.length <= limit, `${name} ${key} length ${value.length} > ${limit}`);
+        assert.equal(hasRepeatRun(value) && !hasRepeatRun(source), false, `${name} ${key}: ${value.slice(0, 80)}`);
+      }
+    }
+  });
+
+  it('rejects punctuation-only labels where English has a real word', () => {
+    for (const [name, table] of Object.entries(TABLES)) {
+      if (name === 'en') continue;
+      for (const key of keys) {
+        if (letters(en[key]) < 2) continue;
+        assert.ok(letters(table[key]) >= 1, `${name} ${key}: ${table[key]}`);
+      }
+    }
   });
 });

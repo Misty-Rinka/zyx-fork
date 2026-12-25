@@ -49,6 +49,7 @@ export function scrubLog(text: string): string {
 
 function send(reason: string, title: string, lines: LogLine[], level: Sentry.SeverityLevel) {
   try {
+    if (!(require('./crashReports') as typeof import('./crashReports')).crashReportsOn()) return;
     if (!lines.length || skipReport(reason)) return;
     const text = scrubLog(logToText(lines));
     Sentry.withScope((scope) => {

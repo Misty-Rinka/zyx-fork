@@ -30,7 +30,7 @@ import { TabId } from '../theme/types';
 import { DOCK_RESIZE, useDraggable } from './useDraggable';
 import {
   computeLayout, DOCK_GAP, DOCK_PADDING, DOCK_THICKNESS, dockCell,
-  isVertical, MP_THICKNESS, STACK_GAP,
+  isVertical, MP_THICKNESS, STACK_GAP, visibleDockItems,
 } from './layout';
 
 const USE_NATIVE = Platform.OS !== 'web';
@@ -161,7 +161,8 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
   const insets = useSafeAreaInsets();
   const d = useDraggable('dock');
   const { dockStyle } = computeLayout(theme, insets);
-  const { position, items, labels } = theme.dock;
+  const { position, labels } = theme.dock;
+  const items = visibleDockItems(theme.dock);
 
   const ids: TabId[] = theme.miniPlayer.merged ? [...items, 'player'] : items;
   const vertical = isVertical(position);

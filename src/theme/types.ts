@@ -79,6 +79,7 @@ export interface Theme {
     items: TabId[];
     labels: boolean; // hiện chữ dưới icon (Trang chủ, Tìm kiếm...)
     rimLight?: boolean; // ánh sáng ở viền trên / dưới của tấm kính dock (mặc định bật)
+    showLive?: boolean; // false hides the Live tab from the bottom bar
     mode: DockMode;
     style: { background: string; radius: number; margin: number };
   };

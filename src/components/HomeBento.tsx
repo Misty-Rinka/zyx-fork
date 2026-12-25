@@ -3,7 +3,6 @@
 import React, { useEffect } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { Text } from './T';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from './vibrate';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
@@ -89,18 +88,16 @@ export const HomeBento = React.memo(function HomeBento({
   showTabs,
   tab,
   onTab,
-  onDonate,
   onLayout,
   fontStyle,
   noGreeting,
 }: {
-  noGreeting?: boolean; // 07/12: the greeting is gone; only Donate stays, on the left of the top row
+  noGreeting?: boolean; // 07/12: the greeting is gone; the row is only the slot of the floating bar
   greeting: string;
   landscape: boolean;
   showTabs?: boolean; // the old tab tiles (unused since the HomeSwitcher, 06/12)
   tab?: HomeTabId;
   onTab?: (v: HomeTabId) => void;
-  onDonate: () => void;
   onLayout?: (e: LayoutChangeEvent) => void;
   fontStyle?: any;
 }) {
@@ -113,7 +110,6 @@ export const HomeBento = React.memo(function HomeBento({
   const name = session && session.mode === 'account' ? session.username : '';
   const second = name ? `${name} · ${date}` : date;
   const lift = !popMode.on && theme.colors.glassTint === 'dark'; // dark glass themes only: a light theme would get a muddy halo
-  const iconColor = (fill?: boolean) => (popMode.on && fill ? '#111111' : theme.colors.text);
   if (noGreeting) {
     return (
       // 07/12 (later): Donate left Home (Support ZYX is in Settings); the row is only the slot of the floating bar
@@ -134,7 +130,6 @@ export const HomeBento = React.memo(function HomeBento({
             {second}
           </Text>
         </View>
-        <PopButton height={44} fill={POP_ACCENTS.coral} accessibilityLabel={t('donate.button')} onPress={onDonate} style={{ width: 68 }} icon={<Ionicons name="cash-outline" size={22} color={iconColor(true)} />} />
       </View>
       {showTabs && tab && onTab && <HomeTabTiles value={tab} onChange={onTab} height={rowH} gap={gap} />}
     </View>

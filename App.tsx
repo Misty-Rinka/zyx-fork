@@ -102,7 +102,6 @@ const LogScreen = lazyScreen(() => (require('./src/screens/LogScreen') as typeof
 const MuseumScreen = lazyScreen(() => (require('./src/screens/MuseumScreen') as typeof import('./src/screens/MuseumScreen')).MuseumScreen);
 const ThemeStudioScreen = lazyScreen(() => (require('./src/screens/ThemeStudioScreen') as typeof import('./src/screens/ThemeStudioScreen')).ThemeStudioScreen);
 const AppIconScreen = lazyScreen(() => (require('./src/screens/AppIconScreen') as typeof import('./src/screens/AppIconScreen')).AppIconScreen);
-const SupportScreen = lazyScreen(() => (require('./src/screens/SupportScreen') as typeof import('./src/screens/SupportScreen')).SupportScreen);
 const ImportScreen = lazyScreen(() => (require('./src/screens/ImportScreen') as typeof import('./src/screens/ImportScreen')).ImportScreen);
 const AlexScreen = lazyScreen(() => (require('./src/screens/AlexScreen') as typeof import('./src/screens/AlexScreen')).AlexScreen);
 const MyCollectionScreen = lazyScreen(() => (require('./src/screens/MyCollectionScreen') as typeof import('./src/screens/MyCollectionScreen')).MyCollectionScreen);
@@ -320,7 +319,8 @@ function TabStage({ shown, paged, render, pre }: { shown: PageTab; paged: boolea
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The order of the dock in use: the Apple and ZYX docks keep Search apart, at the far end
-  const row = (theme.dock.mode === 'apple' || theme.dock.mode === 'zyx' ? [...theme.dock.items.filter((t) => t !== 'search'), 'search'] : theme.dock.items) as PageTab[];
+  const dockItems = theme.dock.items.filter((t) => t !== 'live' || theme.dock.showLive !== false);
+  const row = (theme.dock.mode === 'apple' || theme.dock.mode === 'zyx' ? [...dockItems.filter((t) => t !== 'search'), 'search'] : dockItems) as PageTab[];
   const at = (t: PageTab) => (row.includes(t) ? row.indexOf(t) : 99); // Settings is not on the dock: it comes from the right
   const pagedWas = useRef(paged);
 
@@ -487,8 +487,6 @@ const PageBody = React.memo(function PageBody({ pg }: { pg: Page }) {
         <LanguageScreen />
       ) : pg.type === 'font' ? (
         <FontScreen />
-      ) : pg.type === 'support' ? (
-        <SupportScreen />
       ) : pg.type === 'notifications' ? (
         <NotificationsScreen />
       ) : pg.type === 'alex' ? (
@@ -680,6 +678,9 @@ function Root() {
     depthWas.current = depth;
   }, [depth, tabFade]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (t: TabId) => {
+    if (t === 'live' && theme.dock.showLive === false) {
+      t = 'home';
+    }
     if (t === 'live') {
       // already in a live room (one per person): the dock's red button goes back to it; otherwise start one
       // already in a live room (one per person): the dock's live button goes back to it; otherwise the Live tab
@@ -701,6 +702,12 @@ function Root() {
   const goRef = useRef(go);
   goRef.current = go;
   useEffect(() => onTabRequest((t) => goRef.current(t)), []);
+  useEffect(() => {
+    if (theme.dock.showLive === false && (tab === 'live' || lastTab === 'live')) {
+      if (tab === 'live') goRef.current('home');
+      setLastTab((cur) => (cur === 'live' ? 'home' : cur));
+    }
+  }, [theme.dock.showLive, tab, lastTab]);
   // Android back button, one step at a time: close the player, then the top page, then go back to Home; on Home the
   // system default runs (leave the app). It used to handle only open pages, so Back on the player or on a tab left
   // the app (user report 30/11). The single handler lives here because the player and the tabs are state of Root.
@@ -739,7 +746,6 @@ function Root() {
     const id = setTimeout(() => endMotion(), 600);
     return () => clearTimeout(id);
   }, [tab]);
-  const glassEngine = useGlassEngine();
   const shown = tab === 'player' ? lastTab : tab; // đang mở player thì vẫn vẽ tab phía sau
   // Hàm đóng player cố định (không tạo mới mỗi lần vẽ) để màn player không phải vẽ lại theo khung app
   const lastTabRef = useRef(lastTab);
@@ -798,7 +804,9 @@ function Root() {
 
   // Test glass "see-through dock" (Android 12+, glass/blurTarget.ts): the background and the pages go inside one blur
   // target, and the dock and mini player outside it blur what is behind them. Off (the default) = the tree is as before
-  const seeDock = Platform.OS === 'android' && Number(Platform.Version) >= 31 && (glassEngine.dockBlur || theme.style === 'haze'); // Haze: its dock blurs what is behind it
+  // Android 12+: wrap the pages in a blur target so Glass and Haze can blur what is really behind the dock.
+  // expo-blur's default Android method is `none`, which only paints a translucent wash.
+  const seeDock = Platform.OS === 'android' && Number(Platform.Version) >= 31 && (theme.style === 'haze' || theme.style === 'glass');
   const blurRef = useRef<React.ComponentRef<typeof View>>(null);
   const bgEl = (
     <>

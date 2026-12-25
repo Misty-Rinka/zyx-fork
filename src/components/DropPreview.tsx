@@ -27,7 +27,7 @@ export function DropPreview() {
     const target = drag.target as Position;
     const hypothetical: Theme = { ...theme, dock: { ...theme.dock, position: target } };
     const { dockStyle } = computeLayout(hypothetical, insets);
-    const count = theme.dock.items.length + (theme.miniPlayer.merged ? 1 : 0);
+    const count = theme.dock.items.filter((i) => i !== 'live' || theme.dock.showLive !== false).length + (theme.miniPlayer.merged ? 1 : 0);
     const size = dockSize(count, target, theme.dock.labels);
     return (
       <View pointerEvents="none" style={[{ position: 'absolute', zIndex: 1 }, dockStyle]}>

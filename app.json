@@ -469,7 +469,22 @@
           }
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 31,
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "useLegacyPackaging": true,
+            "gifEnabled": false
+          }
+        }
+      ]
     ],
     "runtimeVersion": "1.5.0",
     "updates": {

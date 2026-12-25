@@ -211,14 +211,23 @@ export function AccountDrawer() {
 
   const GAP = toon ? 12 : 10;
   const small = height < (toon ? 900 : 760);
-  // The two rows of tiles share what the rest leaves (header, small tiles, Collection, Support, three rows); their
-  // drawings shrink with them. Cartoon also needs room for the snow above each row
+  // The two rows of tiles share what the rest leaves (header, small tiles, Collection, three rows); their
+  // drawings shrink with them. Cartoon also needs room for the snow above each row.
+  // Support used to sit above the list: after it was removed the tiles take that room, otherwise
+  // space-between opened empty bands between Notifications, Collection, the tiles and the list.
   const PAD_T = toon ? 20 : 12;
   const PAD_B = toon ? 10 : 11;
   const GRID_GAP = toon ? 22 : GAP;
   const room = height - insets.top - insets.bottom;
   const colH = toon ? 108 : 100;
-  const rowH = Math.max(toon ? (land ? 82 : 88) : 76, Math.min(120, Math.floor((land ? room - 26 - colH - 58 - GAP * 2 - GRID_GAP : room - (small ? 28 : 36) - 58 - 48 - colH - (toon ? 64 : 58) - 3 * ROW_H - GAP * 5 - GRID_GAP - (toon ? 34 : 12)) / 2)));
+  const headerH = small ? 52 : 58;
+  const miniH = toon ? 50 : 46;
+  const reserved = land
+    ? 26 + colH + GAP + GRID_GAP
+    : (small ? 28 : 36) + headerH + (GAP + 4) + miniH + colH + 3 * ROW_H + GAP * 3 + GRID_GAP + (toon ? 18 : 8);
+  const ROW_MIN = toon ? (land ? 82 : 88) : 76;
+  const fillH = Math.floor((room - reserved) / 2);
+  const rowH = Math.max(ROW_MIN, land ? Math.min(120, fillH) : fillH);
   const words = 35; // the two lines under a drawing
   const k = Math.max(0.4, Math.min(1, (rowH - PAD_T - PAD_B - words - 6) / 52));
   let order = 0;
@@ -227,7 +236,7 @@ export function AccountDrawer() {
   // a tile: its drawing at the top left, title and second line at the bottom
   const tile = (key: string, visual: React.ReactNode, label: string, sub: string, run: () => void) => (
     <Animated.View key={key} entering={fade()} style={{ flex: 1 }}>
-      <Tap kind="card" radius={R} shadow={tapShadow} onPress={go(run)} accessibilityLabel={`${label}, ${sub}`} style={[styles.tile, card(), { height: rowH, borderRadius: R, paddingTop: PAD_T, paddingBottom: PAD_B }]}>
+      <Tap kind="card" radius={R} shadow={tapShadow} onPress={go(run)} accessibilityLabel={`${label}, ${sub}`} style={[styles.tile, card(), land ? { height: rowH, borderRadius: R, paddingTop: PAD_T, paddingBottom: PAD_B } : { flex: 1, minHeight: ROW_MIN, borderRadius: R, paddingTop: PAD_T, paddingBottom: PAD_B }]}>
         {toon ? <ToonFill /> : null}
         {visual}
         <View>
@@ -259,10 +268,10 @@ export function AccountDrawer() {
         <RingAvatar size={small ? 52 : 58} ring={streak.border} frame={mat ? null : frame} animated uri={profile.avatar} color={profile.avatarColor} initial={profile.name.slice(0, 1).toUpperCase()} />
       </Tap>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '700' }}>
-          {profile.name}
-          {profile.tag ? <Text style={{ color: soft, fontSize: 14, fontWeight: '500' }}>{` #${profile.tag}`}</Text> : null}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '700', flexShrink: 1 }}>{profile.name}</Text>
+          {profile.tag ? <Text numberOfLines={1} style={{ color: soft, fontSize: 14, fontWeight: '500', flexShrink: 0 }}>{` #${profile.tag}`}</Text> : null}
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 3 }}>
           <Pressable onPress={go(() => requestTab('library'))} hitSlop={8} accessibilityRole="button">
             <Text numberOfLines={1} style={{ color: soft, fontSize: 14 }}>{t('drawer.viewProfile')}</Text>
@@ -315,12 +324,12 @@ export function AccountDrawer() {
   const covers = Array.from(new Set(heard.map((h) => h.track.thumb).filter(Boolean))).slice(0, 3);
   const onHome = theme.home.sections.filter((s) => !theme.home.hidden.includes(s)).length;
   const gridEl = (
-    <View style={{ gap: GRID_GAP }}>
-      <View style={{ flexDirection: 'row', gap: GAP }}>
+    <View style={land ? { gap: GRID_GAP } : { flex: 1, gap: GRID_GAP, minHeight: ROW_MIN * 2 + GRID_GAP }}>
+      <View style={land ? { flexDirection: 'row', gap: GAP } : { flex: 1, flexDirection: 'row', gap: GAP }}>
         {tile('theme', <ThemeVisual look={look} k={k} />, t('drawer.theme'), `${styleName}, ${(dark ? t('drawer.dark') : t('drawer.light')).toLowerCase()}`, () => push({ type: 'themeStudio' }))}
         {tile('history', <HistoryVisual look={look} k={k} w={Math.floor((colW + 28 - GAP) / 2) - 28} covers={covers} />, t('lib.history'), heard[0]?.track.title ?? t('drawer.sub.history'), () => push({ type: 'stats' }))}
       </View>
-      <View style={{ flexDirection: 'row', gap: GAP }}>
+      <View style={land ? { flexDirection: 'row', gap: GAP } : { flex: 1, flexDirection: 'row', gap: GAP }}>
         {tile('import', <ImportVisual look={look} k={k} covers={lists.map((p) => p.thumb)} />, t('drawer.import'), t('drawer.sub.import'), () => push({ type: 'import' }))}
         {tile('home', <HomeVisual look={look} k={k} />, t('home.edit.title'), t('drawer.sub.editHome', { n: String(onHome) }), () => push({ type: 'homeEdit' }))}
       </View>
@@ -355,7 +364,7 @@ export function AccountDrawer() {
           {/* content only: the panel's surface is behind the app (DrawerPush) */}
           <Animated.View style={[styles.panel, { width: W }, panelStyle]}>
             {land ? (
-              // sideways: left = me, the two small tiles and the list; right = Collection, the tiles and Support
+              // sideways: left = me, the two small tiles and the list; right = Collection and the tiles
               <View style={{ flex: 1, flexDirection: 'row', paddingTop: insets.top + 14, paddingBottom: insets.bottom + 12, paddingLeft: 20, paddingRight: 16 + insets.right, gap: 16 }}>
                 <View style={{ flex: 0.44, justifyContent: 'space-between', gap: GAP }}>
                   {meEl}
@@ -368,8 +377,9 @@ export function AccountDrawer() {
                 </ScrollView>
               </View>
             ) : (
-              // it fits every usual phone; a very short one can scroll to the last rows
-              <ScrollView bounces={false} alwaysBounceVertical={false} overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + (small ? 14 : 22), paddingBottom: insets.bottom + 14, paddingHorizontal: 16, gap: GAP, justifyContent: 'space-between' }}>
+              // it fits every usual phone; a very short one can scroll to the last rows.
+              // The tile grid grows into leftover height so the list stays at the bottom without empty bands.
+              <ScrollView bounces={false} alwaysBounceVertical={false} overScrollMode="never" showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + (small ? 14 : 22), paddingBottom: insets.bottom + 14, paddingHorizontal: 16, gap: GAP }}>
                 <View style={{ gap: GAP + 4 }}>
                   {meEl}
                   {minisEl}

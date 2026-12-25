@@ -81,7 +81,7 @@ GitHub 上標記為正式發行，並設為最新正式版。標題同樣為 `Zy
 
 `RELEASE_NOTES.md` 與所有 GitHub 發行說明，一律只使用繁體中文（國語）撰寫。
 
-檔名、套件識別碼、網址協定與產品名稱可保留原文，例如 `Zyx.apk`、`com.mistyrinka.zyxfork`、`zyx://`、Sideloadly。說明文字本身使用繁體中文。
+檔名、套件識別碼、網址協定與產品名稱可保留原文，例如 `Zyx-arm64-v8a.apk`、`com.mistyrinka.zyxfork`、`zyx://`、Sideloadly。說明文字本身使用繁體中文。
 
 ## 發布方式
 
@@ -90,7 +90,7 @@ GitHub 上標記為正式發行，並設為最新正式版。標題同樣為 `Zy
 - 在 GitHub 工作流程頁手動執行，或提交訊息含有 `[build]` 且不含 `[release]`：建立預發布。此時 `forkVersion` 必須帶 `-pre.<M>`。
 - 提交訊息含有 `[release]`：建立正式版。此時 `forkVersion` 不可帶 `-pre.<M>`。
 
-兩種流程都會讀取 `expo.extra.forkVersion`，附上 `Zyx.apk`、`Zyx-unsigned.ipa`、`SHA256SUMS.txt`。發行說明以 `RELEASE_NOTES.md` 為底稿，並在 GitHub Release 內文附上 SHA-256 校驗碼；倉庫裡的 `RELEASE_NOTES.md` 不會被改寫。Android 安裝檔只提供 64 位元 `arm64-v8a`，系統需求為 Android 12 以上。
+兩種流程都會讀取 `expo.extra.forkVersion`，附上 `Zyx-arm64-v8a.apk`、`Zyx-unsigned.ipa`、`SHA256SUMS.txt`。發行說明以 `RELEASE_NOTES.md` 為底稿，並在 GitHub Release 內文附上 SHA-256 校驗碼；倉庫裡的 `RELEASE_NOTES.md` 不會被改寫。Android 安裝檔只提供 64 位元 `arm64-v8a`，系統需求為 Android 12 以上。
 
 非 `main`、也非 `release-*` 的特性分支若提交 `[build]`，只會上傳建置產物，不會建立 GitHub 發行。這是預期行為，不是發布失敗。
 

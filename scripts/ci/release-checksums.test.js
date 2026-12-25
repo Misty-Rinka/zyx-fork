@@ -8,7 +8,7 @@ const { sha256File, formatSums, combineNotes, writeChecksums } = require('./rele
 describe('release-checksums', () => {
   it('writes sha256sum-compatible lines and a Traditional Chinese notes block', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zyx-sha-'));
-    const apk = path.join(dir, 'Zyx.apk');
+    const apk = path.join(dir, 'Zyx-arm64-v8a.apk');
     const ipa = path.join(dir, 'Zyx-unsigned.ipa');
     fs.writeFileSync(apk, 'apk-bytes');
     fs.writeFileSync(ipa, 'ipa-bytes');
@@ -24,7 +24,7 @@ describe('release-checksums', () => {
       files: [apk, ipa],
     });
 
-    const expected = `${sha256File(apk)}  Zyx.apk\n${sha256File(ipa)}  Zyx-unsigned.ipa\n`;
+    const expected = `${sha256File(apk)}  Zyx-arm64-v8a.apk\n${sha256File(ipa)}  Zyx-unsigned.ipa\n`;
     assert.equal(result.sumsText, expected);
     assert.equal(fs.readFileSync(sums, 'utf8'), expected);
     assert.equal(fs.readFileSync(notes, 'utf8'), '# Zyx Fork\n\n安裝說明\n');

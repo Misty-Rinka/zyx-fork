@@ -82,7 +82,7 @@ Google 登入仍回到原有的 `zyx://auth-callback`，因此可以繼續使用
 
 ### Android 系統需求與安裝檔校驗
 
-Android 需要 Android 12 以上，且為 64 位元（`arm64-v8a`）裝置。發行頁只提供 `Zyx.apk`。每個 GitHub Release 都會附上 `SHA256SUMS.txt`，發行說明裡也有 SHA-256 校驗碼，下載後可用來確認安裝檔完整、未被竄改。
+Android 需要 Android 12 以上，且為 64 位元（`arm64-v8a`）裝置。發行頁只提供 `Zyx-arm64-v8a.apk`。每個 GitHub Release 都會附上 `SHA256SUMS.txt`，發行說明裡也有 SHA-256 校驗碼，下載後可用來確認安裝檔完整、未被竄改。
 
 ## 下載與安裝
 
@@ -90,9 +90,9 @@ Android 需要 Android 12 以上，且為 64 位元（`arm64-v8a`）裝置。發
 
 ### Android
 
-需要 Android 12 以上，且為 64 位元（`arm64-v8a`）裝置。安裝檔為 `Zyx.apk`。
+需要 Android 12 以上，且為 64 位元（`arm64-v8a`）裝置。安裝檔為 `Zyx-arm64-v8a.apk`。
 
-1. 下載 `Zyx.apk`，在手機上開啟後安裝。
+1. 下載 `Zyx-arm64-v8a.apk`，在手機上開啟後安裝。
 2. 若系統詢問，請允許瀏覽器或檔案應用程式安裝未知來源的應用程式。
 
 ### iPhone

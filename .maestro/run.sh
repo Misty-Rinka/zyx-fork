@@ -10,7 +10,11 @@ mkdir -p "$OUT"
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure anr_show_background 0
 sleep 45
-adb install -r apk/Zyx.apk
+if [ -f apk/Zyx-arm64-v8a.apk ]; then
+  adb install -r apk/Zyx-arm64-v8a.apk
+else
+  adb install -r apk/Zyx.apk
+fi
 # 2 lần mở: lần 1 tải bản cập nhật, lần 2 chạy bản đó
 for i in 1 2; do
   adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1

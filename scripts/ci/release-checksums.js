@@ -7,7 +7,7 @@
 //     --notes src/RELEASE_NOTES.md \
 //     --out-notes /tmp/zyx-release-notes.md \
 //     --sums out/SHA256SUMS.txt \
-//     out/Zyx.apk out/Zyx-unsigned.ipa
+//     out/Zyx-arm64-v8a.apk out/Zyx-unsigned.ipa
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

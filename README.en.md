@@ -82,7 +82,7 @@ Fork versions follow [VERSIONING.md](VERSIONING.md), for example `1.5.0-fork.1-p
 
 ### Android requirements and installer verification
 
-Android requires Android 12 or later on a 64-bit (`arm64-v8a`) device. The release page provides `Zyx.apk`. Every GitHub Release also includes `SHA256SUMS.txt`, and the release notes include SHA-256 checksums so you can confirm the installer is complete and unmodified after download.
+Android requires Android 12 or later on a 64-bit (`arm64-v8a`) device. The release page provides `Zyx-arm64-v8a.apk`. Every GitHub Release also includes `SHA256SUMS.txt`, and the release notes include SHA-256 checksums so you can confirm the installer is complete and unmodified after download.
 
 ## Download and install
 
@@ -90,9 +90,9 @@ Get installers from [Zyx Fork Releases](https://github.com/Misty-Rinka/zyx-fork/
 
 ### Android
 
-Android 12 or later and a 64-bit (`arm64-v8a`) device are required. The installer is `Zyx.apk`.
+Android 12 or later and a 64-bit (`arm64-v8a`) device are required. The installer is `Zyx-arm64-v8a.apk`.
 
-1. Download `Zyx.apk` and open it on the phone to install.
+1. Download `Zyx-arm64-v8a.apk` and open it on the phone to install.
 2. If the system asks, allow the browser or file app to install apps from unknown sources.
 
 ### iPhone

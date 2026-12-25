@@ -1,6 +1,7 @@
 // CI: Android release build tuning. Runs AFTER `expo prebuild --platform android` (like android-signing.js).
 //  1. ABI: ship only arm64-v8a. 32-bit (armeabi-v7a) and emulator (x86 / x86_64) native code is left out.
-//     One APK is produced: app-arm64-v8a-release.apk when ABI splits stay on, otherwise app-release.apk.
+//     One APK is produced: app-release.apk. ABI splits stay off: Android Gradle Plugin rejects
+//     splits.abi filters together with defaultConfig.ndk.abiFilters.
 //  2. minSdkVersion 31 (Android 12). expo-build-properties writes this at prebuild; this script forces the
 //     same value into gradle.properties so CI cannot ship a lower floor if the plugin output drifts.
 //  3. R8 keep rules: R8 (code shrinking) used to be off because it removed an expo-modules method and the app
@@ -21,27 +22,12 @@ function upsertProperty(text, key, value) {
   return `${trimmed}\n${line}\n`;
 }
 
-function applyAbiSplits(gradle) {
-  const splits = `
-    // ZYX abi splits
-    splits {
-        abi {
-            enable true
-            reset()
-            include '${ABI}'
-            universalApk false
-        }
-    }
-`;
-  if (gradle.includes('// ZYX abi splits')) {
-    return gradle.replace(
-      /\/\/ ZYX abi splits[\s\S]*?universalApk false\s*\n\s*\}\s*\n\s*\}/,
-      splits.trim(),
-    );
-  }
-  const m = gradle.match(/(^|\n)android\s*\{\n/);
-  if (!m) throw new Error('build.gradle: android { block not found');
-  return gradle.replace(m[0], m[0] + splits);
+function disableAbiSplits(gradle) {
+  // Drop a previously injected splits block so a re-run cannot leave the AGP conflict in place.
+  return gradle.replace(
+    /\n\s*\/\/ ZYX abi splits\n\s*splits \{\n\s*abi \{\n\s*enable true\n\s*reset\(\)\n\s*include '[^']+'\n\s*universalApk false\n\s*\}\n\s*\}\n/,
+    '\n',
+  );
 }
 
 function applyNdkAbiFilter(gradle) {
@@ -105,7 +91,7 @@ function applyTuning(root = process.cwd()) {
   const rulesFile = path.join(app, 'proguard-rules.pro');
 
   let g = fs.readFileSync(gradleFile, 'utf8');
-  g = applyAbiSplits(g);
+  g = disableAbiSplits(g);
   g = applyNdkAbiFilter(g);
   g = applyPackagingExcludes(g);
   fs.writeFileSync(gradleFile, g);

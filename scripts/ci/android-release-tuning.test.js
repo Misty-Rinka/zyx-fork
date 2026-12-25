@@ -32,8 +32,8 @@ describe('android-release-tuning', () => {
     const result = applyTuning(root);
     assert.equal(MIN_SDK, 31);
     assert.equal(ABI, 'arm64-v8a');
-    assert.match(result.gradle, /include 'arm64-v8a'/);
-    assert.doesNotMatch(result.gradle, /include 'arm64-v8a', 'armeabi-v7a'/);
+    assert.doesNotMatch(result.gradle, /splits\s*\{/);
+    assert.doesNotMatch(result.gradle, /ZYX abi splits/);
     assert.match(result.gradle, /abiFilters 'arm64-v8a'/);
     assert.match(result.gradle, /\*\*\/armeabi-v7a\/\*\*/);
     assert.match(result.properties, /^android\.minSdkVersion=31$/m);
@@ -44,11 +44,37 @@ describe('android-release-tuning', () => {
     assert.match(result.rules, /expo\.modules/);
   });
 
+  it('removes a leftover ABI splits block so it cannot clash with ndk.abiFilters', () => {
+    const root = fakeAndroidProject();
+    const gradleFile = path.join(root, 'android', 'app', 'build.gradle');
+    fs.writeFileSync(
+      gradleFile,
+      `android {
+    // ZYX abi splits
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'arm64-v8a'
+            universalApk false
+        }
+    }
+    defaultConfig {
+        applicationId "com.mistyrinka.zyxfork"
+    }
+}
+`,
+    );
+    const result = applyTuning(root);
+    assert.doesNotMatch(result.gradle, /splits\s*\{/);
+    assert.match(result.gradle, /abiFilters 'arm64-v8a'/);
+  });
+
   it('is safe to run twice', () => {
     const root = fakeAndroidProject();
     applyTuning(root);
     const again = applyTuning(root);
-    assert.equal((again.gradle.match(/ZYX abi splits/g) || []).length, 1);
+    assert.equal((again.gradle.match(/ZYX abi splits/g) || []).length, 0);
     assert.equal((again.gradle.match(/ZYX ndk abi/g) || []).length, 1);
     assert.equal((again.rules.match(/ZYX keep rules/g) || []).length, 1);
   });

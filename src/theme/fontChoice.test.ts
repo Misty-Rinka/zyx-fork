@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { builtinFamily, isFontFileName, migrateRemovedStyle, sanitizeFont } from './fontChoice.ts';
+import { builtinFamily, fontAfterCloudRestore, isFontFileName, migrateRemovedStyle, sanitizeFont } from './fontChoice.ts';
 
 describe('migrateRemovedStyle', () => {
   it('maps a saved or synced Dot theme onto the default Haze style', () => {
@@ -42,6 +42,19 @@ describe('builtinFamily', () => {
     assert.equal(builtinFamily('serif', 'ios'), 'Georgia');
     assert.equal(builtinFamily('mono', 'android'), 'monospace');
     assert.equal(builtinFamily('rounded', 'ios'), 'ui-rounded');
+  });
+});
+
+describe('fontAfterCloudRestore', () => {
+  const local = { kind: 'serif' as const, uri: '', name: '' };
+  it('keeps the local face when an upstream backup has no font', () => {
+    assert.deepEqual(fontAfterCloudRestore(local, undefined), local);
+  });
+  it('keeps the local face when the backup carries a custom file from another phone', () => {
+    assert.deepEqual(fontAfterCloudRestore(local, { kind: 'custom', uri: 'file:///other/Documents/fonts/a.ttf', name: 'a.ttf' }), local);
+  });
+  it('takes a built-in face from the backup', () => {
+    assert.deepEqual(fontAfterCloudRestore(local, { kind: 'mono', uri: '', name: '' }), { kind: 'mono', uri: '', name: '' });
   });
 });
 

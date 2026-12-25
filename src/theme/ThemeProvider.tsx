@@ -13,7 +13,7 @@ import { smokePalette, SMOKE_TONES, type SmokeTone } from './smokeTones';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_ORDER, POP_THEMES, popSystemTheme, setPopMode, shapeMode, type PopSettings } from './pop';
 import { isSkin, setSkinMode, skinPalette, TOON_BANDS, toonDark, toonSeed } from './skin';
 import { applyFontChoice, fontEpoch } from './fonts';
-import { migrateRemovedStyle, sanitizeFont, DEFAULT_FONT, type FontChoice } from './fontChoice';
+import { fontAfterCloudRestore, migrateRemovedStyle, sanitizeFont, DEFAULT_FONT, type FontChoice } from './fontChoice';
 import { log as appLog } from '../data/applog';
 import { setAutoLensHandler, setAutoLensState } from '../components/glass/autoLens';
 import { Edge, HomeSection, LibraryLayout, MiniAnchor, Position, TabId, Theme, TrendingRange } from './types';
@@ -426,7 +426,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         const local = languageChosenRef.current ? themeRef.current.language : null;
         const language = languageAfterCloudRestore(local, restored.language) ?? restored.language;
         languageChosenRef.current = true;
-        const next = { ...restored, language };
+        // Custom font files stay on this phone, like photo backgrounds. Keep the local face when the
+        // backup has no font (upstream) or only a file:// URI from another device.
+        const font = fontAfterCloudRestore(themeRef.current.font, raw?.font);
+        const next = { ...restored, language, font };
         setThemeState(next);
         void applyFontChoice(next.font).then((ok) => {
           if (!ok && next.font.kind === 'custom') setThemeState((cur) => ({ ...cur, font: { ...DEFAULT_FONT } }));

@@ -46,3 +46,12 @@ export function migrateRemovedStyle(style: unknown): string | undefined {
   if (style === 'dot') return 'haze';
   return typeof style === 'string' ? style : undefined;
 }
+
+// Cloud backups cannot carry a custom font file. An upstream save has no `font` at all, and another
+// phone's file:// URI will not load here. Keep this phone's choice unless the backup names a built-in face.
+export function fontAfterCloudRestore(local: FontChoice, cloud: unknown): FontChoice {
+  if (!cloud || typeof cloud !== 'object' || Array.isArray(cloud) || !('kind' in cloud)) return sanitizeFont(local);
+  const restored = sanitizeFont(cloud);
+  if (restored.kind === 'custom') return sanitizeFont(local);
+  return restored;
+}

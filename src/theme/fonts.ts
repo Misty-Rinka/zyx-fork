@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import * as Font from 'expo-font';
 import { builtinFamily, DEFAULT_FONT, type FontChoice } from './fontChoice';
@@ -68,6 +69,7 @@ export function loadFonts() {
 }
 
 export function useDisplayFont(): { fontFamily?: string; fontWeight?: 'normal' } {
+  useSyncExternalStore(fontEpoch.subscribe, fontEpoch.get, fontEpoch.get);
   return family ? { fontFamily: family } : {};
 }
 

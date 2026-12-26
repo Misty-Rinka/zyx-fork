@@ -10,6 +10,16 @@ const BASE = 'https://lrclib.net/api';
 // Kho lời của SimpMusic: lưu theo đúng mã video YouTube (videoId), nên mốc thời gian khớp đúng bản đang phát
 const SIMP = 'https://api-lyrics.simpmusic.org/v1';
 const cache = new Map<string, Lyrics | null>();
+const CACHE_MAX = 200; // songs remembered for this session (oldest dropped first): a long queue must not grow forever
+function cacheSet(id: string, l: Lyrics | null) {
+  cache.delete(id); // re-insert so the newest stays at the end of the Map's order
+  cache.set(id, l);
+  while (cache.size > CACHE_MAX) {
+    const oldest = cache.keys().next().value as string | undefined;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
 const inflight = new Map<string, Promise<Lyrics | null>>();
 const MAX_DURATION_DIFF = 3; // giây
 
@@ -171,7 +181,8 @@ export function useLyrics(track: Track, enabled: boolean, duration = 0) {
       return;
     }
     let dead = false;
-    setState({ status: 'loading', lyrics: null });
+    // already loading this track: keep the same state (no redundant re-render / no flash back to the spinner)
+    setState((s) => (s.status === 'loading' && !s.lyrics ? s : { status: 'loading', lyrics: null }));
     if (!known && !waited) return; // còn đang chờ trình phát báo độ dài bài
     // cùng một bài chỉ tải MỘT lần dù được gọi lại khi đang tải (đóng / mở player liên tục) — trước đây mỗi lần là một lượt
     // tải mới (log 13/11: tra lời Zing 2 lần liền cho cùng một bài)
@@ -185,7 +196,7 @@ export function useLyrics(track: Track, enabled: boolean, duration = 0) {
         job = fetchLyrics(track, duration).then(
           (l) => {
             crumb(`tìm lời: xong sau ${Date.now() - t0}ms`);
-            cache.set(track.id, l);
+            cacheSet(track.id, l);
             inflight.delete(track.id);
             return l;
           },

@@ -27,6 +27,22 @@ type Saved = GateState & { build: number };
 
 const OPEN: GateState = { locked: false, messageEn: null, messageVi: null, url: null };
 
+// Only an https link may leave the lock screen: the row lives in the server database, so a wrong or tampered
+// download_url (javascript:, zyx://, http:) must never be opened by Linking
+const MAX_GATE_URL = 2048;
+export function safeGateUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (!s || s.length > MAX_GATE_URL) return null;
+  try {
+    const u = new URL(s);
+    if (u.protocol !== 'https:') return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
 // The build number of the installed file (Android versionCode / iOS CFBundleVersion), set by CI
 // (scripts/ci/build-number.js). Read natively with expo-application, so an OTA update can never change it.
 export function appBuildNumber(): number | null {
@@ -74,7 +90,7 @@ export function loadSavedGate() {
     const saved = kvGet<Saved>(KEY);
     if (build != null && saved && saved.locked && saved.build === build) {
       const { locked, messageEn, messageVi, url } = saved;
-      state = { locked, messageEn, messageVi, url };
+      state = { locked, messageEn, messageVi, url: safeGateUrl(url) };
     }
   } catch {}
 }
@@ -101,7 +117,7 @@ async function check(): Promise<void> {
       locked,
       messageEn: data.message_en ?? null,
       messageVi: data.message_vi ?? null,
-      url: data.download_url ?? null,
+      url: safeGateUrl(data.download_url),
     };
     log('ui', `khoá app: kênh ${channel}, build ${build}, tối thiểu ${data.min_build} → ${locked ? 'BỊ KHOÁ' : 'cho vào'}`);
     kvSet(KEY, { ...next, build } satisfies Saved);

@@ -4,11 +4,33 @@ import type { Post } from '../data/social';
 
 // Feed order (redesign 07/12): posts with more engagement first, not friends first. Each page the server sends is
 // ordered by likes + comments + reposts, softened by age, so a new post with a little engagement still rises
-const score = (p: Post) => {
-  const hours = Math.max(0, (Date.now() - (p.itemTime ?? p.createdAt)) / 3600_000);
+const scoreAt = (p: Post, now: number) => {
+  const hours = Math.max(0, (now - (p.itemTime ?? p.createdAt)) / 3600_000);
   return (1 + p.likes + 2 * (p.comments ?? 0) + 1.5 * (p.reposts ?? 0)) / Math.pow(hours + 2, 1.2);
 };
-export const rankPage = (l: Post[]) => [...l].sort((a, b) => score(b) - score(a));
+export const rankPage = (l: Post[]) => {
+  if (l.length < 2) return [...l];
+  // score once per post (one `now` for the whole page), and skip the sort when the page already arrives ranked
+  const now = Date.now();
+  const scores = new Map<Post, number>();
+  const sc = (p: Post) => {
+    let v = scores.get(p);
+    if (v === undefined) {
+      v = scoreAt(p, now);
+      scores.set(p, v);
+    }
+    return v;
+  };
+  let ranked = true;
+  for (let i = 1; i < l.length; i++) {
+    if (sc(l[i - 1]) < sc(l[i])) {
+      ranked = false;
+      break;
+    }
+  }
+  if (ranked) return [...l];
+  return [...l].sort((a, b) => sc(b) - sc(a));
+};
 
 // Một bài có thể xuất hiện nhiều lần trên bảng tin (bài gốc + mỗi lượt đăng lại)
 export const feedKey = (p: Post) => `${p.id}:${p.repostedBy?.id ?? ''}`;
@@ -49,7 +71,18 @@ export function useFeed(limit: number, enabled = true) {
     const oldest = cur.reduce((m, p) => Math.min(m, p.itemTime ?? p.createdAt), Number.MAX_SAFE_INTEGER);
     fetchPosts(null, oldest, undefined, limit)
       .then((l) => {
-        setPosts((c) => (c ? [...c, ...rankPage(l.filter((p) => !c.some((x) => feedKey(x) === feedKey(p))))] : rankPage(l)));
+        setPosts((c) => {
+          if (!c) return rankPage(l);
+          const seen = new Set(c.map(feedKey));
+          const fresh = l.filter((p) => {
+            const k = feedKey(p);
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          });
+          // only the newly fetched page is ranked: the list already on screen keeps its order
+          return fresh.length ? [...c, ...rankPage(fresh)] : c;
+        });
         setMore(l.length >= limit);
       })
       .catch(() => {})

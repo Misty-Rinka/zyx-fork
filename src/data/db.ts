@@ -110,9 +110,17 @@ export function dismissPublicSwitchNotice() {
 // ---- Báo cho màn hình biết dữ liệu vừa đổi (Home, Library tự tải lại)
 type Listener = () => void;
 const listeners = new Set<Listener>();
+// Lắng nghe riêng cho đồng bộ playlist công khai (App.tsx SharedSyncer): chỉ báo khi dữ liệu playlist / thư viện đổi,
+// không báo khi chỉ có lịch sử nghe thêm một dòng (recordPlay) — trước đây mỗi lần phát bài lại chạy cả một lượt so sánh playlist
+const playlistListeners = new Set<Listener>();
 let version = 0;
-function changed() {
+let playlistVersion = 0;
+function changed(playlist = true) {
   version++;
+  if (playlist) {
+    playlistVersion++;
+    playlistListeners.forEach((l) => l());
+  }
   listeners.forEach((l) => l());
 }
 // Cho hook tự viết (useSyncExternalStore): đăng ký nghe thay đổi + đọc số phiên bản
@@ -123,6 +131,13 @@ export function subscribeDb(l: () => void) {
   };
 }
 export const dbVersion = () => version;
+export const playlistDbVersion = () => playlistVersion;
+export function subscribePlaylistDb(l: () => void) {
+  playlistListeners.add(l);
+  return () => {
+    playlistListeners.delete(l);
+  };
+}
 
 // on = false: do not redraw for changes (something closed or hidden)
 export function useDbVersion(on = true) {
@@ -136,6 +151,20 @@ export function useDbVersion(on = true) {
       listeners.delete(l);
     };
   }, [on]);
+  return v;
+}
+
+// Same as useDbVersion, but only changes when the shared-playlist data may have changed (no play-history ticks)
+export function usePlaylistDbVersion() {
+  const [v, setV] = useState(playlistVersion);
+  useEffect(() => {
+    setV(playlistVersion);
+    const l = () => setV(playlistVersion);
+    playlistListeners.add(l);
+    return () => {
+      playlistListeners.delete(l);
+    };
+  }, []);
   return v;
 }
 
@@ -171,6 +200,7 @@ const safe = <T>(fallback: T, fn: (d: DB) => T): T => {
 };
 
 // ---------------- Lịch sử nghe ----------------
+const HISTORY_MAX = 2000; // rows kept: older listens are dropped as new ones come in (stats look back at most ~1 year)
 export function recordPlay(t: Track, ctx: PlayContext) {
   if (t.id === 'none') return;
   if (historyPaused()) return; // Settings › Incognito Mode (data/historyPause.ts)
@@ -181,9 +211,11 @@ export function recordPlay(t: Track, ctx: PlayContext) {
         'INSERT INTO play_history (track_id, played_at, ctx_kind, ctx_id, ctx_title, ctx_thumb) VALUES (?, ?, ?, ?, ?, ?)',
         [t.id, Date.now(), ctx.kind, ctx.id, ctx.title, ctx.thumb ?? null]
       );
+      // keep the table bounded: drop everything older than the latest HISTORY_MAX rows
+      d.runSync('DELETE FROM play_history WHERE id NOT IN (SELECT id FROM play_history ORDER BY played_at DESC, id DESC LIMIT ?)', [HISTORY_MAX]);
     });
   });
-  changed();
+  changed(false); // a new listen is not a playlist change: no shared-playlist diff (screens still redraw)
 }
 
 // How many songs were played since a moment (Alex's mood: listening a lot / a little)
@@ -578,6 +610,8 @@ export function reorderPlaylist(id: string, order: number[]) {
       order.forEach((oldPos, i) => {
         d.runSync('UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND position = ?', [i, id, oldPos + 1000000]);
       });
+      // any row the new order did not mention is still parked at position + 1e6: drop it instead of leaving it behind
+      d.runSync('DELETE FROM playlist_tracks WHERE playlist_id = ? AND position >= 1000000', [id]);
       d.runSync('UPDATE playlists SET updated_at = ? WHERE id = ?', [Date.now(), id]);
     })
   );

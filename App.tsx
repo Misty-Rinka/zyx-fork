@@ -48,7 +48,7 @@ import { FeedScreen } from './src/screens/FeedScreen';
 import { ComposerHost } from './src/components/PostComposer';
 import { syncSharedPlaylists } from './src/data/sharedSync';
 import { startBackup } from './src/data/backup';
-import { useDbVersion } from './src/data/db';
+import { usePlaylistDbVersion } from './src/data/db';
 import { useSession } from './src/data/auth';
 import { PlayerTransition } from './src/components/PlayerTransition';
 import { BackdropBlur } from './src/components/BackdropBlur';
@@ -934,7 +934,7 @@ function ContentArea({ children }: { children: React.ReactNode }) {
 // Playlist công khai: dữ liệu trong máy đổi (thêm bài, đổi tên, bật Công khai...) → vài giây sau đồng bộ lên server.
 // Tách thành thành phần riêng để mỗi lần dữ liệu đổi chỉ chỗ này chạy lại, không vẽ lại cả app
 function SharedSyncer() {
-  const dbv = useDbVersion();
+  const dbv = usePlaylistDbVersion(); // playlist / library changes only: a new play-history row does not resync
   const session = useSession();
   const acc = session?.mode === 'account' ? session.id : undefined;
   // Sao lưu / khôi phục thư viện theo tài khoản (src/data/backup.ts)

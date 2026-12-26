@@ -2,7 +2,9 @@
 //   high  blurred at a quarter of the screen's size    low  at an eighth, softer and lighter    off  a nearly solid sheet
 // 'auto' starts high and looks at how many frames are lost while tabs, pages and the dock move with the blur on screen.
 // Above the limit it steps down once, measures again, and only keeps a step that really helped: when the frames are lost
-// to something else the blur comes back. Decided once per install; a level picked by hand in Appearance always wins.
+// to something else the blur comes back. Decided once per install; a level picked by hand in Appearance wins, except
+// that a manual 'high' still gets the same low-FPS guard (a phone that cannot draw the strongest blur must not be stuck
+// with it): the guard steps down the same way and measures again after the user picks 'high' once more.
 // Kept on the phone and out of the theme backup, because it describes the phone and not the user's taste.
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
@@ -22,8 +24,10 @@ const MIN_FRAMES = 240;
 const WARM_MS = 30_000; // the first seconds of the app are loading, not the blur
 
 export type BlurAuto = { level: BlurLevel; done: boolean; first?: number; low?: number };
-type Saved = { pick: BlurPick; auto: BlurAuto };
+// guard: the low-FPS measurement for a level picked by hand ('high' only); absent in saves from older builds → FRESH
+type Saved = { pick: BlurPick; auto: BlurAuto; guard?: BlurAuto };
 const FRESH: BlurAuto = { level: 'high', done: false };
+const validAuto = (a: unknown): a is BlurAuto => !!a && typeof a === 'object' && ['high', 'low', 'off'].includes((a as BlurAuto).level);
 
 // One finished measurement at the level in use → what to do next (pure, tested on its own)
 export function nextBlur(a: BlurAuto, lost: number): BlurAuto {
@@ -48,7 +52,8 @@ function load(): Saved {
   } catch {}
   cur = {
     pick: s?.pick && (BLUR_PICKS as readonly string[]).includes(s.pick) ? s.pick : 'auto',
-    auto: s?.auto && ['high', 'low', 'off'].includes(s.auto.level) ? s.auto : FRESH,
+    auto: s?.auto && validAuto(s.auto) ? s.auto : FRESH,
+    guard: s?.guard && validAuto(s.guard) ? s.guard : FRESH,
   };
   return cur;
 }
@@ -60,7 +65,11 @@ function save(next: Saved) {
   motions = frames = dropped = 0;
   subs.forEach((l) => l());
 }
-const levelOf = (s: Saved): BlurLevel => (s.pick === 'auto' ? s.auto.level : s.pick);
+const levelOf = (s: Saved): BlurLevel => {
+  if (s.pick === 'auto') return s.auto.level;
+  if (s.pick === 'high') return (s.guard ?? FRESH).level;
+  return s.pick;
+};
 const subscribe = (l: () => void) => {
   subs.add(l);
   return () => {
@@ -70,8 +79,8 @@ const subscribe = (l: () => void) => {
 export const useBlurLevel = (): BlurLevel => useSyncExternalStore(subscribe, () => (HAS_LIVE_BLUR ? levelOf(load()) : 'high'));
 export const useBlurPick = (): BlurPick => useSyncExternalStore(subscribe, () => load().pick);
 export function setBlurPick(pick: BlurPick) {
-  // back to auto = measure again from the start
-  save({ pick, auto: pick === 'auto' ? FRESH : load().auto });
+  // back to auto = measure again from the start; picking 'high' by hand measures the guard again too
+  save({ pick, auto: pick === 'auto' ? FRESH : load().auto, guard: FRESH });
 }
 
 // ---- Measuring. The frosted dock says when it is on screen; JankMonitor hands over every finished movement
@@ -87,15 +96,18 @@ const MEASURED = ['đổi tab', 'open page', 'vuốt quay lại', 'thu dock', 'm
 export function noteBlurMotion(label: string, f: number, d: number): string | null {
   if (!HAS_LIVE_BLUR || live <= 0 || f < 10 || Date.now() - born < WARM_MS || !MEASURED.includes(label)) return null;
   const s = load();
-  if (s.pick !== 'auto' || s.auto.done) return null;
+  // 'auto' measures through auto; a manual 'high' has its own guard run; 'low'/'off' picked by hand are never changed
+  const guardsHigh = s.pick === 'high' && !(s.guard ?? FRESH).done;
+  if (s.pick === 'auto' ? s.auto.done : !guardsHigh) return null;
   motions++;
   frames += f;
   dropped += d;
   if (motions < MIN_MOTIONS || frames < MIN_FRAMES) return null;
   const lost = dropped / (frames + dropped);
-  const next = nextBlur(s.auto, lost);
-  const line = `auto blur: ${Math.round(lost * 100)}% of frames lost over ${motions} movements at ${s.auto.level} → ${next.level}${next.done ? ', decided' : ', measuring again'} · src/components/glass/blurLevel.ts`;
-  save({ pick: 'auto', auto: next });
+  const at = s.pick === 'auto' ? s.auto : (s.guard ?? FRESH);
+  const next = nextBlur(at, lost);
+  const line = `${s.pick === 'auto' ? 'auto' : 'manual-high'} blur: ${Math.round(lost * 100)}% of frames lost over ${motions} movements at ${at.level} → ${next.level}${next.done ? ', decided' : ', measuring again'} · src/components/glass/blurLevel.ts`;
+  save(s.pick === 'auto' ? { ...s, auto: next } : { ...s, guard: next });
   if (next.done && next.level !== 'high') {
     try {
       (require('../toastBridge') as typeof import('../toastBridge')).showToast('studio.blurAutoLow');

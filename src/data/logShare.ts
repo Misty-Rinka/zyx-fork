@@ -34,10 +34,29 @@ export function deviceInfo(): Promise<DeviceInfo> {
   return infoP;
 }
 
+// Random ids come from the platform Web Crypto when the runtime has it (randomUUID, else getRandomValues → UUID v4).
+// Only when no crypto object exists at all does it fall back to time + Math.random, so a device always gets an id.
+type CryptoLike = { randomUUID?: () => string; getRandomValues?: (a: Uint8Array) => Uint8Array };
+function randomId(): string {
+  const c = (globalThis as unknown as { crypto?: CryptoLike }).crypto;
+  try {
+    if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+    if (c && typeof c.getRandomValues === 'function') {
+      const b = new Uint8Array(16);
+      c.getRandomValues(b);
+      b[6] = (b[6] & 0x0f) | 0x40; // UUID version 4
+      b[8] = (b[8] & 0x3f) | 0x80; // RFC 4122 variant
+      const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+      return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+    }
+  } catch {}
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export function deviceId(): string {
   let id = kvGet<string>('zyx.deviceId');
   if (!id) {
-    id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    id = randomId();
     kvSet('zyx.deviceId', id);
   }
   return id;

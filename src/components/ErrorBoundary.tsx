@@ -1,7 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { log } from '../data/applog';
-import { makeT } from '../i18n';
 import { detectLanguage } from '../i18n/locale';
 
 // Last resort when a screen throws while drawing: instead of a blank app that has to be reinstalled, show a short
@@ -46,6 +45,8 @@ function ErrorFallback({ onRetry }: { onRetry: () => void }) {
   let title = 'Something went wrong, try again later';
   let action = 'Try again';
   try {
+    // Loaded on demand: ../i18n also pulls in ThemeProvider, and the theme is one of the things that may have failed
+    const { makeT } = require('../i18n') as typeof import('../i18n');
     const t = makeT(detectLanguage());
     title = t('community.failed');
     action = t('noti.retry');

@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { Alert, FlatList, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Text } from '../components/T';
 import { resetVinylFlags, setVinylFlag, useVinylFlags, VINYL_FLAGS } from '../debug/vinylFlags';
-import { isStableBuild } from '../data/channel';
 import { runBench } from '../debug/bench';
 import { IS_LAB } from '../data/variant';
 import { PERF_FLAGS, resetPerfFlags, setPerfFlag, usePerfFlags } from '../debug/perfFlags';
@@ -143,8 +142,9 @@ export function LogScreen({ day = null }: { day?: string | null }) {
       </View>
       {!day && <Text style={{ color: textSecondary, fontSize: 13, marginTop: 10 }}>{t('log.hint')}</Text>}
       {/* Dò lỗi player đĩa than: tắt từng phần rồi mở / đóng player, xem nhật ký còn "khựng" không (tạm thời, sẽ gỡ).
-          Ẩn ở bản ổn định cho người dùng (kênh production) */}
-      {!day && !isStableBuild() && (
+          Lab only: with OTA off a stable build also has no channel, so isStableBuild() was always false and the box
+          (with the crash-test button) showed up for everyone */}
+      {!day && IS_LAB && (
       <View style={[styles.debugBox, { borderColor: border, backgroundColor: surface }]}>
         <Tap kind="button" radius={14} onPress={() => setDebugOpen((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Ionicons name="bug-outline" size={18} color={text} />

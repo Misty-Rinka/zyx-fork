@@ -50,7 +50,9 @@ export async function coverUrl(uid: string, localId: string, cover?: string, fal
   const { error } = await sb().storage.from('profiles').upload(path, body, { contentType: ext === 'png' ? 'image/png' : 'image/jpeg', upsert: true });
   if (error) throw error;
   const url = sb().storage.from('profiles').getPublicUrl(path).data.publicUrl;
-  kvSet(COVERS(uid), { ...map, [cover]: url });
+  // Re-read the map after the await: another cover upload may have written its entry meanwhile (no lost update)
+  const latest = kvGet<Record<string, string>>(COVERS(uid)) ?? {};
+  kvSet(COVERS(uid), { ...latest, [cover]: url });
   return url;
 }
 

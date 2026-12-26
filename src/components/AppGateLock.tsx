@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
 import { usePlayerPick } from '../player/PlayerProvider';
-import { loadSavedGate, startAppGate, useAppGate } from '../data/appGate';
+import { loadSavedGate, safeGateUrl, startAppGate, useAppGate } from '../data/appGate';
 import { log } from '../data/applog';
 
 // Full-screen lock shown when this build is below the minimum set in the app_gate table (see data/appGate.ts).
@@ -34,7 +34,7 @@ export function AppGateLock() {
 
   const c = theme.colors;
   const message = (theme.language === 'vi' ? gate.messageVi : gate.messageEn) ?? gate.messageEn ?? t('gate.message');
-  const url = gate.url;
+  const url = safeGateUrl(gate.url); // https only (see data/appGate.ts), checked again right before opening
   return (
     <Modal name="AppGateLock"
       visible={gate.locked}

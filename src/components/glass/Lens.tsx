@@ -5,6 +5,7 @@ import Animated, { measure, useAnimatedReaction, useAnimatedRef, useDerivedValue
 import { useGlassLayer } from './GlassLayer';
 import { lensPeak, type LensLook } from './materials';
 import { useGlassScroll } from './scrollContext';
+import { TabFadeCtx } from '../tabFade';
 import { PressScaleCtx } from '../pressScale';
 
 // The refracting part of the glass: the background image (backdrop.tsx), sampled at this glass's screen position and
@@ -139,8 +140,10 @@ export function Lens({ image, soft, scale, radius, look, floating = false, edgeO
   };
   const lwake = layerCtx?.wake; // floating glass inside a tab wakes with it too
   const seenWake = useSharedValue(-1);
+  const fade = useContext(TabFadeCtx); // a hidden tab (fade 0) keeps its glasses mounted: do nothing on the UI thread
   useFrameCallback(() => {
     'worklet';
+    if (fade && fade.value <= 0.01) return; // tab hidden: skip measuring/redrawing until it is shown again
     // the page this glass is on just came back on screen: look right now instead of waiting for the back-off
     if (lwake && lwake.value !== seenWake.value) {
       seenWake.value = lwake.value;

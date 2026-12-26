@@ -35,6 +35,21 @@ export function prefetchThumbs(urls: (string | undefined)[], size: number) {
   if (list.length) Image.prefetch(list, 'memory-disk').catch(() => {});
 }
 
+// Which candidate link actually loaded (bounded, oldest dropped first): list tiles remount all the time, and without
+// this every Remount started again from a link that is known to fail and flashed the fallback through onError
+const WORKING = new Map<string, number>();
+const WORKING_MAX = 300;
+const workingKey = (url: string, size: number, local: boolean) => `${size}|${local ? 'L' : 'n'}|${url}`;
+function rememberWorking(key: string, i: number) {
+  WORKING.delete(key);
+  WORKING.set(key, i);
+  while (WORKING.size > WORKING_MAX) {
+    const oldest = WORKING.keys().next().value;
+    if (oldest === undefined) break;
+    WORKING.delete(oldest);
+  }
+}
+
 // Ảnh có dự phòng: link đầu lỗi thì thử link sau.
 // Dùng expo-image: lưu ảnh vào bộ nhớ + ổ đĩa (mở lại trang / mở lại app là hiện ngay, không tải lại),
 // giải mã ảnh ở luồng nền, và hiện mờ dần thay vì bật ra
@@ -44,18 +59,21 @@ export function SmartImage({ url, size, style, blurRadius, fit = 'cover' }: { ur
   const local = localCover(url);
   const net = thumbCandidates(url, size);
   const list = !local ? net : size >= 300 ? [local, ...net] : [...net, local];
-  const [state, setState] = useState({ url, i: 0 });
-  const i = state.url === url ? state.i : 0; // đổi bài thì bắt đầu lại từ link tốt nhất
+  const key = workingKey(url, size, !!local);
+  const best = () => Math.min(WORKING.get(key) ?? 0, list.length - 1);
+  const [state, setState] = useState(() => ({ url, i: best() }));
+  const i = state.url === url ? Math.min(state.i, list.length - 1) : best(); // đổi bài thì bắt đầu lại từ link tốt nhất
   const grey = greyOn(); // Minimal: the picture loses its colour (kit/Img.tsx)
   const pic = (
     <Image
-      source={{ uri: list[Math.min(i, list.length - 1)] }}
+      source={{ uri: list[i] }}
       contentFit={fit}
       cachePolicy="memory-disk"
       transition={160}
       recyclingKey={url}
       blurRadius={blurRadius}
       style={grey ? StyleSheet.absoluteFill : style}
+      onLoad={() => rememberWorking(key, i)}
       onError={() => i < list.length - 1 && setState({ url, i: i + 1 })}
     />
   );

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { log } from '../data/applog';
@@ -56,12 +56,16 @@ import type { Track } from '../data/mock';
 // level: 0..1. intensity: độ nhoè cho BlurView. alpha(min, max): độ đậm lớp phủ theo mức kính
 export function useGlass() {
   const { theme } = useTheme();
-  const level = Math.max(0, Math.min(1, theme.glass.blur / 100));
-  return {
-    level,
-    intensity: Math.round(level * 60),
-    alpha: (min: number, max: number) => min + (max - min) * level,
-  };
+  const blur = theme.glass.blur;
+  // one object per blur value: every glass re-renders on theme changes, and a fresh object each time defeats React.memo
+  return useMemo(() => {
+    const level = Math.max(0, Math.min(1, blur / 100));
+    return {
+      level,
+      intensity: Math.round(level * 60),
+      alpha: (min: number, max: number) => min + (max - min) * level,
+    };
+  }, [blur]);
 }
 
 // Liquid Glass thật của iOS (iOS 26 trở lên, cần bản app có module expo-glass-effect).
@@ -247,7 +251,7 @@ function AppleGlass({ radius, tint, dark, regular, epoch, chrome }: { radius: nu
   );
 }
 
-export function GlassFill({ sunk,
+export const GlassFill = React.memo(function GlassFill({ sunk,
   radius = 0,
   solid = 0,
   dark: forceDark = false,
@@ -434,7 +438,7 @@ export function GlassFill({ sunk,
       {a11y.moreContrast && <View style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, backgroundColor: `rgba(${glassRgb},0.35)`, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.4)' }]} />}
     </View>
   );
-}
+});
 
 // Ảnh bìa là chính tấm kính (mini player): mặt ảnh đặc, không trong suốt, còn phần "kính" nằm ở mép và góc —
 // như ảnh được đúc trong một khối kính dày đặt trên mặt bàn:
@@ -443,7 +447,8 @@ export function GlassFill({ sunk,
 //  3. đường cạnh: viền sáng mảnh bắt sáng ở mép ngoài + một đường mảnh nơi mép vát gặp mặt phẳng
 //  4. vệt phản chiếu chéo nhẹ trên mặt
 // Bóng đổ do khung bên ngoài lo (glassShadow)
-export function ArtSlab({ track, size, radius }: { track: Track; size: number; radius: number }) {
+// lite: for list tiles (cheap): cover + the diagonal gloss + a plain light edge, without the two MaskedView rim layers
+export const ArtSlab = React.memo(function ArtSlab({ track, size, radius, lite = false }: { track: Track; size: number; radius: number; lite?: boolean }) {
   const E = Math.max(4, Math.round(size * 0.085)); // bề rộng mép vát
   const masks = Platform.OS !== 'web';
   const round = [StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius }];
@@ -480,7 +485,7 @@ export function ArtSlab({ track, size, radius }: { track: Track; size: number; r
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      {masks && (
+      {masks && !lite && (
         <MaskedView pointerEvents="none" style={StyleSheet.absoluteFill} maskElement={ring(E)}>
           {/* 1. vành khúc xạ */}
           {track.thumb ? (
@@ -499,7 +504,7 @@ export function ArtSlab({ track, size, radius }: { track: Track; size: number; r
         </MaskedView>
       )}
       {/* 3. đường cạnh: viền ngoài bắt sáng (sáng nhất ở góc trên trái, hắt lại nhẹ ở góc dưới phải) */}
-      {masks ? (
+      {masks && !lite ? (
         <MaskedView pointerEvents="none" style={StyleSheet.absoluteFill} maskElement={ring(1.25)}>
           <LinearGradient
             colors={['rgba(255,255,255,0.95)', 'rgba(255,255,255,0.25)', 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.5)']}
@@ -513,14 +518,16 @@ export function ArtSlab({ track, size, radius }: { track: Track; size: number; r
         <View pointerEvents="none" style={[...round, { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }]} />
       )}
       {/* đường mảnh nơi mép vát gặp mặt phẳng */}
-      <View
-        pointerEvents="none"
-        style={[
-          { position: 'absolute', left: E, top: E, right: E, bottom: E, borderRadius: Math.max(2, radius - E), borderWidth: StyleSheet.hairlineWidth },
-          SQUIRCLE,
-          { borderTopColor: 'rgba(0,0,0,0.25)', borderLeftColor: 'rgba(0,0,0,0.2)', borderRightColor: 'rgba(255,255,255,0.28)', borderBottomColor: 'rgba(255,255,255,0.32)' },
-        ]}
-      />
+      {!lite && (
+        <View
+          pointerEvents="none"
+          style={[
+            { position: 'absolute', left: E, top: E, right: E, bottom: E, borderRadius: Math.max(2, radius - E), borderWidth: StyleSheet.hairlineWidth },
+            SQUIRCLE,
+            { borderTopColor: 'rgba(0,0,0,0.25)', borderLeftColor: 'rgba(0,0,0,0.2)', borderRightColor: 'rgba(255,255,255,0.28)', borderBottomColor: 'rgba(255,255,255,0.32)' },
+          ]}
+        />
+      )}
     </View>
   );
-}
+});

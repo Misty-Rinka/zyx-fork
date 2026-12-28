@@ -126,6 +126,12 @@ npx expo run:ios       # or: npx expo run:android
 
 This project is built with Expo and React Native. Version rules are in [VERSIONING.md](VERSIONING.md).
 
+## Contributors
+
+- **Upstream author**: [Henry Wizzrd](https://github.com/henrywizzrd), creator of the original Zyx
+- **Fork maintainer**: [Misty-Rinka](https://github.com/Misty-Rinka)
+- **AI collaborators**: Claude, Cursor, Hark, Muse, Doubao (豆包), Qwen (千問), and Pickle, which helped with code, translations, reviews, and the release workflow
+
 ## License
 
 [MIT](LICENSE) © Henry Wizzrd. You may use and modify the code, and you must keep the copyright notice. This fork uses the same MIT license and thanks upstream [henrywizzrd/zyx](https://github.com/henrywizzrd/zyx).

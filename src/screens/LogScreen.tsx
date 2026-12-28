@@ -155,7 +155,7 @@ export function LogScreen({ day = null }: { day?: string | null }) {
         {debugOpen && (
           <View style={{ marginTop: 8 }}>
             <Text style={{ color: textSecondary, fontSize: 12, marginBottom: 6 }}>
-              Tắt một phần → mở / đóng player 3–4 lần → xem "luồng JS khựng" / "giao diện khựng" còn không. Mỗi lần bật / tắt đều ghi vào nhật ký.
+              Tắt một phần → mở / đóng player 3–4 lần → xem &quot;luồng JS khựng&quot; / &quot;giao diện khựng&quot; còn không. Mỗi lần bật / tắt đều ghi vào nhật ký.
             </Text>
             {VINYL_FLAGS.map(([k, name]) => (
               // Chạm cả dòng để bật / tắt. (Trước dùng Switch của iOS nhưng gạt không ăn trên màn này — log không có dòng

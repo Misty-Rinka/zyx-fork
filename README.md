@@ -126,6 +126,12 @@ npx expo run:ios       # 或：npx expo run:android
 
 本專案以 Expo 與 React Native 建置。版本號規則見 [VERSIONING.md](VERSIONING.md)。
 
+## 貢獻者
+
+- **上游作者**：[Henry Wizzrd](https://github.com/henrywizzrd)，原版 Zyx 的作者
+- **分叉維護**：[Misty-Rinka](https://github.com/Misty-Rinka)
+- **AI 協作工具**：Claude、Cursor、Hark、Muse、豆包、千問、Pickle，參與了程式碼、翻譯、審核與發行流程
+
 ## 授權
 
 [MIT](LICENSE) © Henry Wizzrd。你可以自由使用與修改程式碼，但需保留著作權聲明。本分叉沿用同一份 MIT 授權，並向上游 [henrywizzrd/zyx](https://github.com/henrywizzrd/zyx) 致謝。

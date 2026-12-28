@@ -103,7 +103,7 @@ export function GlassLab({ text, sub }: { text: string; sub: string }) {
       <RimTest text={text} sub={sub} />
       <Text style={{ color: sub, fontSize: 12 }}>
         Left: dock glass ({hasLiquidGlass ? 'real Liquid Glass' : 'no Liquid Glass on this device'}). Right: glass inside pages (self-drawn). Uses the current
-        "Glass blur" level from Theme Studio.
+        &quot;Glass blur&quot; level from Theme Studio.
       </Text>
       {MATERIALS.map((m) => (
         <View key={m.id} style={{ gap: 6 }}>

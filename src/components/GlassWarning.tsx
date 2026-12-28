@@ -54,9 +54,9 @@ function open(a: Ask) {
 }
 
 // Appearance: goes on at once, or after the popup when this phone should be warned first
-export function beforeGlass(use: () => void) {
-  if (show && shouldWarn('tap')) open({ keep: use });
-  else use();
+export function beforeGlass(apply: () => void) {
+  if (show && shouldWarn('tap')) open({ keep: apply });
+  else apply();
 }
 
 export function GlassWarningHost() {

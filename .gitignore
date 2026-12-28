@@ -44,3 +44,7 @@ yarn-error.*
 
 # graphify (bản đồ code cho AI, tự tạo lại được)
 graphify-out/
+
+# AI tooling (chỉ dùng cục bộ, không theo dõi)
+.claude/
+.specify/

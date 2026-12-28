@@ -1,0 +1,63 @@
+name: 錯誤回報
+description: 回報 Zyx Fork 的程式錯誤或異常行為
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感謝回報！Zyx Fork 是原版 Zyx 的獨立分叉，線上功能（Google 登入、雲端同步）共用上游 Supabase，若只有線上功能受限，可能是上游服務問題。送出前請先搜尋是否已有相同 Issue，並確認內容不含不想公開的個人資料。
+  - type: input
+    id: fork-version
+    attributes:
+      label: Fork 版本
+      description: 在「設定 › 版本」可看到完整字串，點一下即可複製分享。
+      placeholder: 1.5.0-fork.2-pre.3 · production · …
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 系統與裝置
+      description: 作業系統版本與手機型號。
+      placeholder: Android 15 · Pixel 8 ／ iOS 18 · iPhone 15
+    validations:
+      required: true
+  - type: dropdown
+    id: coinstall
+    attributes:
+      label: 是否同時安裝原版 Zyx？
+      description: 兩個版本共用 `zyx://` 連結，同時安裝時開啟連結的結果可能不同。
+      options:
+        - 否，只安裝 Zyx Fork
+        - 是，原版 Zyx 也裝在同一支手機
+        - 不確定
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 重現步驟
+      description: 請逐步寫下操作方式，以及實際結果與預期結果。
+      placeholder: |
+        1. 開啟「設定 › …」
+        2. …
+        實際結果：…
+        預期結果：…
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日誌（選填）
+      description: 在「設定 › 日誌」按「分享日誌」即可複製或匯出（長按某一行可只傳送該行）。日誌會移除 IP 位址，但送出前仍請檢查有沒有不想公開的內容。
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: 其他補充（選填）
+      description: 發生頻率、截圖、螢幕錄影或其他有助於重現的資訊。
+    validations:
+      required: false

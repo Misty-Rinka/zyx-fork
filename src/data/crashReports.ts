@@ -28,8 +28,10 @@ export function setCrashReports(on: boolean) {
     // (web has no SQLite: there the choice only lives in memory for this session, as before)
     if (Platform.OS !== 'web' && kvGet<boolean>(KEY) !== on) throw new Error('crash report setting was not saved');
   } catch {
-    // the setting could not be saved (database not ready / full): keep the previous value so the switch does not lie
+    // the setting could not be saved (database not ready / full): keep the previous value so the switch does not lie,
+    // and notify subscribers so the toggle UI snaps back to the value that is actually in effect
     cached = prev;
+    subs.forEach((f) => f());
     return;
   }
   if (!on) {

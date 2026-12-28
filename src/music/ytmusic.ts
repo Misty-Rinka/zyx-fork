@@ -191,7 +191,9 @@ function loadPreferredClient() {
       try {
         const AsyncStorage = (require('@react-native-async-storage/async-storage') as typeof import('@react-native-async-storage/async-storage')).default;
         preferredClient = await AsyncStorage.getItem(CLIENT_KEY);
-      } catch {}
+      } catch (e) {
+        note('music', `preferred client read failed: ${String((e as Error)?.message ?? e).slice(0, 120)} · src/music/ytmusic.ts (loadPreferredClient)`);
+      }
     })();
   }
   return preferredLoaded;
@@ -202,7 +204,9 @@ function rememberClient(client: string) {
   try {
     const AsyncStorage = (require('@react-native-async-storage/async-storage') as typeof import('@react-native-async-storage/async-storage')).default;
     AsyncStorage.setItem(CLIENT_KEY, client).catch(() => {});
-  } catch {}
+  } catch (e) {
+    note('music', `preferred client save failed: ${String((e as Error)?.message ?? e).slice(0, 120)} · src/music/ytmusic.ts (rememberClient)`);
+  }
 }
 
 // Lý do YouTube không cho phát (cần đăng nhập / bị nghi là bot / video bị chặn vùng...): "Streaming data not available"
@@ -232,7 +236,9 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
     try {
       const yt = await getSession(log);
       [why, whyMusic] = await Promise.all([whyUnplayable(yt, videoId), whyUnplayable(yt, videoId, 'YTMUSIC')]);
-    } catch {}
+    } catch (e) {
+      note('music', `unplayable-reason lookup failed: ${String((e as Error)?.message ?? e).slice(0, 120)} · src/music/ytmusic.ts (getAudio)`);
+    }
     log?.(`YTMUSIC answers: ${whyMusic || 'nothing'}`);
     // Bài đã bị xoá / để riêng tư / chặn bản quyền: thử lại vô ích (log 21/11 16:40: "LOGIN_REQUIRED · This video is private"
     // → app thử thêm 7 client + tạo phiên mới mất mấy giây rồi vẫn báo lỗi). Báo ngay để trình phát chuyển bài.
@@ -301,7 +307,9 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
         if (!unchecked && /quá/.test(String((e as Error)?.message))) {
           try {
             unchecked = { url, client, mime: format.mime_type, host: new URL(url).host };
-          } catch {}
+          } catch (e) {
+            note('music', `could not keep unchecked link (bad url): ${String((e as Error)?.message ?? e).slice(0, 120)} · src/music/ytmusic.ts (getAudioOnce)`);
+          }
         }
         throw e;
       });
@@ -442,12 +450,16 @@ export async function getUpNext(videoId: string): Promise<Song[]> {
   if (variants) {
     try {
       (require('../data/applog') as typeof import('../data/applog')).log('music', `radio: skipped ${variants} versions of the same song`);
-    } catch {}
+    } catch (e) {
+      console.warn('[radio] skip note failed', e);
+    }
   }
   if (dropped.length) {
     try {
       (require('../data/applog') as typeof import('../data/applog')).log('music', `radio: skipped ${dropped.length} non-music: ${dropped.slice(0, 5).join(' · ')}`);
-    } catch {}
+    } catch (e) {
+      console.warn('[radio] skip note failed', e);
+    }
   }
   return out;
 }
@@ -672,7 +684,9 @@ export async function getGenre(params: string): Promise<Shelf[]> {
         const cards = (g.items ?? []).map(toCard).filter((c: Card | null): c is Card => !!c);
         if (cards.length) shelves.push({ title: str(g.header?.title) || '', cards });
       }
-    } catch {}
+    } catch (e) {
+      note('music', `genre parse fallback failed: ${String((e as Error)?.message ?? e).slice(0, 120)} · src/music/ytmusic.ts (getGenre)`);
+    }
   }
   if (!shelves.length) {
     // In ra một đoạn dữ liệu để biết YouTube đang trả về gì (gửi đoạn log này để sửa)
@@ -738,7 +752,9 @@ export async function getCollection(kind: 'playlist' | 'album', id: string, maxS
           const filled = viaList.songs.map((s) => ({ ...s, artist: s.artist || by, thumb: s.thumb ?? thumb, album: s.album ?? str(h?.title) }));
           return { title: str(h?.title) || viaList.title, subtitle: str(h?.subtitle) || viaList.subtitle, thumb: thumb ?? viaList.thumb, songs: filled, owner: ownerOf(h) ?? viaList.owner };
         }
-      } catch {}
+      } catch (e) {
+        note('music', `album audio-playlist fallback failed: ${String((e as Error)?.message ?? e).slice(0, 120)} · src/music/ytmusic.ts (getCollection)`);
+      }
     }
     return { title: str(h?.title), subtitle: str(h?.subtitle), thumb, songs, owner: ownerOf(h) };
   }

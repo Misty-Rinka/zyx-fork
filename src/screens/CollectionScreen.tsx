@@ -786,7 +786,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
                 <SongRow item={it.row} playing={it.row.id === track.id} isLiked={liked.has(it.row.id)} dl={downloadState(it.row.id)} dlProgress={downloadProgress(it.row.id)} showThumb handlers={handlers} colors={theme.colors} shape={theme.buttonShape} longPressMenu={az} />
               </View>
             )}
-            onReorder={(ids) => (local ? reorderPlaylist(page.id, ids.map((id) => posOf.get(id)!)) : reorderLiked(ids.map((id) => trackOf.get(id)!)))}
+            onReorder={(ids) => (local ? reorderPlaylist(page.id, ids.map((id) => posOf.get(id) ?? -1)) : reorderLiked(ids.map((id) => trackOf.get(id)!)))}
           />
           {Footer}
         </ReorderableScrollView>

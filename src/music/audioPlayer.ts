@@ -1,5 +1,6 @@
 import { createAudioPlayer, createAudioPlaylist, requestNotificationPermissionsAsync, setAudioModeAsync, AudioMetadata, AudioPlayer, AudioPlaylist } from 'expo-audio';
 import { AppState, Platform } from 'react-native';
+import { log as note } from '../data/applog';
 
 // ---- Trình phát chính của app: một "danh sách phát" (AudioPlaylist) thay vì một bài đơn lẻ.
 // Lý do: màn hình khoá / Dynamic Island / thông báo Android chỉ có nút Bài trước / Bài sau khi trình phát có bài trước / sau.
@@ -80,7 +81,9 @@ export function setRate(r: number) {
   if (pl) {
     try {
       pl.playbackRate = r;
-    } catch {}
+    } catch (e) {
+      note('music', `main player: cannot set rate ${r}x: ${String(e)} · src/music/audioPlayer.ts (setRate)`);
+    }
   }
 }
 
@@ -94,7 +97,9 @@ export function getPlayer(): AudioPlaylist {
     if (rate !== 1) {
       try {
         pl.playbackRate = rate;
-      } catch {}
+      } catch (e) {
+        note('music', `main player: cannot apply saved rate ${rate}x: ${String(e)} · src/music/audioPlayer.ts (getPlayer)`);
+      }
     }
     // Trình phát tự đổi bài (hết bài, hoặc bấm nút ở màn hình khoá): báo cho app
     pl.addListener('trackChanged', ({ currentIndex }) => {
@@ -135,10 +140,14 @@ export function releaseForReload() {
   if (!p) return;
   try {
     p.pause();
-  } catch {}
+  } catch (e) {
+    note('music', `reload: pause failed: ${String(e)} · src/music/audioPlayer.ts (releaseForReload)`);
+  }
   try {
     (p as unknown as { remove?: () => void }).remove?.();
-  } catch {}
+  } catch (e) {
+    note('music', `reload: release failed: ${String(e)} · src/music/audioPlayer.ts (releaseForReload)`);
+  }
 }
 
 export function startTrack(key: string, uri: string, prev?: { key: string; uri: string } | null) {
@@ -279,10 +288,14 @@ function releaseTail() {
   if (!t) return;
   try {
     t.pause();
-  } catch {}
+  } catch (e) {
+    note('music', `crossfade: tail pause failed: ${String(e)} · src/music/audioPlayer.ts (releaseTail)`);
+  }
   try {
     t.remove();
-  } catch {}
+  } catch (e) {
+    note('music', `crossfade: tail release failed: ${String(e)} · src/music/audioPlayer.ts (releaseTail)`);
+  }
 }
 
 export function endCrossfade() {
@@ -312,7 +325,9 @@ function stepFade() {
   const b = userVol * duck * sleepFade;
   try {
     if (t) t.volume = b * Math.cos((k * Math.PI) / 2);
-  } catch {}
+  } catch (e) {
+    note('music', `crossfade: cannot set tail volume: ${String(e)} · src/music/audioPlayer.ts (stepFade)`);
+  }
   xIn = Math.sin((k * Math.PI) / 2);
   applyVolume();
   if (k >= 1) endCrossfade();

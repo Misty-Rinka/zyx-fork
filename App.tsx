@@ -11,6 +11,7 @@ import { AppleDock } from './src/components/AppleDock';
 import { AppleDockLand } from './src/components/AppleDockLand';
 import { ZyxDock } from './src/components/ZyxDock';
 import { OfflineBanner } from './src/components/OfflineBanner';
+import { CloudNoticeBanner } from './src/components/CloudNoticeBanner';
 import { ActivityIndicator, Animated, AppState, BackHandler, Image, Linking, Platform, StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
 import { Text } from './src/components/T';
 import { pageForLink } from './src/data/shareLink';
@@ -875,6 +876,7 @@ function Root() {
         {/* Luôn nằm sẵn (trong suốt khi player đóng): không phải dựng / gỡ lớp kính mờ mỗi lần mở, đóng player */}
         <BackdropBlur />
         <OfflineBanner />
+        <CloudNoticeBanner />
         <Docks tab={tab} noDock={noDock} onChange={dockGo} onOpenPlayer={openPlayer} />
           <PlayerTransitionMemo open={tab === 'player'} onReopen={openPlayer} onClose={closePlayer} onClosed={stageClosed} onOpened={stageOpened}>
           {playerEl}

@@ -39,6 +39,9 @@ export async function coverUrl(uid: string, localId: string, cover?: string, fal
   if (!cover) return fallback?.startsWith('http') ? fallback : null;
   if (cover.startsWith('http')) return cover;
   if (Platform.OS === 'web') return null;
+  // Note: the re-read after the await below only prevents lost updates within this device. Two devices uploading a
+  // cover for the same playlist at the same time are still non-atomic: both uploads may succeed and the last
+  // local map write wins, leaving the other device's URL orphaned in Storage.
   const map = kvGet<Record<string, string>>(COVERS(uid)) ?? {};
   if (map[cover]) return map[cover];
   const { File } = require('expo-file-system') as typeof import('expo-file-system');

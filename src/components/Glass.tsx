@@ -447,8 +447,7 @@ export const GlassFill = React.memo(function GlassFill({ sunk,
 //  3. đường cạnh: viền sáng mảnh bắt sáng ở mép ngoài + một đường mảnh nơi mép vát gặp mặt phẳng
 //  4. vệt phản chiếu chéo nhẹ trên mặt
 // Bóng đổ do khung bên ngoài lo (glassShadow)
-// lite: for list tiles (cheap): cover + the diagonal gloss + a plain light edge, without the two MaskedView rim layers
-export const ArtSlab = React.memo(function ArtSlab({ track, size, radius, lite = false }: { track: Track; size: number; radius: number; lite?: boolean }) {
+export const ArtSlab = React.memo(function ArtSlab({ track, size, radius }: { track: Track; size: number; radius: number }) {
   const E = Math.max(4, Math.round(size * 0.085)); // bề rộng mép vát
   const masks = Platform.OS !== 'web';
   const round = [StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius }];
@@ -485,7 +484,7 @@ export const ArtSlab = React.memo(function ArtSlab({ track, size, radius, lite =
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      {masks && !lite && (
+      {masks && (
         <MaskedView pointerEvents="none" style={StyleSheet.absoluteFill} maskElement={ring(E)}>
           {/* 1. vành khúc xạ */}
           {track.thumb ? (
@@ -504,7 +503,7 @@ export const ArtSlab = React.memo(function ArtSlab({ track, size, radius, lite =
         </MaskedView>
       )}
       {/* 3. đường cạnh: viền ngoài bắt sáng (sáng nhất ở góc trên trái, hắt lại nhẹ ở góc dưới phải) */}
-      {masks && !lite ? (
+      {masks ? (
         <MaskedView pointerEvents="none" style={StyleSheet.absoluteFill} maskElement={ring(1.25)}>
           <LinearGradient
             colors={['rgba(255,255,255,0.95)', 'rgba(255,255,255,0.25)', 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.5)']}
@@ -518,16 +517,14 @@ export const ArtSlab = React.memo(function ArtSlab({ track, size, radius, lite =
         <View pointerEvents="none" style={[...round, { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }]} />
       )}
       {/* đường mảnh nơi mép vát gặp mặt phẳng */}
-      {!lite && (
-        <View
-          pointerEvents="none"
-          style={[
-            { position: 'absolute', left: E, top: E, right: E, bottom: E, borderRadius: Math.max(2, radius - E), borderWidth: StyleSheet.hairlineWidth },
-            SQUIRCLE,
-            { borderTopColor: 'rgba(0,0,0,0.25)', borderLeftColor: 'rgba(0,0,0,0.2)', borderRightColor: 'rgba(255,255,255,0.28)', borderBottomColor: 'rgba(255,255,255,0.32)' },
-          ]}
-        />
-      )}
+      <View
+        pointerEvents="none"
+        style={[
+          { position: 'absolute', left: E, top: E, right: E, bottom: E, borderRadius: Math.max(2, radius - E), borderWidth: StyleSheet.hairlineWidth },
+          SQUIRCLE,
+          { borderTopColor: 'rgba(0,0,0,0.25)', borderLeftColor: 'rgba(0,0,0,0.2)', borderRightColor: 'rgba(255,255,255,0.28)', borderBottomColor: 'rgba(255,255,255,0.32)' },
+        ]}
+      />
     </View>
   );
 });

@@ -35,6 +35,13 @@ function Icon({ id, color }: { id: HomeTabId; color: string }) {
   return <ForYouIcon size={22} color={color} />;
 }
 
+// One segment of the bar. A component of its own so useAnimatedStyle is always called at the top level
+// (it used to be called from a plain helper inside ORDER.map — a rules-of-hooks bypass)
+function Seg({ index, width, si, c, children }: { index: number; width: SharedValue<number>; si: SharedValue<number>; c: SharedValue<number>; children: React.ReactNode }) {
+  const style = useAnimatedStyle(() => ({ width: width.value, opacity: si.value === index ? 1 : 1 - c.value }));
+  return <Animated.View style={[styles.seg, style]}>{children}</Animated.View>;
+}
+
 export function HomeSwitcher({
   value,
   onChange,
@@ -120,12 +127,6 @@ export function HomeSwitcher({
   });
   const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: -before.value * c.value }] }));
   const hiStyle = useAnimatedStyle(() => ({ left: PAD + before.value * (1 - c.value), width: selWidth.value }));
-  const segStyle = (i: number, w: SharedValue<number>) =>
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    useAnimatedStyle(() => ({ width: w.value, opacity: si.value === i ? 1 : 1 - c.value }));
-  const s0 = segStyle(0, w0);
-  const s1 = segStyle(1, w1);
-  const segStyles = [s0, s1];
 
   // drag across the bar to switch (like the dock)
   const pick = (i: number) => {
@@ -191,7 +192,7 @@ export function HomeSwitcher({
             {ORDER.map((id, i) => {
               const on = i === sel;
               return (
-                <Animated.View key={id} style={[styles.seg, segStyles[i]]}>
+                <Seg key={id} index={i} width={i === 0 ? w0 : w1} si={si} c={c}>
                   <Tap
                     kind="row"
                     radius={(H - PAD * 2) / 2}
@@ -207,7 +208,7 @@ export function HomeSwitcher({
                       </Text>
                     )}
                   </Tap>
-                </Animated.View>
+                </Seg>
               );
             })}
           </Animated.View>

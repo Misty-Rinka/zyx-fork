@@ -211,8 +211,11 @@ export function recordPlay(t: Track, ctx: PlayContext) {
         'INSERT INTO play_history (track_id, played_at, ctx_kind, ctx_id, ctx_title, ctx_thumb) VALUES (?, ?, ?, ?, ?, ?)',
         [t.id, Date.now(), ctx.kind, ctx.id, ctx.title, ctx.thumb ?? null]
       );
-      // keep the table bounded: drop everything older than the latest HISTORY_MAX rows
-      d.runSync('DELETE FROM play_history WHERE id NOT IN (SELECT id FROM play_history ORDER BY played_at DESC, id DESC LIMIT ?)', [HISTORY_MAX]);
+      // keep the table bounded: only pay for the prune sort once the table has outgrown HISTORY_MAX
+      const rows = d.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM play_history')?.n ?? 0;
+      if (rows > HISTORY_MAX) {
+        d.runSync('DELETE FROM play_history WHERE id NOT IN (SELECT id FROM play_history ORDER BY played_at DESC, id DESC LIMIT ?)', [HISTORY_MAX]);
+      }
     });
   });
   changed(false); // a new listen is not a playlist change: no shared-playlist diff (screens still redraw)

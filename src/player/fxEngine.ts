@@ -753,7 +753,9 @@ function cacheDir() {
     // Mỗi lần mở app dọn file cũ của lần trước (chỉ là bản tạm, file nhạc đã tải nằm chỗ khác)
     try {
       if (d.exists) d.delete();
-    } catch {}
+    } catch (e) {
+      flog(`fx cache: cannot remove old dir: ${String(e)} · src/player/fxEngine.ts (cacheDir)`);
+    }
     dirReady = true;
   }
   if (!d.exists) d.create({ intermediates: true, idempotent: true });
@@ -786,7 +788,9 @@ function fileFor(id: string): Promise<string> {
       try {
         const f = new File(cacheDir(), safeName(old));
         if (f.exists) f.delete();
-      } catch {}
+      } catch (e) {
+        flog(`fx cache: cannot remove old file ${safeName(old)}: ${String(e)} · src/player/fxEngine.ts (fileFor)`);
+      }
     }
     return target.uri;
   })().finally(() => filePending.delete(id));
@@ -1029,7 +1033,9 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
         try {
           old.verb.disconnect();
           old.gain.disconnect();
-        } catch {}
+        } catch (e) {
+          flog(`reverb: old nodes disconnect failed: ${String(e)} · src/player/fxEngine.ts (reverb)`);
+        }
       }, 700);
     };
     const apply = (rest: boolean) => {
@@ -1304,20 +1310,28 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
       sources.forEach((s) => {
         try {
           s.stop();
-        } catch {}
+        } catch (e) {
+          flog(`fx: source stop failed: ${String(e)} · src/player/fxEngine.ts (build)`);
+        }
       });
       try {
         (feed as any)?.disconnect(entry);
-      } catch {}
+      } catch (e) {
+        flog(`fx: feedback disconnect failed: ${String(e)} · src/player/fxEngine.ts (build)`);
+      }
       [entry, exit, inp].forEach((n) => {
         try {
           n.disconnect();
-        } catch {}
+        } catch (e) {
+          flog(`fx: node disconnect failed: ${String(e)} · src/player/fxEngine.ts (build)`);
+        }
       });
       nodes.forEach((n) => {
         try {
           n.disconnect();
-        } catch {}
+        } catch (e) {
+          flog(`fx: node disconnect failed: ${String(e)} · src/player/fxEngine.ts (build)`);
+        }
       });
     },
   };
@@ -1430,7 +1444,9 @@ function streamSource(c: Ctx, id: string, uri: string): FxSource | null {
   let path = uri.replace(/^file:\/\//, '');
   try {
     path = decodeURI(path);
-  } catch {}
+  } catch (e) {
+    flog(`fx: file uri decode failed, using raw path: ${String(e)} · src/player/fxEngine.ts (streamSource)`);
+  }
   const r = liveRate;
   const node: any = (c as any).context?.createFileSource?.({ source: path, loop: false, volume: 1, playbackRate: r, preservesPitch: false });
   if (!node) return null;
@@ -1469,21 +1485,29 @@ function streamSource(c: Ctx, id: string, uri: string): FxSource | null {
     pause() {
       try {
         node.pause();
-      } catch {}
+      } catch (e) {
+        flog(`fx: stream pause failed: ${String(e)} · src/player/fxEngine.ts (streamSource)`);
+      }
       src.playing = false;
     },
     close() {
       src.pause();
       try {
         media.disconnect();
-      } catch {}
+      } catch (e) {
+        flog(`fx: stream media disconnect failed: ${String(e)} · src/player/fxEngine.ts (streamSource)`);
+      }
       try {
         g.disconnect();
-      } catch {}
+      } catch (e) {
+        flog(`fx: stream gain disconnect failed: ${String(e)} · src/player/fxEngine.ts (streamSource)`);
+      }
       try {
         node.onended = '0';
         node.disconnect(undefined);
-      } catch {}
+      } catch (e) {
+        flog(`fx: stream node close failed: ${String(e)} · src/player/fxEngine.ts (streamSource)`);
+      }
       bury(node, media, g);
     },
   };
@@ -1517,10 +1541,14 @@ async function bufferSource(c: Ctx, id: string, uri: string): Promise<FxSource> 
     if (!node) return;
     try {
       node.stop();
-    } catch {}
+    } catch (e) {
+      flog(`fx: buffer node stop failed: ${String(e)} · src/player/fxEngine.ts (bufferSource)`);
+    }
     try {
       node.disconnect();
-    } catch {}
+    } catch (e) {
+      flog(`fx: buffer node disconnect failed: ${String(e)} · src/player/fxEngine.ts (bufferSource)`);
+    }
     node = null;
   };
   const src: FxSource = {
@@ -1553,7 +1581,9 @@ async function bufferSource(c: Ctx, id: string, uri: string): Promise<FxSource> 
       stopNode();
       try {
         g.disconnect();
-      } catch {}
+      } catch (e) {
+        flog(`fx: buffer gain disconnect failed: ${String(e)} · src/player/fxEngine.ts (bufferSource)`);
+      }
     },
   };
   return src;

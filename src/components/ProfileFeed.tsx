@@ -73,6 +73,19 @@ export function ProfileFeed({ tab: tabProp, hideTabs }: { tab?: Tab; hideTabs?: 
   const dbv = useDbVersion();
   const shared = useMemo(() => getPlaylists().filter((p) => p.isPublic), [dbv]); // eslint-disable-line react-hooks/exhaustive-deps
   const { push } = useNav();
+  // Stable rows for PlaylistRows: without this the items array (and every onPress) is rebuilt on each render,
+  // which defeated the React.memo on PlaylistRow. t and push are stable (memoised in useT / NavProvider)
+  const shareItems = useMemo(
+    () =>
+      shared.map((p) => ({
+        key: p.id,
+        title: p.title,
+        subtitle: t('community.songsCount', { n: p.count }),
+        thumb: p.thumb,
+        onPress: () => push({ type: 'collection', source: 'local', kind: 'playlist', id: p.id, title: p.title, thumb: p.thumb }),
+      })),
+    [shared, t, push]
+  );
   const [tabOwn, setTab] = useState<Tab>('home');
   const tab = tabProp ?? tabOwn;
   const [composing, setComposing] = useState(false);
@@ -160,15 +173,7 @@ export function ProfileFeed({ tab: tabProp, hideTabs }: { tab?: Tab; hideTabs?: 
             {shared.length === 0 ? (
               empty('globe-outline', t('community.noShared'))
             ) : (
-              <PlaylistRows
-                items={shared.map((p) => ({
-                  key: p.id,
-                  title: p.title,
-                  subtitle: t('community.songsCount', { n: p.count }),
-                  thumb: p.thumb,
-                  onPress: () => push({ type: 'collection', source: 'local', kind: 'playlist', id: p.id, title: p.title, thumb: p.thumb }),
-                }))}
-              />
+              <PlaylistRows items={shareItems} />
             )}
           </View>
         ))}

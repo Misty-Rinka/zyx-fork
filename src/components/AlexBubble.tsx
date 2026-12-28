@@ -151,20 +151,30 @@ function BubbleSkin({ skin, w, h }: { skin: Skin; w: number; h: number }) {
   );
 }
 
+// One drifting "z". A component of its own so useAnimatedStyle is always called at the top level (it used to run
+// inside v.map — a rules-of-hooks bypass)
+function ZzzChar({ s, reduced, x, y, fontSize }: { s: SharedValue<number>; reduced: boolean; x: number; y: number; fontSize: number }) {
+  const st = useAnimatedStyle(() => ({ opacity: reduced ? 0.8 : 0.25 + 0.7 * s.value, transform: [{ translateY: reduced ? 0 : 2 - 5 * s.value }] }));
+  return (
+    <Animated.Text allowFontScaling={false} style={[{ position: 'absolute', left: x, top: y, fontSize, fontWeight: '800', color: '#FFFFFF' }, st]}>
+      z
+    </Animated.Text>
+  );
+}
+
 // "z z z" drifting up beside a sleeping Alex
 function Zzz({ left, top }: { left: number; top: number }) {
   const reduced = useReducedMotion();
-  const v = [useSharedValue(0), useSharedValue(0), useSharedValue(0)];
+  const v0 = useSharedValue(0);
+  const v1 = useSharedValue(0);
+  const v2 = useSharedValue(0);
+  const v = [v0, v1, v2];
   useEffect(() => {
     if (reduced) return;
     v.forEach((s, i) => {
       s.value = withDelay(i * 500, withRepeat(withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.quad) }), -1, true));
     });
   }, [reduced]); // eslint-disable-line react-hooks/exhaustive-deps
-  const st = v.map((s) =>
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    useAnimatedStyle(() => ({ opacity: reduced ? 0.8 : 0.25 + 0.7 * s.value, transform: [{ translateY: reduced ? 0 : 2 - 5 * s.value }] }))
-  );
   const z = [
     { x: 0, y: 22, f: 11 },
     { x: 9, y: 11, f: 14 },
@@ -173,9 +183,7 @@ function Zzz({ left, top }: { left: number; top: number }) {
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left, top, zIndex: 21 }}>
       {z.map((p, i) => (
-        <Animated.Text key={i} allowFontScaling={false} style={[{ position: 'absolute', left: p.x, top: p.y, fontSize: p.f, fontWeight: '800', color: '#FFFFFF' }, st[i]]}>
-          z
-        </Animated.Text>
+        <ZzzChar key={i} s={v[i]} reduced={reduced} x={p.x} y={p.y} fontSize={p.f} />
       ))}
     </View>
   );

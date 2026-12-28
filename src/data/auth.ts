@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { kvGet, kvSet, useDbVersion } from './db';
 import { log } from './applog';
+import { isSupabaseRestricted, noteCloudRestricted } from './cloudNotice';
 
 // ---------------------------------------------------------------------------
 // Đăng nhập, dùng server Supabase thật:
@@ -126,7 +127,12 @@ export async function signIn(username: string, password: string): Promise<'ok' |
   }
 }
 
-const isNetwork = (e: { message?: string }) => /network|fetch|timed? ?out/i.test(e?.message ?? '');
+const isNetwork = (e: { message?: string }) => {
+  const msg = e?.message ?? '';
+  // A restricted upstream project answers with e.g. "exceed_egress_quota": raise the friendly notice too
+  if (isSupabaseRestricted(msg)) noteCloudRestricted();
+  return /network|fetch|timed? ?out/i.test(msg);
+};
 
 // ---- Mã xác nhận 6 số gửi về Gmail
 export async function verifyCode(username: string, email: string, code: string): Promise<'ok' | 'wrong' | AuthError> {
@@ -175,7 +181,16 @@ export async function signInWithGoogle(): Promise<'ok' | 'pickUsername' | 'cance
     });
     if (error || !data?.url) return error && isNetwork(error) ? 'network' : 'unknown';
     const res = await WebBrowser.openAuthSessionAsync(data.url, OAUTH_REDIRECT);
-    if (res.type !== 'success' || !res.url) return 'cancelled';
+    if (res.type !== 'success' || !res.url) {
+      // The in-app browser may have stopped on Supabase's "project is restricted" page, which the app never fetches
+      // itself: probe once in the background so the friendly notice can still appear (does not delay the return).
+      try {
+        void (require('../backend/supabase') as typeof import('../backend/supabase')).probeSupabaseRestriction();
+      } catch {
+        // supabase module unavailable: skip the probe
+      }
+      return 'cancelled';
+    }
     const code = new URL(res.url).searchParams.get('code');
     if (!code) return 'unknown';
     const ex = await sb().auth.exchangeCodeForSession(code);

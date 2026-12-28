@@ -1,13 +1,18 @@
-// Báo lỗi tự động qua Sentry: app văng / lỗi JS được gửi về sentry.io (tổ chức zyx-sg) kèm dòng code gây lỗi.
-// DSN là địa chỉ công khai (chỉ dùng để GỬI lỗi lên), để trong code được. Chỉ bật ở bản thật, không bật lúc chạy dev.
+// Báo lỗi tuỳ chọn qua Sentry: app văng / lỗi JS được gửi về Sentry kèm dòng code gây lỗi.
+// Bản fork này KHÔNG nhúng sẵn DSN của upstream (tổ chức zyx-sg): chỉ khởi tạo Sentry khi lúc build có đặt biến
+// môi trường EXPO_PUBLIC_SENTRY_DSN (DSN là địa chỉ công khai, chỉ dùng để GỬI lỗi lên). Không có DSN thì
+// initSentry() không làm gì; nhật ký trong app và mục Cài đặt › Gửi báo cáo sự cố vẫn hoạt động như cũ.
+// Chỉ bật ở bản thật, không bật lúc chạy dev.
 //
 // CHỈ BÁO LỖI, tắt hết phần đo hiệu năng: để tracesSampleRate = 0 vẫn bị Sentry coi là "bật đo hiệu năng"
 // → nó gắn thêm đo khung hình, đo luồng JS khựng, theo dõi từng lần chạm, đo mọi lần tải mạng... làm app lag rõ (bản 1.0.2 đầu).
 import * as Sentry from '@sentry/react-native';
 
-const DSN = 'https://d6d997442437bb2ea3e00da0587668b1@o4512401130782720.ingest.de.sentry.io/4512401137664080';
+// Fork default: empty, so Sentry stays off unless a builder explicitly provides a DSN.
+const DSN = process.env.EXPO_PUBLIC_SENTRY_DSN?.trim() ?? '';
 
 export function initSentry() {
+  if (!DSN) return; // no Sentry project configured: clean no-op
   if (__DEV__) return;
   // Settings › Send crash reports is off: don't start Sentry at all
   try {

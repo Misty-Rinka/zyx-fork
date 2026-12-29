@@ -79,7 +79,7 @@
 
 - Android 最低系統需求為 Android 12（API 31）。
 - Android 只提供 64 位元安裝檔 `Zyx-arm64-v8a.apk`。
-- iPhone 安裝檔仍為未簽名的 `Zyx-unsigned.ipa`。
+- 本次預發布未提供 iPhone 安裝檔；未簽名的 `Zyx-unsigned.ipa` 因 GitHub macOS runner 容量不足未能建置。
 - 每個 GitHub Release 都會附上 `SHA256SUMS.txt`，發行說明也會列出 SHA-256 校驗碼，下載後可用來確認安裝檔完整、未被竄改。
 
 Android 安裝檔使用本分叉自己的發行簽署金鑰，之後的分叉版本可以互相覆蓋升級。
@@ -95,6 +95,8 @@ Android 安裝檔使用本分叉自己的發行簽署金鑰，之後的分叉版
 3. 下載後請核對發行說明中的 SHA-256 校驗碼，或下載 `SHA256SUMS.txt` 後在同一資料夾執行 `sha256sum -c SHA256SUMS.txt`。
 
 ### iPhone
+
+（本次預發布未附 IPA，以下步驟供之後的版本參考。）
 
 這個應用程式尚未上架 App Store，需要自行簽署後安裝：
 
@@ -114,3 +116,7 @@ Google 登入仍回到原有的 `zyx://auth-callback`，因此可以繼續使用
 原版 Zyx 與 Zyx Fork 都使用 `zyx://`。若兩套應用程式同時安裝，開啟 `zyx://` 連結或完成 Google 登入時，系統可能跳出選擇視窗，請選 `Zyx Fork`。在 iPhone 上，Google 登入通常會由應用程式內的驗證流程直接接回，不一定會出現選擇視窗。
 
 這個分叉已關閉原作者的 Expo 線上更新。之後若要換成新版本，請重新下載安裝檔並覆蓋安裝。
+
+## 本預發布版包含的檔案
+
+本預發布版僅包含 Android（arm64-v8a）APK：iOS 未簽署 IPA 因 GitHub macOS runner 容量不足未能建置（與 `v1.5.0-fork.2-pre.2` 相同情況），將留待之後的版本補上。
